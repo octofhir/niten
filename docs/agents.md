@@ -220,3 +220,5 @@ jq '{workspace: ., guide: {packageId: "org.example.readings", version: "0.1.0", 
 ```
 
 Inspect `ok`, `artifacts` and `checks` for a dry run. A check reports the selected verdicts and counts without returning example bodies. Malformed input and snapshot errors fail the call. Change the format to `tgz` or `html` to build. Niten validates the selection again and rejects failures, incomplete checks and duplicate resource identities. Up to 250 examples across profiles can be selected, subject to workspace and worker limits.
+
+`terminologyWarnings` reports local references omitted from the export or pinned to a different version. Each warning identifies the source, resource type, canonical URL and reason (`omitted` or `version-mismatch`). A warning alone leaves `ok` true. Check the declared dependencies before distributing the guide.

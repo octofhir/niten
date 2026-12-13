@@ -1,3 +1,4 @@
+import { terminologyWarnings } from './guideTerminology.mjs'
 import { guideHtml } from './guideHtml.mjs'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -103,6 +104,7 @@ export function buildGuide(w, core, fhirVersion, guide, format = 'tgz', examples
   files['.index.json'] = { 'index-version': 1, files: index }
   const blocked = examples.find((e) => e.status === 'failed' || e.status === 'incomplete')
   const summary = {
+    terminologyWarnings: terminologyWarnings(w, guide),
     fhirVersion,
     dependencies,
     resources: index.length + examples.length,

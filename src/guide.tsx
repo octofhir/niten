@@ -12,6 +12,14 @@ export function GuideDialog() {
     ok: boolean
     resources: number
     artifacts: string[]
+    terminologyWarnings: {
+      source: string
+      type: string
+      url: string
+      reason: string
+      requested?: string
+      available?: string
+    }[]
     checks: { name: string; index: number; status: string; errors: number; warnings: number }[]
   }
   const [report, setReport] = createSignal<Report | null>(null)
@@ -114,7 +122,13 @@ export function GuideDialog() {
       link.click()
       setTimeout(() => URL.revokeObjectURL(link.href), 30000)
       show('')
-      toast(result.filename + ' · ' + result.resources + ' resources')
+      toast(
+        result.filename +
+          ' · ' +
+          result.resources +
+          ' resources' +
+          (result.terminologyWarnings.length ? ' · Review terminology with Check package' : '')
+      )
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -242,8 +256,28 @@ export function GuideDialog() {
             {(r) => (
               <div class="guide-report" role="status">
                 <strong>
-                  {r.ok ? 'Checks passed' : 'Export blocked'} · {r.resources} resources
+                  {!r.ok
+                    ? 'Export blocked'
+                    : r.terminologyWarnings.length || r.checks.some((c) => c.warnings)
+                    ? 'Ready with warnings'
+                    : 'Checks passed'}{' '}
+                  · {r.resources} resources
                 </strong>
+                <Show when={r.terminologyWarnings.length > 0}>
+                  <p>
+                    Review terminology. Include the matching resource or verify that a dependency supplies it.
+                  </p>
+                  <For each={r.terminologyWarnings}>
+                    {(w) => (
+                      <div class="guide-warning">
+                        {w.source} · {w.type} {w.url}{' '}
+                        {w.reason === 'omitted'
+                          ? 'is not included'
+                          : 'needs ' + w.requested + ', included ' + w.available}
+                      </div>
+                    )}
+                  </For>
+                </Show>
                 <For each={r.checks}>
                   {(row) => (
                     <div>

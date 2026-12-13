@@ -199,3 +199,26 @@ test(
     assert.throws(() => run('package', { ...args, format: 'html' }), /example 2 failed/)
   }
 )
+test('guide reports omitted local bindings, imported sets and mismatched system versions', () => {
+  const workspace = JSON.parse(readFileSync('examples/device-reading.json', 'utf8'))
+  const [cs, vs] = workspace.terminology
+  const report = (...terminology: string[]) =>
+    run('package', { workspace, guide: { ...guide, terminology }, format: 'check' }).terminologyWarnings
+  assert.equal(report()[0].url, vs.url)
+  assert.deepEqual(
+    report(vs.url).map((w) => w.url),
+    [cs.url]
+  )
+  assert.deepEqual(report(cs.url, vs.url), [])
+  vs.compose.include[0].version = '2.1.0'
+  vs.compose.include[0].valueSet = ['https://example.org/ValueSet/more']
+  workspace.terminology.push({
+    resourceType: 'ValueSet',
+    id: 'more',
+    url: 'https://example.org/ValueSet/more',
+  })
+  assert.deepEqual(
+    report(cs.url, vs.url).map((w) => w.reason),
+    ['version-mismatch', 'omitted']
+  )
+})

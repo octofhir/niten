@@ -119,6 +119,17 @@ with sync_playwright() as pw:
         expect(page.locator(".guide-report")).to_have_count(0)
         page.get_by_label("DeviceReading · Example 1").check()
         click("Check package")
+        expect(page.locator(".guide-report")).to_contain_text("Ready with warnings")
+        expect(page.locator(".guide-warning")).to_contain_text(
+            "ValueSet/active-metrics"
+        )
+        page.get_by_label("ValueSet ·").check()
+        click("Check package")
+        expect(page.locator(".guide-warning")).to_contain_text(
+            "CodeSystem/device-metrics"
+        )
+        page.get_by_label("CodeSystem ·").check()
+        click("Check package")
         expect(page.locator(".guide-report")).to_contain_text("Checks passed")
         with (
             page.expect_request("**/api/guide") as req,
