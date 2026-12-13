@@ -23,8 +23,8 @@ tokio = { version = "1", features = ["rt", "time", "net"] }
 octofhir-fhirpath = { version = "=0.5.12", default-features = false }
 async-trait = "0.1"
 octofhir-fhir-model = { version = "=0.1.19", default-features = false }
-term-squid-core = { git = "https://github.com/octofhir/term-squid.git", rev = "00f491a96af688a63f86d633d37d06cfaea5042f" }
-octofhir-fhirschema = { git = "https://github.com/octofhir/fhirschema-rs.git", rev = "d7063fade53d72beac50a1907dac83e4b89aadfa", default-features = false }
+term-squid-core = { git = "https://github.com/octofhir/term-squid.git", rev = "24f98880d4048537e6f9db4e341260f108f6361e" }
+octofhir-fhirschema = { git = "https://github.com/octofhir/fhirschema-rs.git", rev = "cac8323e5328601a953bc0b59d3262729a68a907", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 

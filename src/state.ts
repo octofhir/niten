@@ -395,7 +395,7 @@ export function addSlice(
   commit((_, p) => {
     next = slice(p, id, name, kind, path, rules, min, max, ex, extra, orderedGroup)
     if (existing) setRule(p, id, { slicing: tree().local.get(id)?.slicing || null })
-    const fields = [{path,fixed},...extra]
+    const fields = [{ path, fixed }, ...extra]
     for (const { path, fixed } of fields) {
       if (!fixed) continue
       const target = next + (path === '$this' ? '' : '.' + path)

@@ -1,3 +1,4 @@
+import { snapshot } from './snapshot.mjs'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createRequire } from 'node:module'
@@ -118,7 +119,7 @@ export const tools = [
   ),
   tool('export', 'Return a StructureDefinition, FSH text or a FHIRSchema for a profile.', {
     ...target,
-    format: { type: 'string', enum: ['sd', 'fsh', 'fhirschema'] },
+    format: { type: 'string', enum: ['sd', 'fsh', 'fhirschema', 'snapshot'] },
   }),
   tool(
     'validate',
@@ -554,10 +555,12 @@ export function run(command, args) {
     return { ...meta, ...engine(w, sd.url, examples) }
   }
   const { format } = args
-  check(properties.format.enum.includes(format), 'Choose sd, fsh or fhirschema.')
+  check(properties.format.enum.includes(format), 'Choose sd, fsh, fhirschema or snapshot.')
   const profile = ordered(sd, w.profiles, core)
   const content =
-    format === 'sd'
+    format === 'snapshot'
+      ? snapshot(profile, w.profiles, w.dependencies)
+      : format === 'sd'
       ? profile
       : format === 'fsh'
       ? toFSH(profile, w.profiles, w.dependencies)

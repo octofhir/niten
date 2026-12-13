@@ -137,7 +137,7 @@ Run `node cli/niten.mjs COMMAND` with one UTF-8 JSON request on stdin. The CLI r
 | `inspect` | `workspace`, `url`, optional `id` | Inherited, local and effective element, children, lineage and editor issues. Defaults to the profile root |
 | `diff` | `workspace`, `url`, optional `other` workspace | Local fields beside inherited values, or changes in differential rules keyed by ID from the first workspace to the second |
 | `edit` | See preview above | Preview or checked replacement workspace |
-| `export` | `workspace`, `url`, `format` | `content` as `sd` JSON, `fsh` text or `fhirschema` JSON. Review unsupported FSH rules in comments |
+| `export` | `workspace`, `url`, `format` | `content` as `sd` JSON, `snapshot` JSON with inherited elements, `fsh` text or `fhirschema` JSON. Review unsupported FSH rules in comments |
 | `validate` | `workspace`, `url`, optional `examples` array | Rust engine response including `schema`, `results` and immediate-parent `baseValidity` in input order |
 
 Validation defaults to `workspace.samples[url]` or an empty array. Empty results indicate no examples were checked. Supply up to 50 objects per profile. An optional `workspace.terminology` array carries local ValueSet and CodeSystem resources for the selected release. The CLI omits browser settings such as `txServer` from the engine request. A successful command may contain invalid examples. Check each result's `errors`, `warnings` and `incomplete`. With `incomplete: true`, `valid` covers only completed checks. The Rust subprocess has a 12-second timeout and a 12 MiB output limit.

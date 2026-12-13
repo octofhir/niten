@@ -463,6 +463,26 @@ function Form(d: string) {
                 </button>
               )}
             </For>
+            <button
+              type="button"
+              class="lineitem"
+              disabled={busy()}
+              onClick={async () => {
+                wait(true)
+                fail('')
+                try {
+                  const { content } = await api('snapshot', { url: sd().url, workspace: agentWorkspace() })
+                  download(content.id + '.snapshot.json', content)
+                } catch (e: any) {
+                  fail(e.message)
+                } finally {
+                  wait(false)
+                }
+              }}
+            >
+              <I n="Layers" />
+              {busy() ? 'Building snapshot…' : 'StructureDefinition with snapshot'}
+            </button>
             <p>
               Workspace JSON includes profiles, examples and terminology. FSH and StructureDefinition bundles
               include profile and extension definitions only.

@@ -176,7 +176,7 @@ function overlay(base: Element, delta: Element) {
   return result
 }
 
-export function model(sd: SD, profiles: SD[], core: any, open: string[]) {
+export function model(sd: SD, profiles: SD[], core: any, open: string[], fullSnapshot = false) {
   const chain = lineage(sd, profiles)
   const elements = new Map<string, Element>()
   const inherited = new Map<string, Element>()
@@ -203,7 +203,7 @@ export function model(sd: SD, profiles: SD[], core: any, open: string[]) {
       children.get(pid)!.push(id)
     }
     let effective: Element = { ...base, id, path: pathOf(id) }
-    if (base.type?.some((t) => typeName(t) !== t.code)) {
+    if (!fullSnapshot && base.type?.some((t) => typeName(t) !== t.code)) {
       effective.type = base.type.map((t) => (typeName(t) === t.code ? t : { code: typeName(t) }))
     }
     for (const delta of layers.get(id) || []) {
@@ -221,7 +221,7 @@ export function model(sd: SD, profiles: SD[], core: any, open: string[]) {
     const e = elements.get(id)
     if (!e) return
     const type = e.type?.length === 1 ? e.type[0] : undefined
-    const code = type?.code
+    const code = type ? typeName(type) : undefined
     const source = e.contentReference?.slice(1) || origins.get(id)
     const definition =
       code === 'Extension' && type.profile?.length === 1
@@ -276,6 +276,14 @@ export function model(sd: SD, profiles: SD[], core: any, open: string[]) {
   // A child can depend on an unsliced sibling's restrictions. Materialise
   // general paths first and expand recursive contentReference only on demand.
   for (const id of [...layers.keys()].sort((a, b) => depth(a) - depth(b))) ensure(id)
+  if (fullSnapshot) {
+    // Copy all inline backbone descendants into a slice, even when the
+    // differential constrains none of them. Never unfold recursive references.
+    for (const [id, origin] of origins) {
+      const e = elements.get(origin)
+      if (!e?.contentReference && e?.type?.[0]?.code === 'BackboneElement') expand(id)
+    }
+  }
   for (const id of [...open].sort((a, b) => depth(a) - depth(b))) {
     if (elements.has(id)) expand(id)
   }

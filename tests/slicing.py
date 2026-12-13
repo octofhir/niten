@@ -55,10 +55,25 @@ with sync_playwright() as pw:
             == "workPhone/support"
         )
         assert rules["Patient.telecom:workPhone/support.value"]["fixedString"] == "123"
+        with page.expect_download() as dl:
+            btn("StructureDefinition with snapshot").click()
+        full = json.loads(dl.value.path().read_text())
+        snapshot = {e["id"]: e for e in full["snapshot"]["element"]}
+        assert (
+            snapshot["Patient.telecom:workPhone/support.value"]["fixedString"] == "123"
+        )
+        assert snapshot["Patient.telecom:workPhone/support.use"]["fixedCode"] == "work"
+        assert (
+            snapshot["Patient.telecom:workPhone/support.value"]["base"]["path"]
+            == "ContactPoint.value"
+        )
+        assert snapshot["Patient"]["constraint"]
         assert not errors, errors
         print("Compound discriminator, order and reslice OK")
-    finally:
+    except Exception:
         if page.locator("form").count():
             print(page.locator("form").inner_text()[-360:])
         print(errors)
+        raise
+    finally:
         browser.close()

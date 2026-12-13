@@ -1,3 +1,4 @@
+import { run as runTool } from './cli/tools.mjs'
 import { createServer } from 'vite'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
@@ -12,6 +13,7 @@ const port = Number(process.env.PORT || 4638)
 const host = '127.0.0.1'
 const dbPath = process.env.NITEN_DB || join(homedir(), '.niten', 'workspace.sqlite')
 const cache = process.env.NITEN_PACKAGE_CACHE || join(homedir(), '.niten', 'packages')
+process.env.NITEN_PACKAGE_CACHE = cache
 const databases = new Map()
 function store(payload) {
   const version = payload?.fhirVersion ?? '4.0.1'
@@ -97,7 +99,7 @@ const server = await createServer({
             !upload &&
             !lookup &&
             !installing &&
-            !['/api/check', '/api/fsh', '/api/packages'].includes(req.url)
+            !['/api/snapshot', '/api/check', '/api/fsh', '/api/packages'].includes(req.url)
           )
             return next()
           res.setHeader('content-type', 'application/json')
@@ -129,6 +131,14 @@ const server = await createServer({
             }
             const input = Buffer.concat(chunks).toString()
             const data = JSON.parse(input)
+            if (req.url === '/api/snapshot') {
+              const { content } = runTool('export', {
+                workspace: data.workspace,
+                url: data.url,
+                format: 'snapshot',
+              })
+              return res.end(JSON.stringify({ content }))
+            }
             if (lookup) return res.end(JSON.stringify(await versions(data)))
             if (installing) return res.end(JSON.stringify(await install(cache, data, run)))
             if (req.url === '/api/fsh' && (typeof data.source !== 'string' || data.source.length > 500000))

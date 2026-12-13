@@ -583,6 +583,15 @@ fn run(request: Request) -> Result<Value, String> {
             );
             Ok(result)
         }
+        "snapshot" if !request.url.is_empty() => {
+            let mut resolved = catalog.resolve(package, &request.url)?;
+            let target = CanonicalWithVersion::parse(&request.url);
+            let sd = package
+                .find(SD, &target)?
+                .ok_or("Missing package profile")?;
+            resolved["snapshot"] = sd["snapshot"].clone();
+            Ok(resolved)
+        }
         "resolve" if !request.url.is_empty() => catalog.resolve(package, &request.url),
         _ => Err("Expected list, search or resolve with a canonical URL".into()),
     }

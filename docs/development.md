@@ -26,6 +26,7 @@ python3 tests/persistence.py
 python3 tests/releases.py
 python3 tests/packages.py
 python3 tests/install.py
+python3 tests/slicing.py
 # Optional online check with an isolated package cache
 NITEN_REGISTRY=1 python3 tests/install.py
 # Optional with hl7.fhir.us.core#7.0.0 installed

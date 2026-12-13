@@ -1157,7 +1157,7 @@ dependencies = [
 [[package]]
 name = "octofhir-fhirschema"
 version = "0.3.43"
-source = "git+https://github.com/octofhir/fhirschema-rs.git?rev=d7063fade53d72beac50a1907dac83e4b89aadfa#d7063fade53d72beac50a1907dac83e4b89aadfa"
+source = "git+https://github.com/octofhir/fhirschema-rs.git?rev=cac8323e5328601a953bc0b59d3262729a68a907#cac8323e5328601a953bc0b59d3262729a68a907"
 dependencies = [
  "async-recursion",
  "async-trait",
@@ -1987,7 +1987,7 @@ dependencies = [
 [[package]]
 name = "term-squid-core"
 version = "0.1.3"
-source = "git+https://github.com/octofhir/term-squid.git?rev=00f491a96af688a63f86d633d37d06cfaea5042f#00f491a96af688a63f86d633d37d06cfaea5042f"
+source = "git+https://github.com/octofhir/term-squid.git?rev=24f98880d4048537e6f9db4e341260f108f6361e#24f98880d4048537e6f9db4e341260f108f6361e"
 dependencies = [
  "octofhir-ucum",
  "regex-automata",

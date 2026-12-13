@@ -1,4 +1,5 @@
 // Offline projection of the HL7 FHIR core package. See docs/core.md.
+import { gzipSync, gunzipSync } from 'node:zlib'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -39,6 +40,7 @@ const fields = [
   'mustSupport',
 ]
 const byType = new Map()
+const full = {}
 const counts = { resource: 0, 'complex-type': 0, 'primitive-type': 0 }
 let elementCount = 0
 for (const file of readdirSync(directory).sort()) {
@@ -65,6 +67,7 @@ for (const file of readdirSync(directory).sort()) {
     // Keep absent and false distinct. Retain nested FHIR type and binding metadata.
     return Object.fromEntries(fields.filter((k) => Object.hasOwn(e, k)).map((k) => [k, e[k]]))
   })
+  full[sd.type] = { url: sd.url, kind: sd.kind, elements: snapshot }
   byType.set(sd.type, { url: sd.url, kind: sd.kind, elements })
   counts[sd.kind]++
   elementCount += elements.length
@@ -94,3 +97,12 @@ if (option === '--check') {
   writeFileSync(target, data)
 }
 console.log(`${byType.size} definitions, ${elementCount} elements, ${Buffer.byteLength(data)} bytes`)
+
+// Full elements stay server-side for snapshot generation. Compare the decoded
+// data so zlib implementations do not affect reproducibility checks.
+const complete = new URL('../catalogs/' + release + '.json.gz', import.meta.url)
+const json = JSON.stringify(full)
+if (option === '--check') {
+  if (gunzipSync(readFileSync(complete)).toString() !== json)
+    throw Error('Full catalogue differs from package')
+} else writeFileSync(complete, gzipSync(json, { level: 9 }))

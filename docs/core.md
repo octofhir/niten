@@ -63,3 +63,11 @@ node scripts/generate-terminology.mjs "$core" --check
 ```
 
 Omit `--check` to regenerate and rebuild the Rust binary. TermSquid Core is pinned to a Git revision in Cargo.lock. It selects UCUM 0.9.3 in this worker. No TermSquid backend, database or local server is needed.
+
+## Snapshot export
+
+Use **Export → StructureDefinition with snapshot** or request format `snapshot` in CLI and MCP export. Niten rebuilds the selected StructureDefinition from the current differential, its parent chain and the matching full HL7 elements. The download includes both differential and snapshot. An imported snapshot on an authored profile is ignored. Regenerating does not change the workspace.
+
+The gzipped catalogues under `catalogs/` contain the full base elements, including invariants, mappings and base cardinalities. They come from the same HL7 CC0 packages as the editor projections. The core generator writes and checks both representations. Only the local Node process loads the full catalogue.
+
+This is an initial implementation for resource constraints and extensions. It expands constrained datatype paths and backbone slices on demand. Recursive content references stay as references. When a package differential uses an unavailable path such as a typed choice, Niten can overlay the local differential on the published parent snapshot. This requires the installed package worker and an exact match of all pinned parents and versions. Unresolved paths block export. Review complex type slicing, mappings, extension contexts and inherited metadata with an independent IG publisher before publishing. Full equivalence with the HL7 snapshot generator has not been established.

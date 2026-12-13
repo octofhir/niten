@@ -57,6 +57,8 @@ The project includes its own CodeSystem and ValueSet. All four checks run offlin
 | Edit a FHIRPath invariant or bind a local ValueSet | [Rules and terminology](docs/authoring.md#bind-a-local-list-of-codes) |
 | Compile FSH, edit the differential and export related definitions | [FSH round trip](docs/roundtrip.md) |
 
+Use **Export → StructureDefinition with snapshot** to rebuild inherited elements for the selected profile. [Snapshot scope](docs/core.md#snapshot-export)
+
 Preview **FSH**, **StructureDefinition JSON** or **FHIRSchema** as you work. Keep workspace JSON for examples and terminology. Store parent schemas and the matching release catalogue alongside exported FHIRSchema files.
 
 For optional FSH import, install `fsh-sushi@3.16.5` locally or globally with pnpm and cache the matching [core package](docs/core.md) in `~/.fhir/packages`. Include custom parents and referenced extensions together. Import terminology separately as FHIR JSON.
