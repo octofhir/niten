@@ -110,6 +110,12 @@ fn package_and_resource_versions_are_independent_and_dependency_scope_is_exact()
             .unwrap()
             .contains("baseDefinition")
     );
+    let search =
+        json!({"action":"search","fhirVersion":"4.0.1","name":"local.child","version":"1.2.0"});
+    assert_eq!(
+        home.run(search.clone())["missing"],
+        json!([{"name":"absent","version":"1.0.0"},{"name":"local.base","version":"2.0.0"}])
+    );
     let correct = home.package(
         ".fcm",
         "local.base",
@@ -123,6 +129,10 @@ fn package_and_resource_versions_are_independent_and_dependency_scope_is_exact()
     .unwrap();
     assert!(home.run(resolve())["error"].is_string());
     fs::write(correct.join("p.json"), parent.to_string()).unwrap();
+    assert_eq!(
+        home.run(search)["missing"],
+        json!([{"name":"absent","version":"1.0.0"}])
+    );
     let reply = home.run(resolve());
     assert_eq!(reply["profiles"][0]["version"], "2026", "{reply}");
     assert_eq!(reply["profiles"][1]["version"], "3.4.0");

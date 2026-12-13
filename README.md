@@ -33,7 +33,7 @@ Open [127.0.0.1:4638](http://127.0.0.1:4638/). The Solid 2 editor talks to a Rus
 
 Choose **R4**, **R5** or **R6** in the header. Each release has its own project, revision history and offline terminology. R6 targets the preliminary **6.0.0-ballot5** package. Switching releases leaves existing projects in place.
 
-Open **Explorer → Browse packages**, choose an installed implementation guide and search by name, resource type or canonical URL. Inspect inherited rules, then create a child with its own canonical URL. The workspace keeps the source differentials and package versions so you can reopen it offline. [Package workflow and limits](docs/authoring.md#installed-packages)
+Open **Explorer → Browse packages → Install package**. Find an exact release by package ID on the FHIR registry or load a private `.tgz` locally. Choose an installed guide and search by name, resource type or canonical URL. Inspect inherited rules, then create a child with its own canonical URL. The workspace keeps the source differentials and package versions so you can reopen it offline. [Package workflow and limits](docs/authoring.md#installed-packages)
 
 ## Try the demo
 

@@ -1,4 +1,5 @@
 import { createSignal, For, Show, untrack } from 'solid-js'
+import { InstallGuide } from './install'
 import { I } from './icons'
 import { fhirVersion, release } from './activeRelease'
 import { all, api, checkName, checkUrl, load, sd, show, work } from './state'
@@ -41,6 +42,7 @@ function derive(data: Resolution, name: string, url: string) {
 
 export function PackageDialog(props: { source: boolean }) {
   const [packages, setPackages] = createSignal<SD[]>([])
+  const [notice, setNotice] = createSignal('')
   const [selected, select] = createSignal('')
   const [profiles, setProfiles] = createSignal<SD[]>([])
   const [query, filter] = createSignal('')
@@ -54,13 +56,14 @@ export function PackageDialog(props: { source: boolean }) {
         }
       : undefined
   )
+  const [missing, setMissing] = createSignal<SD[]>([])
   const [warnings, warn] = createSignal<string[]>([])
   const [busy, setBusy] = createSignal('')
   const [error, fail] = createSignal('')
   const [name, rename] = createSignal('')
   const [url, setUrl] = createSignal('')
   let request = 0
-  async function run(action: string, p?: SD, choice = selected()) {
+  async function run(action: string, p?: SD, choice = selected(), installed?: SD) {
     const token = ++request
     fail('')
     preview(undefined)
@@ -72,11 +75,12 @@ export function PackageDialog(props: { source: boolean }) {
         : 'Resolving inheritance…'
     )
     if (action !== 'resolve') {
+      setMissing([])
       warn([])
       setProfiles([])
       filter('')
     }
-    const pkg = packages().find((x) => key(x) === choice)
+    const pkg = installed ?? packages().find((x) => key(x) === choice)
     try {
       const result = await api('packages', {
         action,
@@ -89,6 +93,7 @@ export function PackageDialog(props: { source: boolean }) {
       if (action === 'list') setPackages(result.packages)
       else if (action === 'search') {
         setProfiles(result.profiles)
+        setMissing(result.missing ?? [])
         warn(result.warnings ?? [])
       } else {
         preview(result)
@@ -106,6 +111,17 @@ export function PackageDialog(props: { source: boolean }) {
     profiles().filter((p) =>
       [p.name, p.title, p.type, p.url].join(' ').toLowerCase().includes(query().trim().toLowerCase())
     )
+  async function installed(pkg: SD, dependency = false) {
+    const choice = key(pkg)
+    setPackages((prev) => [pkg, ...prev.filter((p) => key(p) !== choice)])
+    setNotice('Installed ' + choice)
+    if (dependency && selected()) {
+      await run('search', undefined, selected())
+      return
+    }
+    select(choice)
+    await run('search', undefined, choice, pkg)
+  }
   const close = () => show('')
   return (
     <div
@@ -144,6 +160,7 @@ export function PackageDialog(props: { source: boolean }) {
               <select
                 value={selected()}
                 onChange={(e) => {
+                  setNotice('')
                   select(e.currentTarget.value)
                   void run('search', undefined, e.currentTarget.value)
                 }}
@@ -154,11 +171,16 @@ export function PackageDialog(props: { source: boolean }) {
                 <For each={packages()}>{(p) => <option value={key(p)}>{key(p)}</option>}</For>
               </select>
             </label>
+            <Show when={!data()}>
+              <InstallGuide missing={missing()} packages={packages()} installed={installed} />
+            </Show>
+            <Show when={notice()}>
+              <div role="status" class="green">
+                {notice()}
+              </div>
+            </Show>
             <Show when={!busy() && !selected()}>
-              <p>
-                Reads the local FHIR and Canonical Manager caches. Install a compatible guide, then reopen
-                this window.
-              </p>
+              <p>Browse guides from Niten, the local FHIR cache and Canonical Manager.</p>
             </Show>
             <Show when={!data() && warnings().length}>
               <details class="source-rules">

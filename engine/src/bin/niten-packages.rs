@@ -93,7 +93,15 @@ impl Package {
         raw.as_object()?;
         // R4 predates the fhirVersions spelling.
         if raw.get("fhirVersions").is_none() {
-            raw["fhirVersions"] = raw.get("fhir-version-list").cloned().unwrap_or(Value::Null);
+            raw["fhirVersions"] = raw
+                .get("fhir-version-list")
+                .cloned()
+                .or_else(|| {
+                    raw.get("fhirVersion")
+                        .and_then(Value::as_str)
+                        .map(|v| json!([v]))
+                })
+                .unwrap_or(Value::Null);
         }
         let manifest: PackageManifest = serde_json::from_value(raw).ok()?;
         let compatible = match &manifest.fhir_versions {
@@ -259,6 +267,7 @@ impl<'a> Catalog<'a> {
         let roots = [
             default_fhir_cache_root(),
             Some(StorageConfig::default().packages_dir),
+            std::env::var_os("NITEN_PACKAGE_CACHE").map(PathBuf::from),
         ];
         for root in roots.into_iter().flatten() {
             let Ok(entries) = fs::read_dir(root) else {
@@ -269,6 +278,12 @@ impl<'a> Catalog<'a> {
                 .filter(|e| e.file_type().is_ok_and(|f| f.is_dir()))
                 .map(|e| e.path())
                 .collect();
+            dirs.retain(|dir| {
+                !dir.file_name()
+                    .unwrap()
+                    .to_string_lossy()
+                    .starts_with(".install-")
+            });
             dirs.sort();
             for dir in dirs {
                 let Some(package) = Package::open(dir.join("package"), release, core) else {
@@ -546,13 +561,94 @@ fn run(request: Request) -> Result<Value, String> {
             )
         })?;
     match request.action.as_str() {
-        "search" => Ok(package.search(catalog.release, &request.query)),
+        "search" => {
+            let mut result = package.search(catalog.release, &request.query);
+            let mut missing = BTreeSet::new();
+            for owner in catalog.scope(package, &mut Warnings::new()) {
+                for (name, version) in &owner.manifest.dependencies {
+                    if name != catalog.core
+                        && !catalog
+                            .packages
+                            .contains_key(&(name.clone(), version.clone()))
+                    {
+                        missing.insert((name, version));
+                    }
+                }
+            }
+            result["missing"] = Value::Array(
+                missing
+                    .into_iter()
+                    .map(|(name, version)| json!({"name":name,"version":version}))
+                    .collect(),
+            );
+            Ok(result)
+        }
         "resolve" if !request.url.is_empty() => catalog.resolve(package, &request.url),
         _ => Err("Expected list, search or resolve with a canonical URL".into()),
     }
 }
 
+// The parent process supplies an empty staging directory. No paths from the
+// archive are extracted. Copy only direct, regular JSON files with fresh modes.
+fn unpack(dir: &Path, release: &str) -> Result<Value, String> {
+    use std::io::Write;
+    let catalog = Catalog::open(release)?;
+    let dest = dir.join("package");
+    fs::create_dir(&dest).map_err(|_| "Cannot create package directory")?;
+    let compressed = io::stdin().lock().take(32 * 1024 * 1024);
+    let decoder = flate2::read::GzDecoder::new(compressed);
+    let limit = 192 * 1024 * 1024;
+    let mut archive = tar::Archive::new(decoder.take(limit));
+    let invalid = "Invalid or oversized FHIR package archive";
+    for (i, item) in archive.entries().map_err(|_| invalid)?.enumerate() {
+        if i >= 25000 {
+            return Err(invalid.into());
+        }
+        let mut entry = item.map_err(|_| invalid)?;
+        if !entry.header().entry_type().is_file() {
+            continue;
+        }
+        let path = entry.path().map_err(|_| invalid)?;
+        let Some(name) = path.strip_prefix("package").ok().and_then(Path::to_str) else {
+            continue;
+        };
+        if !name.ends_with(".json")
+            || name.contains(['/', '\\', ':'])
+            || name.starts_with("..")
+            || name.len() > 240
+            || name.chars().any(char::is_control)
+        {
+            continue;
+        }
+        if entry.size() > MAX_FILE {
+            return Err("A package JSON file exceeds 16 MiB".into());
+        }
+        let mut output = fs::File::create_new(dest.join(name))
+            .map_err(|_| "Duplicate or unwritable package file")?;
+        if io::copy(&mut entry, &mut output).map_err(|_| invalid)? != entry.size() {
+            return Err(invalid.into());
+        }
+        output.flush().map_err(|_| invalid)?;
+    }
+    let mut stream = archive.into_inner();
+    io::copy(&mut stream, &mut io::sink()).map_err(|_| invalid)?;
+    if stream.limit() == 0 {
+        return Err(invalid.into());
+    }
+    let pkg = Package::open(dest, release, catalog.core)
+        .ok_or("Missing package.json or incompatible FHIR release")?;
+    let m = &pkg.manifest;
+    Ok(json!({"name":m.name,"version":m.version}))
+}
+
 fn main() {
+    let args: Vec<_> = std::env::args_os().collect();
+    if args.len() == 4 && args[1] == "--unpack" {
+        let response = unpack(Path::new(&args[2]), &args[3].to_string_lossy())
+            .unwrap_or_else(|error| json!({"error":error}));
+        println!("{response}");
+        return;
+    }
     let response = serde_json::from_reader(io::stdin().lock().take(65537))
         .map_err(|e| format!("Invalid package request: {e}"))
         .and_then(run)

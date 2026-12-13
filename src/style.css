@@ -1284,3 +1284,10 @@ header .version { gap: 3px; color: var(--violet); }
 .trace {margin:10px 0;color:#c1c1d3;font-size:12px}
 .trace section {display:block;margin-top:12px}
 .trace pre {font:11px/1.65 var(--mono);background:#17181f;padding:8px;border-radius:4px}
+.install-box {display:grid;gap:12px;padding:14px;margin:10px 0 0;border:1px solid var(--line);border-radius:8px;background:#181922}
+.install-box small {line-height:1.55}
+.package-input {display:flex;gap:8px;align-items:center}
+.package-input button {flex-shrink:0}
+.package-input input,.package-input select,.install-box label {min-width:0}
+.install-box input[type=file] {height:auto;padding:8px}
+.missing-packages {margin-top:12px;overflow-wrap:anywhere}

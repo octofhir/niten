@@ -2,10 +2,14 @@
 
 ## Installed packages
 
-1. Install a compatible implementation guide with [Canonical Manager](https://github.com/octofhir/canonical-manager) or populate the standard FHIR cache. For example, use `octofhir-fcm install hl7.fhir.us.core@7.0.0` for R4. The local browser reads unpacked packages in the FHIR and Canonical Manager caches. It never fetches a URL from a profile.
-2. Choose the release in the header and open **Explorer → Browse packages**. Select the package version, search for `USCorePatientProfile` and expand the differential to inspect the rules. Review warnings about unavailable dependencies or terminology.
+1. Choose R4 and open **Explorer → Browse packages → Install package**. Enter `hl7.fhir.us.core`, click **Find versions**, select 7.0.0 and click **Install**. For a private guide, use **Local archive** directly. Local files stay on this machine.
+2. Review **Missing dependencies** and install the exact versions you need. Search for `USCorePatientProfile` and expand the differential to inspect its rules. Review warnings about unavailable dependencies or terminology.
 3. Enter a child name such as `RegionalPatient` and a canonical URL under your own domain. Choose **Create child**. Select `Patient.name` to see the inherited minimum. Set a stricter rule on `Patient.birthDate` and validate a synthetic example.
 4. Open **Profile → View source** to inspect pinned parents. **Export → Workspace** preserves the read-only differentials, package versions and linked terminology. The definitions bundle and project FSH contain only authored profiles. When distributing these, supply the external dependencies separately.
+
+A lookup sends the package ID to `packages2.fhir.org`. Installation retrieves the exact archive from `packages-cdn.fhir.org` and verifies its SHA-512 digest against the registry metadata. Only releases with a matching FHIR version and digest appear. Dependency requests run individually when selected. No profile data is sent.
+
+Niten keeps direct JSON files from `package/` under `~/.niten/packages` (override with `NITEN_PACKAGE_CACHE`). It also reads unpacked JSON in the standard FHIR cache and [Canonical Manager](https://github.com/octofhir/canonical-manager-rs) defaults. For CAS-only installations, materialize the JSON first. The installer leaves existing versions intact. Limits are 32 MiB compressed, 192 MiB expanded, 25,000 entries and 16 MiB per JSON file. Installing a package does not replace a workspace or upgrade pinned profiles.
 
 The browser supports resource constraints and extensions with differentials. It follows the parent chain, with one definition per canonical URL. Resolve conflicting versions before merging projects. Missing parents block creation. Other referenced profiles and external terminology may require separate imports. The linked terminology budget is 1 MiB. A successful local check does not establish full IG conformance.
 

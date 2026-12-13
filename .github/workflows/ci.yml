@@ -42,3 +42,4 @@ jobs:
           python tests/validation.py
           python tests/releases.py
           python tests/packages.py
+          python tests/install.py
