@@ -4,6 +4,7 @@ import { starter, type SD } from './model'
 
 export type Dependencies = Record<string, { name: string; version: string; core: boolean }>
 export type Guide = {
+  pages?: import('./pages').GuidePage[]
   packageId: string
   version: string
   canonical: string

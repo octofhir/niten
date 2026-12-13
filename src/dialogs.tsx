@@ -49,7 +49,8 @@ export function Dialogs() {
   )
 }
 function Form(d: string) {
-  if (d === 'Build IG package') return <GuideDialog />
+  if (d === 'Build IG package' || d === 'Edit guide pages')
+    return <GuideDialog editing={d === 'Edit guide pages'} />
   if (d === 'Packages' || d === 'Package source') return <PackageDialog source={d === 'Package source'} />
   if (d === 'FHIR release')
     return (
@@ -448,6 +449,7 @@ function Form(d: string) {
             <For
               each={[
                 'New profile',
+                'Edit guide pages',
                 'Build IG package',
                 'Packages',
                 'New child profile',
@@ -463,7 +465,9 @@ function Form(d: string) {
                 <button class="lineitem" type="button" onClick={() => show(x)}>
                   <I
                     n={
-                      x === 'FHIR release'
+                      x === 'Edit guide pages'
+                        ? 'BookOpen'
+                        : x === 'FHIR release'
                         ? 'Package'
                         : x === 'Terminology' || x === 'Version history'
                         ? 'Database'

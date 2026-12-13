@@ -55,6 +55,7 @@ The project includes its own CodeSystem and ValueSet. All four checks run offlin
 | Derive a profile and inspect inherited rules | [Create a child profile](docs/authoring.md#first-profile) |
 | Narrow types, attach extensions or slice repeating elements | [Authoring guide](docs/authoring.md) |
 | Design typed components and nested groups | [Complex extensions](docs/authoring.md#complex-extensions) |
+| Organize guide pages, preview chapters and move branches | [Edit guide pages](docs/authoring.md#edit-guide-pages) |
 | Check selected examples and download an IG package or HTML reference | [Build IG package](docs/authoring.md#build-ig-package) |
 | Edit a FHIRPath invariant or bind a local ValueSet | [Rules and terminology](docs/authoring.md#bind-a-local-list-of-codes) |
 | Compile FSH, edit the differential and export related definitions | [FSH round trip](docs/roundtrip.md) |

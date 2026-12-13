@@ -222,3 +222,72 @@ test('guide reports omitted local bindings, imported sets and mismatched system 
     ['version-mismatch', 'omitted']
   )
 })
+
+import { movePage, validatePages } from '../src/pages.ts'
+const pages = ['index', 'start', 'setup', 'use', 'end'].map((slug, i) => ({
+  slug,
+  title: slug,
+  depth: [0, 1, 2, 1, 1][i],
+  body: '# Intro\n- <script> & notes',
+}))
+test('page operations keep descendants with their parent and preserve siblings', () => {
+  const down = movePage(pages, 1, 'down')!
+  assert.deepEqual(
+    down.rows.map((p) => p.slug),
+    ['index', 'use', 'start', 'setup', 'end']
+  )
+  assert.deepEqual(movePage(down.rows, down.index, 'up')!.rows, pages)
+  const nested = movePage(down.rows, down.index, 'indent')!
+  assert.deepEqual(
+    nested.rows.map((p) => p.depth),
+    [0, 1, 2, 3, 1]
+  )
+  assert.deepEqual(movePage(nested.rows, nested.index, 'outdent')!.rows, down.rows)
+  assert.equal(movePage(pages, 0, 'down'), undefined)
+  assert.equal(movePage(pages, 1, 'indent'), undefined)
+  assert.equal(movePage(pages, 3, 'outdent'), undefined)
+})
+test('reject ambiguous navigation and uncontrolled page data', () => {
+  for (const patch of [
+    { slug: 'index' },
+    { slug: '../home' },
+    { depth: 2 },
+    { depth: 0 },
+    { title: ' ' },
+    { html: '<a>' },
+    { body: 'a'.repeat(500001) },
+  ])
+    assert.throws(() => validatePages([pages[0], { ...pages[1], ...patch }]))
+})
+for (const release of ['4.0.1', '5.0.0', '6.0.0-ballot5']) {
+  test('portable page tree and escaped output ' + release, { skip: !existsSync(worker) }, () => {
+    const args = { workspace: data(release), guide: { ...guide, pages } }
+    const r = run('package', args)
+    assert.equal(r.pageCount, 5)
+    const archive = spawnSync(
+      'tar',
+      ['-xOzf', '-', 'package/ImplementationGuide-' + guide.packageId + '.json'],
+      { input: Buffer.from(r.contentBase64, 'base64') }
+    )
+    assert.equal(archive.status, 0)
+    const ig = JSON.parse(archive.stdout.toString())
+    const leaf = ig.definition.page.page[0].page[0]
+    assert.equal(leaf.title, 'setup')
+    if (release === '4.0.1') {
+      assert.equal(leaf.nameReference.reference, '#page-setup')
+      assert.equal(ig.contained.length, 5)
+      assert.match(
+        Buffer.from(ig.contained.find((b) => b.id === 'page-setup').data, 'base64').toString(),
+        /&lt;script&gt; &amp;/
+      )
+    } else {
+      assert.equal(leaf.name, 'setup.html')
+      assert.match(leaf.sourceString, /&lt;script&gt; &amp;/)
+      assert.equal(ig.contained, undefined)
+    }
+    const html = Buffer.from(run('package', { ...args, format: 'html' }).contentBase64, 'base64').toString()
+    assert.match(html, /href="#page-setup"/)
+    assert.match(html, /id="page-setup"/)
+    assert.doesNotMatch(html, /<script>/)
+  })
+}

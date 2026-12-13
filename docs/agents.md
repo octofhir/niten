@@ -199,6 +199,19 @@ tar tzf guide.tgz
 
 The result includes `revision`, `filename`, `sha256`, `resources`, `dependencies` and `contentBase64`. The SHA-256 digest covers the compressed bytes. Supply an optional publisher and select terminology by canonical URL in `guide.terminology`. The default selection is empty. See [package contents and limits](authoring.md#build-ig-package).
 
+### Author guide pages
+
+The optional `guide.pages` array uses preorder. Omit it or send an empty array for a resource-only guide. The first entry must be `index` at depth 0. Use depths 1–5 after that, increasing by at most one per row. Slugs are unique, start with a lowercase ASCII letter and contain only lowercase ASCII letters, digits and hyphens (54 characters maximum). Allow up to 100 pages, 160 characters per title and 500,000 total body characters, counted in UTF-16 code units.
+
+```json
+[
+  {"depth":0,"slug":"index","title":"Overview","body":"# Scope\nThis guide covers observations."},
+  {"depth":1,"slug":"setup","title":"Setup","body":"- Install the package\n- Validate an example"}
+]
+```
+
+Each line is a paragraph, heading (`#` through `###`) or bullet (`- `). The renderer escapes HTML. R4 pages reference contained HTML Binary resources via `nameReference`. R5 and R6 pages carry `name` and HTML in `sourceString`. The response reports `pageCount` separately from package resources.
+
 ### Reuse guide settings
 
 A saved workspace can include `workspace.guide`. Pass only `workspace` to reuse it. A top-level `guide` replaces the saved settings for that invocation. Optional fields include `description` and `packages`, a map of package IDs to exact versions. For example, `{"hl7.fhir.us.core":"7.0.0"}` declares a manifest dependency. Conflicts with the core release or a pinned parent stop the build. This command never installs packages.

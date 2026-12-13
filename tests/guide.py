@@ -47,11 +47,36 @@ with sync_playwright() as pw:
         page.get_by_label("Guide title").fill("Study Guide")
         page.get_by_label("Description", exact=True).fill("Nested contact rules")
         page.get_by_label("Additional dependencies").fill("org.example.terms#1.2.3")
+        click("Pages · 0")
+        click("Create home page")
+        click("Add child")
+        page.get_by_label("Page title").fill("Using contacts")
+        page.get_by_label("Page slug").fill("contacts")
+        content = page.get_by_label("Page content")
+        content.fill("Rules")
+        click("H1")
+        expect(content).to_have_value("# Rules")
+        content.fill("# Rules\n- Contact <name> & city")
+        click("Add sibling")
+        click("Indent")
+        click("Outdent")
+        click("Move up")
+        click("Using contacts")
+        click("Preview page")
+        expect(page.locator(".ig-preview")).to_contain_text("Contact <name> & city")
+        page.once("dialog", lambda dialog: dialog.dismiss())
+        page.keyboard.press("Escape")
+        expect(page.locator(".ig-preview")).to_be_visible()
+        page.locator(".guide-modal").screenshot(path=".evidence/pages.png")
         click("Save settings")
         expect(page.locator("header .save")).to_have_text("Saved in SQLite")
         page.reload()
         click("Study Guide")
-        click("Build IG package")
+        click("Edit guide pages")
+        expect(page.locator(".ig-tree button")).to_have_text(
+            ["Overview", "Page 2", "Using contacts"]
+        )
+        click("Package settings")
         expect(page.get_by_label("Package ID")).to_have_value("org.example.clinical")
         expect(page.get_by_label("Additional dependencies")).to_have_value(
             "org.example.terms#1.2.3"
@@ -67,6 +92,10 @@ with sync_playwright() as pw:
             "Extension.extension:address.extension:city"
         )
         expect(viewer.locator("body")).to_contain_text("org.example.terms#1.2.3")
+        viewer.get_by_role("link", name="Using contacts").click()
+        expect(viewer.locator("#page-contacts li")).to_have_text(
+            "Contact <name> & city"
+        )
         viewer.close()
         click("Export")
         click("Build IG package")

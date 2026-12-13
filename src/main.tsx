@@ -361,6 +361,8 @@ function App() {
   window.addEventListener('keydown', (e) => {
     if (document.querySelector('.package-dialog[inert]')) return
     if (e.key === 'Escape') {
+      const closeGuide = document.querySelector<HTMLButtonElement>('.guide-modal [aria-label="Close"]')
+      if (closeGuide) return closeGuide.click()
       show('')
       return
     }

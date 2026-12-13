@@ -1,3 +1,5 @@
+import { PageEditor } from './guidePages'
+import { validatePages } from './pages'
 import { For, Show, untrack, createSignal } from 'solid-js'
 import { commit, api, authored, show, work, toast, sd } from './state'
 import { agentWorkspace } from './agentReview'
@@ -6,10 +8,11 @@ import { resolvePackages } from './guideSettings.mjs'
 import type { Guide } from './persistence'
 import { I } from './icons'
 
-export function GuideDialog() {
+export function GuideDialog(props: { editing: boolean }) {
   const [busy, setBusy] = createSignal(false)
   type Report = {
     ok: boolean
+    pageCount: number
     resources: number
     artifacts: string[]
     terminologyWarnings: {
@@ -32,6 +35,12 @@ export function GuideDialog() {
   const [error, setError] = createSignal('')
   const original = untrack(work)
   const saved = original.guide
+  const [editing, edit] = createSignal(props.editing)
+  const [pages, setPages] = createSignal(saved?.pages ?? [])
+  const changed = () => JSON.stringify(saved?.pages ?? []) !== JSON.stringify(pages())
+  function close(target = '') {
+    if (!busy() && (!changed() || confirm('Discard unsaved guide page changes?'))) show(target)
+  }
   const choices = untrack(authored)
     .filter((p) => p.type !== 'Extension')
     .flatMap((p) =>
@@ -53,8 +62,23 @@ export function GuideDialog() {
   async function submit(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
     event.preventDefault()
     if (busy()) return
+    try {
+      validatePages(pages())
+    } catch (e) {
+      edit(true)
+      setError((e as Error).message)
+      requestAnimationFrame(() =>
+        document.querySelector('.guide-modal [role=alert]')?.scrollIntoView({ block: 'nearest' })
+      )
+      return
+    }
+    if (!event.currentTarget.checkValidity()) {
+      edit(false)
+      requestAnimationFrame(() => document.querySelector<HTMLFormElement>('.guide-modal')?.reportValidity())
+      return
+    }
     const data = new FormData(event.currentTarget)
-    const mode = (event.submitter as HTMLButtonElement)?.value || 'tgz'
+    const mode = (event.submitter as HTMLButtonElement)?.value || 'save'
     const current = ++generation
     setBusy(true)
     setError('')
@@ -71,6 +95,7 @@ export function GuideDialog() {
         packages[id] = v
       }
       const guide: Guide = {
+        ...(pages().length && { pages: pages() }),
         packageId: field('packageId'),
         version: field('version'),
         canonical: field('canonical'),
@@ -81,6 +106,7 @@ export function GuideDialog() {
         terminology: data.getAll('terminology').map(String),
       }
       resolvePackages(work(), fhirVersion, guide)
+      if (original !== work()) throw Error('Workspace changed. Reopen the package dialog.')
       if (mode === 'save') {
         commit((w) => {
           w.guide = guide
@@ -89,7 +115,6 @@ export function GuideDialog() {
         toast('Guide settings updated')
         return
       }
-      if (original !== work()) throw Error('Workspace changed. Reopen the package dialog.')
       const samples: Record<string, any[]> = {}
       const examples = chosen().map((i) => {
         const { url, index, resource } = choices[i]
@@ -121,7 +146,7 @@ export function GuideDialog() {
       link.download = result.filename
       link.click()
       setTimeout(() => URL.revokeObjectURL(link.href), 30000)
-      show('')
+      if (!changed()) show('')
       toast(
         result.filename +
           ' · ' +
@@ -131,6 +156,9 @@ export function GuideDialog() {
       )
     } catch (e) {
       setError((e as Error).message)
+      requestAnimationFrame(() =>
+        document.querySelector('.guide-modal [role=alert]')?.scrollIntoView({ block: 'nearest' })
+      )
     } finally {
       setBusy(false)
     }
@@ -141,117 +169,140 @@ export function GuideDialog() {
         role="dialog"
         aria-modal="true"
         aria-label="Build IG package"
-        class="modal guide-modal"
+        class={editing() ? 'modal guide-modal editing-pages' : 'modal guide-modal'}
+        novalidate
         onInput={invalidate}
         onSubmit={submit}
       >
         <div class="modalhead">
-          <h2>Build IG package</h2>
-          <button type="button" disabled={busy()} aria-label="Close" onClick={() => show('')}>
+          <h2>Implementation Guide</h2>
+          <button type="button" disabled={busy()} aria-label="Close" onClick={() => close()}>
             <I n="X" />
           </button>
         </div>
+        <div class="ig-tabs">
+          <button type="button" aria-pressed={!editing() ? 'true' : 'false'} onClick={() => edit(false)}>
+            <I n="Box" />
+            Package settings
+          </button>
+          <button type="button" aria-pressed={editing() ? 'true' : 'false'} onClick={() => edit(true)}>
+            <I n="BookOpen" />
+            Pages · {pages().length}
+            {changed() ? ' *' : ''}
+          </button>
+        </div>
         <div class="modalbody scroll">
-          <p>
-            FHIR {fhirVersion} · {authored().length} local definitions with snapshots. Examples are excluded
-            by default.
-          </p>
-          <Show when={pins.length}>
-            <p>Package dependencies · {pins.join(', ')}</p>
-          </Show>
-          <label>
-            Package ID
-            <input
-              name="packageId"
-              defaultValue={saved?.packageId ?? ''}
-              placeholder="org.example.clinical"
-              required
-              maxlength={64}
-            />
-          </label>
-          <label>
-            Version
-            <input name="version" defaultValue={saved?.version ?? '0.1.0'} required />
-          </label>
-          <label>
-            Guide title
-            <input name="title" defaultValue={saved?.title ?? ''} required placeholder="Clinical Core" />
-          </label>
-          <label>
-            Canonical base URL
-            <input type="url" name="canonical" required defaultValue={saved?.canonical ?? base} />
-          </label>
-          <p>Resource URLs stay unchanged.</p>
-          <label>
-            Publisher
-            <input name="publisher" defaultValue={saved?.publisher ?? ''} />
-          </label>
-          <label>
-            Description
-            <textarea name="description" rows={3} defaultValue={saved?.description ?? ''} />
-          </label>
-          <label>
-            Additional dependencies
-            <textarea
-              name="packages"
-              rows={2}
-              defaultValue={packageLines}
-              placeholder="hl7.fhir.us.core#7.0.0"
-            />
-          </label>
-          <p>
-            One package#version per line. Declares dependencies without installing them. Save settings to
-            reuse them in this workspace.
-          </p>
-          <Show when={work().terminology.length}>
-            <p>Include only terminology you can redistribute.</p>
-            <For each={work().terminology}>
-              {(t) => (
-                <label class="guide-term">
-                  <input
-                    type="checkbox"
-                    name="terminology"
-                    defaultChecked={saved?.terminology?.includes(t.url) ?? false}
-                    value={t.url}
-                  />
-                  {t.resourceType} · {t.url}
-                </label>
-              )}
-            </For>
-          </Show>
-          <Show when={choices.length > 0}>
-            <section class="guide-examples">
-              <strong>Examples · {chosen().length} selected</strong>
-              <p>
-                Choose synthetic resources only. Selected JSON goes into this download after offline
-                validation. Selections are never saved.
-              </p>
-              <For each={choices}>
-                {(entry, i) => (
-                  <div class="guide-example">
-                    <label class="guide-term">
-                      <input
-                        type="checkbox"
-                        disabled={busy()}
-                        onChange={(e) => {
-                          const n = i()
-                          const checked = e.currentTarget.checked
-                          setChosen((prev) =>
-                            checked ? [...prev, n].sort((a, b) => a - b) : prev.filter((v) => v !== n)
-                          )
-                        }}
-                      />
-                      {entry.name} · Example {entry.index + 1} · {entry.resource.id ?? 'Auto ID'}
-                    </label>
-                    <details>
-                      <summary>Review JSON</summary>
-                      <pre>{JSON.stringify(entry.resource, null, 2)}</pre>
-                    </details>
-                  </div>
+          <div class="ig-settings" hidden={editing()}>
+            <p>
+              FHIR {fhirVersion} · {authored().length} local definitions with snapshots. Examples are excluded
+              by default.
+            </p>
+            <Show when={pins.length}>
+              <p>Package dependencies · {pins.join(', ')}</p>
+            </Show>
+            <label>
+              Package ID
+              <input
+                name="packageId"
+                defaultValue={saved?.packageId ?? ''}
+                placeholder="org.example.clinical"
+                required
+                maxlength={64}
+              />
+            </label>
+            <label>
+              Version
+              <input name="version" defaultValue={saved?.version ?? '0.1.0'} required />
+            </label>
+            <label>
+              Guide title
+              <input name="title" defaultValue={saved?.title ?? ''} required placeholder="Clinical Core" />
+            </label>
+            <label>
+              Canonical base URL
+              <input type="url" name="canonical" required defaultValue={saved?.canonical ?? base} />
+            </label>
+            <p>Resource URLs stay unchanged.</p>
+            <label>
+              Publisher
+              <input name="publisher" defaultValue={saved?.publisher ?? ''} />
+            </label>
+            <label>
+              Description
+              <textarea name="description" rows={3} defaultValue={saved?.description ?? ''} />
+            </label>
+            <label>
+              Additional dependencies
+              <textarea
+                name="packages"
+                rows={2}
+                defaultValue={packageLines}
+                placeholder="hl7.fhir.us.core#7.0.0"
+              />
+            </label>
+            <p>
+              One package#version per line. Declares dependencies without installing them. Save settings to
+              reuse them in this workspace.
+            </p>
+            <Show when={work().terminology.length}>
+              <p>Include only terminology you can redistribute.</p>
+              <For each={work().terminology}>
+                {(t) => (
+                  <label class="guide-term">
+                    <input
+                      type="checkbox"
+                      name="terminology"
+                      defaultChecked={saved?.terminology?.includes(t.url) ?? false}
+                      value={t.url}
+                    />
+                    {t.resourceType} · {t.url}
+                  </label>
                 )}
               </For>
-            </section>
-          </Show>
+            </Show>
+            <Show when={choices.length > 0}>
+              <section class="guide-examples">
+                <strong>Examples · {chosen().length} selected</strong>
+                <p>
+                  Choose synthetic resources only. Selected JSON goes into this download after offline
+                  validation. Selections are never saved.
+                </p>
+                <For each={choices}>
+                  {(entry, i) => (
+                    <div class="guide-example">
+                      <label class="guide-term">
+                        <input
+                          type="checkbox"
+                          disabled={busy()}
+                          onChange={(e) => {
+                            const n = i()
+                            const checked = e.currentTarget.checked
+                            setChosen((prev) =>
+                              checked ? [...prev, n].sort((a, b) => a - b) : prev.filter((v) => v !== n)
+                            )
+                          }}
+                        />
+                        {entry.name} · Example {entry.index + 1} · {entry.resource.id ?? 'Auto ID'}
+                      </label>
+                      <details>
+                        <summary>Review JSON</summary>
+                        <pre>{JSON.stringify(entry.resource, null, 2)}</pre>
+                      </details>
+                    </div>
+                  )}
+                </For>
+              </section>
+            </Show>
+          </div>
+          <div hidden={!editing()}>
+            <PageEditor
+              pages={pages()}
+              change={(next) => {
+                invalidate()
+                setPages(next)
+              }}
+            />
+          </div>
           <Show when={report()} keyed>
             {(r) => (
               <div class="guide-report" role="status">
@@ -261,7 +312,7 @@ export function GuideDialog() {
                     : r.terminologyWarnings.length || r.checks.some((c) => c.warnings)
                     ? 'Ready with warnings'
                     : 'Checks passed'}{' '}
-                  · {r.resources} resources
+                  · {r.resources} resources · {r.pageCount} pages
                 </strong>
                 <Show when={r.terminologyWarnings.length > 0}>
                   <p>
@@ -300,7 +351,7 @@ export function GuideDialog() {
           </Show>
         </div>
         <div class="actions">
-          <button type="button" disabled={busy()} onClick={() => show('Export')}>
+          <button type="button" disabled={busy()} onClick={() => close('Export')}>
             Back
           </button>
           <button type="submit" value="save" disabled={busy()}>

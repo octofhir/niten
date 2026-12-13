@@ -1,3 +1,4 @@
+import { renderBody } from './pages.mjs'
 // Keep the guide portable. Only the renderer supplies markup or href attributes.
 const esc = (value) =>
   String(value ?? '')
@@ -26,7 +27,7 @@ function rules(sd) {
     })
     .join('')
 }
-export function guideHtml(files, index, examples = []) {
+export function guideHtml(files, index, examples = [], pages = []) {
   const m = files['package.json']
   const items = index.map((i) => files[i.filename]).filter((r) => r.resourceType !== 'ImplementationGuide')
   const section = (r, i) => {
@@ -55,12 +56,37 @@ export function guideHtml(files, index, examples = []) {
   )}</small><h1>${esc(m.title)}</h1>${esc(m.author)}<p>${esc(
     m.description === m.title ? '' : m.description
   )}</p>${esc(m.canonical)}</header>
- <h2>Contents</h2><nav>${items
+ <h2>Contents</h2>
+ ${
+   pages.length
+     ? '<nav aria-label="Guide pages" style="display:grid">' +
+       pages
+         .map(
+           (p) =>
+             '<a style="margin-left:' + p.depth + 'em" href="#page-' + p.slug + '">' + esc(p.title) + '</a>'
+         )
+         .join('') +
+       '</nav><h3>Artifacts</h3>'
+     : ''
+ }
+ <nav>${items
    .map((r, i) => '<a href="#r' + i + '">' + esc(r.title || r.name || r.id) + '</a>')
    .join('')}</nav>
  <h3>Dependencies</h3>${Object.entries(m.dependencies)
    .map(([id, v]) => '<code>' + esc(id) + '#' + esc(v) + '</code>')
    .join(' · ')}
+ ${pages
+   .map(
+     (p) =>
+       '<article id="page-' +
+       p.slug +
+       '"><h2>' +
+       esc(p.title) +
+       '</h2>' +
+       renderBody(p.body) +
+       '<a href="#top">Back to contents ↑</a></article>'
+   )
+   .join('')}
  ${items.map(section).join('')}
  ${
    examples.length

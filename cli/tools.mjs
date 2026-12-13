@@ -47,6 +47,23 @@ const guideSchema = {
     canonical: { type: 'string' },
     title: { type: 'string' },
     description: { type: 'string' },
+    pages: {
+      type: 'array',
+      maxItems: 100,
+      description:
+        'Preorder. Start with index at depth 0. Nested pages have depth 1–5 and unique lowercase slugs.',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['slug', 'title', 'depth', 'body'],
+        properties: {
+          slug: { type: 'string' },
+          title: { type: 'string' },
+          depth: { type: 'integer', minimum: 0, maximum: 5 },
+          body: { type: 'string' },
+        },
+      },
+    },
     packages: { type: 'object', additionalProperties: { type: 'string' } },
     publisher: { type: 'string' },
     terminology: { type: 'array', items: { type: 'string' } },

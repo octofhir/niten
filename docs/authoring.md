@@ -102,6 +102,16 @@ Select the extension root and choose **Extensions → Add components** to extend
 }
 ```
 
+## Edit guide pages
+
+Open the workspace menu → **Edit guide pages** or switch to **Pages** in the package dialog.
+
+1. Choose **Create home page**. Give it a title and keep the reserved slug `index`.
+2. Select a page and use **Add child** or **Add sibling**. The arrows move the selected branch up, down, out or in. Indenting nests it under the preceding sibling. Outdenting places it after its old parent. Deletion asks before removing the entire branch.
+3. Select lines and apply a heading or list from the toolbar. **Preview page** shows the result. Each line starts a block. Only heading prefixes (`#`, `##`, `###`) and bullets (`-`) are interpreted. HTML and other markup are literal text.
+4. Complete **Package settings**, then choose **Save settings** and wait for **Saved in SQLite**. An asterisk marks unsaved page changes. Downloading does not save them. Save before reloading the browser.
+5. **Check package** reports the page count. **Download HTML** produces a single offline document with linked contents. **Download .tgz** embeds the tree and content in the ImplementationGuide. This does not run the IG Publisher.
+
 ## Build IG package
 
 Choose **Export → Build IG package**. Enter a dotted package ID such as `org.example.clinical`, an exact version, a title and a canonical base URL. Optionally add a publisher. Select each CodeSystem and ValueSet you have permission to distribute. Review references to terminology left out of the package.

@@ -1,3 +1,4 @@
+import { pageTree } from './pages.mjs'
 import { terminologyWarnings } from './guideTerminology.mjs'
 import { guideHtml } from './guideHtml.mjs'
 import { spawnSync } from 'node:child_process'
@@ -74,7 +75,9 @@ export function buildGuide(w, core, fhirVersion, guide, format = 'tgz', examples
     })
   }
   if (examples.length) files['example/.index.json'] = { 'index-version': 1, files: exampleIndex }
+  const { page, contained } = pageTree(guide.pages, fhirVersion === '4.0.1')
   add({
+    ...(contained && { contained }),
     resourceType: 'ImplementationGuide',
     id: packageId,
     url: base + '/ImplementationGuide/' + packageId,
@@ -86,7 +89,7 @@ export function buildGuide(w, core, fhirVersion, guide, format = 'tgz', examples
     packageId,
     ...(publisher ? { publisher } : {}),
     fhirVersion: [fhirVersion],
-    definition: { resource },
+    definition: { resource, ...(page && { page }) },
   })
   files['package.json'] = {
     name: packageId,
@@ -108,6 +111,7 @@ export function buildGuide(w, core, fhirVersion, guide, format = 'tgz', examples
     fhirVersion,
     dependencies,
     resources: index.length + examples.length,
+    pageCount: guide.pages?.length ?? 0,
     exampleCount: examples.length,
     checks: examples.map(({ name, url, index, status, errors, warnings }) => ({
       name,
@@ -142,7 +146,7 @@ export function buildGuide(w, core, fhirVersion, guide, format = 'tgz', examples
     if (result.status !== 0) throw Error(result.stderr.toString().slice(0, 500) || 'Package build failed.')
     return result.stdout
   }
-  const bytes = format === 'html' ? Buffer.from(guideHtml(files, index, examples)) : archive()
+  const bytes = format === 'html' ? Buffer.from(guideHtml(files, index, examples, guide.pages)) : archive()
   if (bytes.length > 64 * 1024 * 1024) throw Error('Guide output exceeds 64 MiB.')
   return {
     ...summary,

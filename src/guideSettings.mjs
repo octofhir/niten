@@ -1,3 +1,4 @@
+import { validatePages } from './pages.ts'
 import { releases } from './releases.ts'
 const semver =
   /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[a-zA-Z-][\da-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][\da-zA-Z-]*))*)?$/
@@ -9,6 +10,7 @@ export function validateGuide(guide) {
     Object.keys(guide).some(
       (k) =>
         ![
+          'pages',
           'packageId',
           'version',
           'title',
@@ -21,6 +23,7 @@ export function validateGuide(guide) {
     )
   )
     throw Error('Invalid guide settings.')
+  if (guide.pages !== undefined) validatePages(guide.pages)
   if (guide.description !== undefined && typeof guide.description !== 'string')
     throw Error('Enter a guide description.')
 
