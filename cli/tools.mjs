@@ -93,11 +93,22 @@ function tool(name, description, properties, required = Object.keys(properties))
 export const tools = [
   tool(
     'package',
-    'Build an offline IG archive with snapshots and explicitly selected terminology. Use workspace.guide or pass guide. Returns tgz or standalone HTML as contentBase64 and sha256.',
+    'Build an offline IG archive with snapshots and explicitly selected terminology. Use workspace.guide or pass guide. Use check for a dry run with resource counts and example verdicts. tgz and html return contentBase64 and sha256.',
     {
       workspace,
       guide: guideSchema,
-      format: { type: 'string', enum: ['tgz', 'html'] },
+      examples: {
+        type: 'array',
+        maxItems: projectLimits.examples,
+        description: 'Opt in to exporting these synthetic samples for this build only. Index is zero-based.',
+        items: {
+          type: 'object',
+          required: ['url', 'index'],
+          additionalProperties: false,
+          properties: { url: { type: 'string' }, index: { type: 'integer', minimum: 0 } },
+        },
+      },
+      format: { type: 'string', enum: ['tgz', 'html', 'check'] },
     },
     ['workspace']
   ),
@@ -524,6 +535,67 @@ function checkProject(w, source, deadline, core) {
   }
 }
 
+// Explicit per-build selection only. Never infer a selection from saved guide metadata.
+function guideExamples(w, selection = [], deadline) {
+  check(
+    Array.isArray(selection) && selection.length <= projectLimits.examples,
+    'Expected up to 250 example selections.'
+  )
+  if (!selection.length) return []
+  const groups = new Map()
+  const selected = []
+  const ids = new Set()
+  const registry = engineRequest(w, w.profiles[0].url, [])
+  for (const item of selection) {
+    check(
+      object(item) &&
+        Object.keys(item).length === 2 &&
+        typeof item.url === 'string' &&
+        Number.isSafeInteger(item.index) &&
+        item.index >= 0,
+      'Choose an example by profile URL and zero-based index.'
+    )
+    const { url, index } = item
+    const p = w.profiles.find((p) => p.url === url)
+    const sample = w.samples[url]?.[index]
+    check(
+      p && !w.dependencies?.[url] && p.type !== 'Extension' && sample && sample.resourceType === p.type,
+      'Choose an existing example of a local resource profile.'
+    )
+    const id = sample.id === undefined ? 'example-' + revision({ url, sample }).slice(0, 16) : sample.id
+    check(typeof id === 'string' && /^[A-Za-z0-9.-]{1,64}$/.test(id), 'Invalid example resource ID.')
+    const key = (p.type + '/' + id).toLowerCase()
+    check(!ids.has(key), 'Duplicate example resource ID. Give each example a unique ID.')
+    ids.add(key)
+    const resource = { ...sample, id }
+    if (!groups.has(url)) groups.set(url, [])
+    const entry = { url, index, resource, name: p.name }
+    groups.get(url).push(entry)
+    selected.push(entry)
+  }
+  for (const [url, group] of groups) {
+    const { results } = runEngine({ ...registry, url, examples: group.map((e) => e.resource) }, deadline)
+    results.forEach((row, i) => {
+      const e = group[i]
+      check(
+        typeof row?.valid === 'boolean' && Array.isArray(row.errors),
+        'Invalid example validation response.'
+      )
+      e.status =
+        !row.valid || row.errors.length
+          ? 'failed'
+          : row.incomplete
+          ? 'incomplete'
+          : row.warnings?.length
+          ? 'warnings'
+          : 'passed'
+      e.warnings = row.warnings?.length ?? 0
+      e.errors = row.errors.length
+    })
+  }
+  return selected
+}
+
 export function run(command, args) {
   const descriptor = tools.find((t) => t.name === 'niten_' + command)
   check(descriptor, 'Unknown command. Use describe.', 'unknown_command')
@@ -556,7 +628,14 @@ export function run(command, args) {
   const source = revision(w)
   if (command === 'package')
     return {
-      ...buildGuide(w, core, fhirVersion, args.guide === undefined ? w.guide : args.guide, args.format),
+      ...buildGuide(
+        w,
+        core,
+        fhirVersion,
+        args.guide === undefined ? w.guide : args.guide,
+        args.format,
+        guideExamples(w, args.examples, deadline)
+      ),
       revision: source,
     }
   if (command === 'check-project') return { fhirVersion, ...checkProject(w, source, deadline, core) }

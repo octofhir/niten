@@ -1312,3 +1312,9 @@ header .version { gap: 3px; color: var(--violet); }
 .modal.guide-modal {width:min(640px,94vw)}
 .guide-modal .actions {flex-wrap:wrap;gap:8px}
 header .workspace span {max-width:18ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.guide-examples {border-top:1px solid var(--line);padding-top:16px}
+.guide-example {padding:10px 0;border-bottom:1px solid var(--line)}
+.guide-example summary {cursor:pointer;color:#c8b9ff;margin:5px 0 0 24px;font-size:12px}
+.guide-example pre {white-space:pre-wrap;overflow-wrap:anywhere;max-height:210px;overflow:auto;font:12px/1.6 var(--mono);background:#14151b;padding:12px;border-radius:6px}
+.guide-report {display:grid;gap:7px;border:1px solid var(--line);border-radius:8px;padding:12px;font-size:13px;overflow-wrap:anywhere}
+.guide-report summary {cursor:pointer;color:#c8b9ff}

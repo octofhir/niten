@@ -673,7 +673,7 @@ fn main() {
 }
 
 // Emit an in-memory, reproducible archive. The caller supplies JSON, never a
-// filesystem path. All entries live immediately under the FHIR package root.
+// filesystem path. Only the fixed example/ subdirectory is allowed.
 fn pack() -> Result<(), String> {
     use std::io::Write;
     let files: BTreeMap<String, Value> =
@@ -688,10 +688,11 @@ fn pack() -> Result<(), String> {
     let enc = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
     let mut archive = tar::Builder::new(enc);
     for (name, resource) in files {
-        if !name.ends_with(".json")
-            || name.starts_with("..")
+        let leaf = name.strip_prefix("example/").unwrap_or(&name);
+        if !leaf.ends_with(".json")
+            || leaf.starts_with("..")
             || name.len() > 240
-            || !name
+            || !leaf
                 .bytes()
                 .all(|c| c.is_ascii_alphanumeric() || b".-_".contains(&c))
         {

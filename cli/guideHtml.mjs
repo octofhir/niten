@@ -26,7 +26,7 @@ function rules(sd) {
     })
     .join('')
 }
-export function guideHtml(files, index) {
+export function guideHtml(files, index, examples = []) {
   const m = files['package.json']
   const items = index.map((i) => files[i.filename]).filter((r) => r.resourceType !== 'ImplementationGuide')
   const section = (r, i) => {
@@ -61,5 +61,24 @@ export function guideHtml(files, index) {
  <h3>Dependencies</h3>${Object.entries(m.dependencies)
    .map(([id, v]) => '<code>' + esc(id) + '#' + esc(v) + '</code>')
    .join(' · ')}
- ${items.map(section).join('')}</body></html>`
+ ${items.map(section).join('')}
+ ${
+   examples.length
+     ? '<h2>Examples</h2>' +
+       examples
+         .map(
+           ({ name, resource }) =>
+             '<article><small>' +
+             esc(name) +
+             '</small><h3>' +
+             esc(resource.resourceType) +
+             '/' +
+             esc(resource.id) +
+             '</h3><pre>' +
+             esc(JSON.stringify(resource, null, 2)) +
+             '</pre></article>'
+         )
+         .join('')
+     : ''
+ }</body></html>`
 }

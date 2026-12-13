@@ -124,3 +124,78 @@ test('saved guide settings generate portable escaped documentation and respect e
   }
   assert.throws(() => run('package', { workspace, format: 'pdf' }), /html/)
 })
+
+test(
+  'explicit guide examples use release-specific references and stable IDs without mutating samples',
+  { skip: !existsSync(worker) || !existsSync('engine/target/debug/niten-engine') },
+  () => {
+    for (const release of ['4.0.1', '5.0.0', '6.0.0-ballot5']) {
+      const workspace = data(release)
+      const url = workspace.profiles[0].url
+      const sample = { resourceType: 'Patient', active: true }
+      workspace.samples[url].push(sample)
+      const args = { workspace, guide, examples: [{ url, index: 1 }] }
+      const output = run('package', args)
+      assert.equal(output.exampleCount, 1)
+      function entry(path: string) {
+        const result = spawnSync('tar', ['-xzOf', '-', 'package/' + path], {
+          input: Buffer.from(output.contentBase64, 'base64'),
+        })
+        assert.equal(result.status, 0, result.stderr.toString())
+        return JSON.parse(result.stdout.toString())
+      }
+      const [idx] = entry('example/.index.json').files
+      const patient = entry('example/' + idx.filename)
+      assert.match(patient.id, /^example-[a-f0-9]{16}$/)
+      assert.deepEqual(patient, { ...sample, id: patient.id })
+      assert.equal(Object.hasOwn(sample, 'id'), false)
+      const ref = entry('ImplementationGuide-' + guide.packageId + '.json').definition.resource.at(-1)
+      assert.deepEqual(ref, {
+        reference: { reference: 'Patient/' + patient.id },
+        name: patient.id,
+        ...(release === '4.0.1' ? { exampleCanonical: url } : { isExample: true, profile: [url] }),
+      })
+      const html = Buffer.from(run('package', { ...args, format: 'html' }).contentBase64, 'base64').toString()
+      assert.ok(html.includes(patient.id) && !html.includes('patient-secret'))
+      assert.throws(
+        () => run('package', { ...args, examples: [...args.examples, ...args.examples] }),
+        /Duplicate example/
+      )
+      assert.throws(() => run('package', { ...args, examples: [{ url, index: 99 }] }), /existing example/)
+    }
+  }
+)
+test('packer accepts only flat filenames in the example directory', { skip: !existsSync(worker) }, () => {
+  for (const name of [
+    'example/../bad.json',
+    'example/nested/bad.json',
+    'bad/file.json',
+    'example//bad.json',
+  ]) {
+    const result = spawnSync(worker, ['--pack'], {
+      input: JSON.stringify({ 'package.json': {}, '.index.json': {}, [name]: {} }),
+    })
+    assert.notEqual(result.status, 0)
+    assert.match(result.stderr.toString(), /Invalid package entry name/)
+  }
+})
+
+test(
+  'guide checks report all selected verdicts without copying resource bodies',
+  { skip: !existsSync('engine/target/debug/niten-engine') },
+  () => {
+    const workspace = JSON.parse(readFileSync('examples/device-reading.json', 'utf8'))
+    const url = workspace.profiles[0].url
+    const args = { workspace, guide, examples: [0, 1, 2, 3].map((index) => ({ url, index })) }
+    const report = run('package', { ...args, format: 'check' })
+    assert.equal(report.ok, false)
+    assert.deepEqual(
+      report.checks.map((c) => c.status),
+      ['passed', 'failed', 'failed', 'warnings']
+    )
+    assert.equal(report.exampleCount, 4)
+    assert.ok(!JSON.stringify(report).includes('example-1'))
+    assert.ok(!Object.hasOwn(report, 'contentBase64'))
+    assert.throws(() => run('package', { ...args, format: 'html' }), /example 2 failed/)
+  }
+)

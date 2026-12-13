@@ -94,6 +94,59 @@ with sync_playwright() as pw:
         page.locator(".installer input[type=file]").set_input_files(archive)
         expect(page.locator(".package-list")).to_contain_text("EmergencyContact")
         print("Nested extension, snapshots, archive, local package installation OK")
+        page.reload()
+        page.on("dialog", lambda dialog: dialog.accept())
+        page.locator(".panelhead [title=Import]").click()
+        page.locator("form textarea").fill(
+            Path("examples/device-reading.json").read_text()
+        )
+        page.locator("form [type=submit]").click()
+        expect(page.locator("header .workspace")).to_contain_text("Clinical Core")
+        click("Export")
+        click("Build IG package")
+        page.get_by_label("Guide title").fill("Readings")
+        page.get_by_label("Package ID").fill("org.example.readings")
+        bad = page.get_by_label("DeviceReading · Example 2")
+        bad.check()
+        click("Check package")
+        expect(page.locator(".guide-report")).to_contain_text("Export blocked")
+        expect(page.locator(".guide-report")).to_contain_text("Example 2 · failed")
+        click("Download .tgz")
+        expect(page.get_by_role("alert")).to_contain_text("example 2 failed validation")
+        expect(page.get_by_label("Guide title")).to_have_value("Readings")
+        expect(page.get_by_label("Package ID")).to_have_value("org.example.readings")
+        bad.uncheck()
+        expect(page.locator(".guide-report")).to_have_count(0)
+        page.get_by_label("DeviceReading · Example 1").check()
+        click("Check package")
+        expect(page.locator(".guide-report")).to_contain_text("Checks passed")
+        with (
+            page.expect_request("**/api/guide") as req,
+            page.expect_download() as example,
+        ):
+            click("Download .tgz")
+        assert (
+            "example-2" not in req.value.post_data
+            and "example-4" not in req.value.post_data
+        )
+        with tarfile.open(example.value.path(), "r:gz") as package:
+            names = [n for n in package.getnames() if n.startswith("package/example/")]
+            assert sorted(names) == [
+                "package/example/.index.json",
+                "package/example/Observation-example-1.json",
+            ]
+            ig = json.load(
+                package.extractfile(
+                    "package/ImplementationGuide-org.example.readings.json"
+                )
+            )
+            entry = ig["definition"]["resource"][-1]
+            assert entry["exampleCanonical"].endswith("/device-reading")
+            assert entry["reference"]["reference"] == "Observation/example-1"
+        click("Export")
+        click("Build IG package")
+        expect(page.get_by_label("DeviceReading · Example 1")).not_to_be_checked()
+        print("Explicit examples, rejection, request privacy and reset OK")
     except Exception:
         print(page.locator("body").inner_text()[-600:])
         raise

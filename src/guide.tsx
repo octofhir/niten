@@ -8,8 +8,33 @@ import { I } from './icons'
 
 export function GuideDialog() {
   const [busy, setBusy] = createSignal(false)
+  type Report = {
+    ok: boolean
+    resources: number
+    artifacts: string[]
+    checks: { name: string; index: number; status: string; errors: number; warnings: number }[]
+  }
+  const [report, setReport] = createSignal<Report | null>(null)
+  let generation = 0
+  function invalidate() {
+    generation++
+    setReport(null)
+    setError('')
+  }
   const [error, setError] = createSignal('')
-  const saved = untrack(work).guide
+  const original = untrack(work)
+  const saved = original.guide
+  const choices = untrack(authored)
+    .filter((p) => p.type !== 'Extension')
+    .flatMap((p) =>
+      (original.samples[p.url] ?? []).map((resource, index) => ({
+        url: p.url,
+        name: p.name,
+        index,
+        resource,
+      }))
+    )
+  const [chosen, setChosen] = createSignal<number[]>([])
   const packageLines = Object.entries(saved?.packages ?? {})
     .map(([id, v]) => id + '#' + v)
     .join('\n')
@@ -22,6 +47,7 @@ export function GuideDialog() {
     if (busy()) return
     const data = new FormData(event.currentTarget)
     const mode = (event.submitter as HTMLButtonElement)?.value || 'tgz'
+    const current = ++generation
     setBusy(true)
     setError('')
     try {
@@ -55,7 +81,30 @@ export function GuideDialog() {
         toast('Guide settings updated')
         return
       }
-      const result = await api('guide', { workspace: agentWorkspace(), guide, format: mode })
+      if (original !== work()) throw Error('Workspace changed. Reopen the package dialog.')
+      const samples: Record<string, any[]> = {}
+      const examples = chosen().map((i) => {
+        const { url, index, resource } = choices[i]
+        // Preserve the original numbering for validation errors without sending unselected data.
+        samples[url] ??= Array.from({ length: original.samples[url].length }, () => ({}))
+        samples[url][index] = resource
+        return { url, index }
+      })
+      const result = await api('guide', {
+        workspace: { ...agentWorkspace(), samples },
+        guide,
+        format: mode,
+        examples,
+      })
+      if (current !== generation || original !== work())
+        throw Error('The project or form changed. Run the check again.')
+      if (mode === 'check') {
+        setReport(result)
+        requestAnimationFrame(() =>
+          document.querySelector('.guide-report')?.scrollIntoView({ block: 'nearest' })
+        )
+        return
+      }
       const bytes = Uint8Array.from(atob(result.contentBase64), (c) => c.charCodeAt(0))
       const link = document.createElement('a')
       link.href = URL.createObjectURL(
@@ -79,6 +128,7 @@ export function GuideDialog() {
         aria-modal="true"
         aria-label="Build IG package"
         class="modal guide-modal"
+        onInput={invalidate}
         onSubmit={submit}
       >
         <div class="modalhead">
@@ -89,8 +139,8 @@ export function GuideDialog() {
         </div>
         <div class="modalbody scroll">
           <p>
-            FHIR {fhirVersion} · {authored().length} local definitions with snapshots. Examples and editor
-            settings stay private.
+            FHIR {fhirVersion} · {authored().length} local definitions with snapshots. Examples are excluded
+            by default.
           </p>
           <Show when={pins.length}>
             <p>Package dependencies · {pins.join(', ')}</p>
@@ -99,7 +149,7 @@ export function GuideDialog() {
             Package ID
             <input
               name="packageId"
-              value={saved?.packageId ?? ''}
+              defaultValue={saved?.packageId ?? ''}
               placeholder="org.example.clinical"
               required
               maxlength={64}
@@ -107,28 +157,33 @@ export function GuideDialog() {
           </label>
           <label>
             Version
-            <input name="version" value={saved?.version ?? '0.1.0'} required />
+            <input name="version" defaultValue={saved?.version ?? '0.1.0'} required />
           </label>
           <label>
             Guide title
-            <input name="title" value={saved?.title ?? ''} required placeholder="Clinical Core" />
+            <input name="title" defaultValue={saved?.title ?? ''} required placeholder="Clinical Core" />
           </label>
           <label>
             Canonical base URL
-            <input type="url" name="canonical" required value={saved?.canonical ?? base} />
+            <input type="url" name="canonical" required defaultValue={saved?.canonical ?? base} />
           </label>
           <p>Resource URLs stay unchanged.</p>
           <label>
             Publisher
-            <input name="publisher" value={saved?.publisher ?? ''} />
+            <input name="publisher" defaultValue={saved?.publisher ?? ''} />
           </label>
           <label>
             Description
-            <textarea name="description" rows={3} value={saved?.description ?? ''} />
+            <textarea name="description" rows={3} defaultValue={saved?.description ?? ''} />
           </label>
           <label>
             Additional dependencies
-            <textarea name="packages" rows={2} value={packageLines} placeholder="hl7.fhir.us.core#7.0.0" />
+            <textarea
+              name="packages"
+              rows={2}
+              defaultValue={packageLines}
+              placeholder="hl7.fhir.us.core#7.0.0"
+            />
           </label>
           <p>
             One package#version per line. Declares dependencies without installing them. Save settings to
@@ -142,13 +197,67 @@ export function GuideDialog() {
                   <input
                     type="checkbox"
                     name="terminology"
-                    checked={saved?.terminology?.includes(t.url) ?? false}
+                    defaultChecked={saved?.terminology?.includes(t.url) ?? false}
                     value={t.url}
                   />
                   {t.resourceType} · {t.url}
                 </label>
               )}
             </For>
+          </Show>
+          <Show when={choices.length > 0}>
+            <section class="guide-examples">
+              <strong>Examples · {chosen().length} selected</strong>
+              <p>
+                Choose synthetic resources only. Selected JSON goes into this download after offline
+                validation. Selections are never saved.
+              </p>
+              <For each={choices}>
+                {(entry, i) => (
+                  <div class="guide-example">
+                    <label class="guide-term">
+                      <input
+                        type="checkbox"
+                        disabled={busy()}
+                        onChange={(e) => {
+                          const n = i()
+                          const checked = e.currentTarget.checked
+                          setChosen((prev) =>
+                            checked ? [...prev, n].sort((a, b) => a - b) : prev.filter((v) => v !== n)
+                          )
+                        }}
+                      />
+                      {entry.name} · Example {entry.index + 1} · {entry.resource.id ?? 'Auto ID'}
+                    </label>
+                    <details>
+                      <summary>Review JSON</summary>
+                      <pre>{JSON.stringify(entry.resource, null, 2)}</pre>
+                    </details>
+                  </div>
+                )}
+              </For>
+            </section>
+          </Show>
+          <Show when={report()} keyed>
+            {(r) => (
+              <div class="guide-report" role="status">
+                <strong>
+                  {r.ok ? 'Checks passed' : 'Export blocked'} · {r.resources} resources
+                </strong>
+                <For each={r.checks}>
+                  {(row) => (
+                    <div>
+                      {row.name} · Example {row.index + 1} · {row.status} · {row.errors} errors ·{' '}
+                      {row.warnings} warnings
+                    </div>
+                  )}
+                </For>
+                <details>
+                  <summary>Definitions and terminology</summary>
+                  <For each={r.artifacts}>{(path) => <div>{path}</div>}</For>
+                </details>
+              </div>
+            )}
           </Show>
           <Show when={error()}>
             <div class="errorline" role="alert">
@@ -162,6 +271,9 @@ export function GuideDialog() {
           </button>
           <button type="submit" value="save" disabled={busy()}>
             Save settings
+          </button>
+          <button type="submit" value="check" disabled={busy()}>
+            Check package
           </button>
           <button type="submit" value="html" disabled={busy()}>
             Download HTML

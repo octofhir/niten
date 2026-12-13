@@ -209,3 +209,14 @@ Set `format` to `html` to generate a standalone reference with escaped text and 
 jq '{workspace: ., format: "html"}' workspace.json | node cli/niten.mjs package > reference.json
 node -e "process.stdout.write(Buffer.from(require('./reference.json').contentBase64, 'base64'))" > reference.html
 ```
+
+### Check the package and opt in to examples
+
+The optional top-level `examples` array selects saved synthetic examples by local profile URL and zero-based index. Selections apply to one invocation. Omit this argument to keep every example out of the result. Review the selected JSON before sharing. Neither output format redacts resource content.
+
+```sh
+jq '{workspace: ., guide: {packageId: "org.example.readings", version: "0.1.0", title: "Readings", canonical: "https://example.org/niten"}, examples: [{url: .profiles[0].url, index: 0}], format: "check"}' examples/device-reading.json |
+  node cli/niten.mjs package | jq -e '.ok == true'
+```
+
+Inspect `ok`, `artifacts` and `checks` for a dry run. A check reports the selected verdicts and counts without returning example bodies. Malformed input and snapshot errors fail the call. Change the format to `tgz` or `html` to build. Niten validates the selection again and rejects failures, incomplete checks and duplicate resource identities. Up to 250 examples across profiles can be selected, subject to workspace and worker limits.

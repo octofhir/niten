@@ -14,8 +14,8 @@ const packer =
       import.meta.url
     )
   )
-export function buildGuide(w, core, fhirVersion, guide, format = 'tgz') {
-  if (!['html', 'tgz'].includes(format)) throw Error('Choose html or tgz.')
+export function buildGuide(w, core, fhirVersion, guide, format = 'tgz', examples = []) {
+  if (!['html', 'tgz', 'check'].includes(format)) throw Error('Choose html, check or tgz.')
   const dependencies = resolvePackages(w, fhirVersion, guide)
   const { packageId, version, title, publisher, canonical, terminology = [], description } = guide
   const base = canonical.replace(/\/+$/, '')
@@ -53,6 +53,26 @@ export function buildGuide(w, core, fhirVersion, guide, format = 'tgz') {
     reference: { reference: resourceType + '/' + id },
     name: files[filename].title || files[filename].name || id,
   }))
+  const exampleIndex = []
+  for (const { url, resource: sample } of examples) {
+    const { resourceType, id } = sample
+    const filename = resourceType + '-' + id + '.json'
+    if (
+      paths.has(filename.toLowerCase()) ||
+      filename.toLowerCase() === 'implementationguide-' + packageId + '.json'
+    )
+      throw Error('Example conflicts with a guide resource.')
+    size += Buffer.byteLength(JSON.stringify(sample))
+    if (size > 60 * 1024 * 1024) throw Error('Package resources exceed 60 MiB.')
+    files['example/' + filename] = sample
+    exampleIndex.push({ filename, resourceType, id })
+    resource.push({
+      reference: { reference: resourceType + '/' + id },
+      name: id,
+      ...(fhirVersion === '4.0.1' ? { exampleCanonical: url } : { isExample: true, profile: [url] }),
+    })
+  }
+  if (examples.length) files['example/.index.json'] = { 'index-version': 1, files: exampleIndex }
   add({
     resourceType: 'ImplementationGuide',
     id: packageId,
@@ -81,6 +101,35 @@ export function buildGuide(w, core, fhirVersion, guide, format = 'tgz') {
     ...(publisher ? { author: publisher } : {}),
   }
   files['.index.json'] = { 'index-version': 1, files: index }
+  const blocked = examples.find((e) => e.status === 'failed' || e.status === 'incomplete')
+  const summary = {
+    fhirVersion,
+    dependencies,
+    resources: index.length + examples.length,
+    exampleCount: examples.length,
+    checks: examples.map(({ name, url, index, status, errors, warnings }) => ({
+      name,
+      url,
+      index,
+      status,
+      errors,
+      warnings,
+    })),
+  }
+  if (format === 'check')
+    return {
+      ...summary,
+      ok: !blocked,
+      artifacts: index.map(({ resourceType, id }) => resourceType + '/' + id),
+    }
+  if (blocked)
+    throw Error(
+      blocked.name +
+        ' example ' +
+        (blocked.index + 1) +
+        (blocked.status === 'incomplete' ? ' has incomplete validation.' : ' failed validation.') +
+        ' Check the example in the editor or deselect it.'
+    )
   function archive() {
     const result = spawnSync(packer, ['--pack'], {
       input: JSON.stringify(files),
@@ -91,14 +140,12 @@ export function buildGuide(w, core, fhirVersion, guide, format = 'tgz') {
     if (result.status !== 0) throw Error(result.stderr.toString().slice(0, 500) || 'Package build failed.')
     return result.stdout
   }
-  const bytes = format === 'html' ? Buffer.from(guideHtml(files, index)) : archive()
+  const bytes = format === 'html' ? Buffer.from(guideHtml(files, index, examples)) : archive()
   if (bytes.length > 64 * 1024 * 1024) throw Error('Guide output exceeds 64 MiB.')
   return {
-    fhirVersion,
+    ...summary,
     filename: packageId + '-' + version + '.' + format,
     sha256: createHash('sha256').update(bytes).digest('hex'),
-    dependencies,
-    resources: index.length,
     contentBase64: bytes.toString('base64'),
   }
 }

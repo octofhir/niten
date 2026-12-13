@@ -106,7 +106,7 @@ Select the extension root and choose **Extensions → Add components** to extend
 
 Choose **Export → Build IG package**. Enter a dotted package ID such as `org.example.clinical`, an exact version, a title and a canonical base URL. Optionally add a publisher. Select each CodeSystem and ValueSet you have permission to distribute. Review references to terminology left out of the package.
 
-**Download .tgz** builds a draft ImplementationGuide, an index, a manifest and every local StructureDefinition with its differential and rebuilt snapshot. Existing resource URLs and versions are preserved. Resources without versions inherit the package version. The manifest lists the selected core release and pinned package dependencies. The archive excludes imported parents, workspace examples, editor state and revision history. Review authored content for sensitive data before sharing.
+**Download .tgz** builds a draft ImplementationGuide, an index, a manifest and every local StructureDefinition with its differential and rebuilt snapshot. Existing resource URLs and versions are preserved. Resources without versions inherit the package version. The manifest lists the selected core release and pinned package dependencies. The archive excludes imported parents, unselected examples, editor state and revision history. Review authored content for sensitive data before sharing.
 
 Try the archive via **Browse packages → Install package** in a clean cache. Use **Export → Workspace** for an editable backup. Run an independent validator before publishing, especially for [snapshot edge cases](core.md#snapshot-export).
 
@@ -116,4 +116,13 @@ Choose **Build IG package** in the workspace menu. Add a description and any add
 
 **Save settings** records the metadata, exact dependency versions and selected terminology URLs in the workspace. Check for **Saved in SQLite** before closing. These settings follow undo, version history and workspace backups. The guide title becomes the workspace label. Download actions use the current form without changing saved settings.
 
-**Download HTML** creates a standalone reference with a contents list, dependencies, local rules, effective cardinalities and expandable FHIR JSON. It excludes workspace examples. The file opens offline without scripts or external assets.
+**Download HTML** creates a standalone reference with a contents list, dependencies, local rules, effective cardinalities and expandable FHIR JSON. It includes only explicitly selected examples. The file opens offline without scripts or external assets.
+
+### Check and include examples
+
+1. Save synthetic examples on a local resource profile. Open **Build IG package** and expand **Review JSON** to inspect the exact source. Niten does not remove identifying information.
+2. Select only the examples you want in this download. The selection starts empty each time you open the dialog and stays out of saved guide settings.
+3. Click **Check package**. Niten rebuilds snapshots and runs selected examples against their local profiles offline. The report lists artifacts, verdicts and diagnostic counts. Editing the form clears the report. Errors or incomplete checks block export. Warnings appear in the report and allow export.
+4. Download HTML or a .tgz. Each download repeats validation. The HTML includes selected examples as JSON. The archive keeps them under `package/example/` with a separate index. Niten adds stable IDs to copies of resources that have none. The originals remain unchanged.
+
+Try this with [DeviceReading](../examples/device-reading.json) in a test workspace. Select all four examples and run the check. The first passes, the second and third fail, and the fourth has a warning. Deselect the two failures and check again. Package checks use local workspace terminology, including resources not selected for distribution. Verify dependencies separately in the target environment.
