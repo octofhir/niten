@@ -54,6 +54,8 @@ The project includes its own CodeSystem and ValueSet. All four checks run offlin
 | --- | --- |
 | Derive a profile and inspect inherited rules | [Create a child profile](docs/authoring.md#first-profile) |
 | Narrow types, attach extensions or slice repeating elements | [Authoring guide](docs/authoring.md) |
+| Design typed components and nested groups | [Complex extensions](docs/authoring.md#complex-extensions) |
+| Download a FHIR IG archive with snapshots | [Build IG package](docs/authoring.md#build-ig-package) |
 | Edit a FHIRPath invariant or bind a local ValueSet | [Rules and terminology](docs/authoring.md#bind-a-local-list-of-codes) |
 | Compile FSH, edit the differential and export related definitions | [FSH round trip](docs/roundtrip.md) |
 
@@ -82,6 +84,6 @@ Run `node cli/niten.mjs check-project` with a JSON object containing `workspace`
 
 ## Current limits
 
-Niten edits resource differentials and simple extensions. The slice wizard supports compound discriminators, ordered groups and reslicing. Keep the original SD and FSH source for unsupported constructs, comments and macros. Niten does not generate snapshots, publish implementation guides or resolve external references.
+Niten edits resource differentials and simple or nested extensions. The slice wizard supports compound discriminators, ordered groups and reslicing. Keep the original SD and FSH source for unsupported constructs, comments and macros. IG export builds a local resource package. Website generation, registry publication and external reference resolution are outside its scope.
 
 The Rust worker pins the FHIRSchema and TermSquid revisions in Cargo.lock. See [development](docs/development.md) for local overrides and regression checks. Use an independent conformance check before publishing profiles. This development server has no multi-user authentication or clinical data controls.

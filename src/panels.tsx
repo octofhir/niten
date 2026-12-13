@@ -463,6 +463,19 @@ function Special() {
       </Show>
       <Show when={view() === 'Extensions'}>
         <div class="subheading">Extensions</div>
+        <Show
+          when={
+            sd().type === 'Extension' &&
+            key() === 'Extension' &&
+            tree().elements.get('Extension.value[x]')?.max === '0'
+          }
+        >
+          <button class="border" onClick={() => show('Add components')}>
+            <I n="Plus" s={14} />
+            Add components
+          </button>
+          <p>Select an existing component to edit its cardinality, binding or value restrictions.</p>
+        </Show>
         <p>Attach a reusable extension to this element. Its own definition stays in the workspace.</p>
         <For
           each={tree().ids.filter(

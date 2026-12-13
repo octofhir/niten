@@ -77,3 +77,35 @@ The desktop layout has draggable separators. Double-click a separator to reset. 
 Select a repeating element such as Patient.telecom and open **Slicing → Add slice**. Start with a value discriminator on `system` fixed to `phone`. Add a second discriminator on `use` fixed to `work`. Choose **Ordered slices** if the group requires a specific order. Subsequent slices reuse the group definition. The editor checks duplicate combinations when all value discriminators have fixed scalar values.
 
 To subdivide a repeating slice, select it and choose **Slicing → Add reslice**. For example, set a new discriminator on `value`. Child profiles cannot reopen an inherited closed group. For complex discriminators, complete the corresponding restrictions in the element inspector and verify the output against your implementation guide.
+
+## Complex extensions
+
+Choose **Clinical Core → New extension**, set a name and context, then check **Complex extension**. For an emergency contact on Patient, try these rows.
+
+| Component path | Type | Min | Max |
+| --- | --- | --- | --- |
+| name | string | 1 | 1 |
+| address.city | string | 1 | 1 |
+| address.zip | string | 0 | 1 |
+
+A dot creates a nested group. The example requires a name. An address is optional, but any address must include a city. Niten gives new groups a cardinality of 0..1 and requires a child when they occur. Each leaf has one typed value. The parent and groups forbid values. Components use open URL slicing with relative URLs. Use up to eight levels.
+
+Select the extension root and choose **Extensions → Add components** to extend a group. Use the tree to edit an existing component. Attach the definition to the containing profile and test examples there. For the example above, a valid instance could contain this extension, substituting your own canonical URL.
+
+```json
+{
+  "url": "https://example.org/fhir/StructureDefinition/emergency-contact",
+  "extension": [
+    {"url": "name", "valueString": "Sample"},
+    {"url": "address", "extension": [{"url": "city", "valueString": "London"}]}
+  ]
+}
+```
+
+## Build IG package
+
+Choose **Export → Build IG package**. Enter a dotted package ID such as `org.example.clinical`, an exact version, a title and a canonical base URL. Optionally add a publisher. Select each CodeSystem and ValueSet you have permission to distribute. Review references to terminology left out of the package.
+
+**Download .tgz** builds a draft ImplementationGuide, an index, a manifest and every local StructureDefinition with its differential and rebuilt snapshot. Existing resource URLs and versions are preserved. Resources without versions inherit the package version. The manifest lists the selected core release and pinned package dependencies. The archive excludes imported parents, workspace examples, editor state and revision history. Review authored content for sensitive data before sharing.
+
+Try the archive via **Browse packages → Install package** in a clean cache. Use **Export → Workspace** for an editable backup. Run an independent validator before publishing, especially for [snapshot edge cases](core.md#snapshot-export).

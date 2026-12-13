@@ -1,3 +1,4 @@
+mod complex;
 mod remote;
 mod terms;
 use octofhir_fhirpath::{FhirPathEngine, evaluator::create_function_registry};
@@ -156,6 +157,7 @@ fn required_extension_values(schemas: &Schemas) -> Result<HashSet<String>, Strin
 fn check_extensions(
     node: &Value,
     required: &HashSet<String>,
+    components: &complex::Rules,
     path: &mut Vec<String>,
     errors: &mut Vec<Value>,
 ) {
@@ -184,12 +186,17 @@ fn check_extensions(
                         "path":path, "message":format!("Extension {url} requires value[x]")
                     }));
                 }
-                check_extensions(item, required, path, errors);
+                if matches!(name.as_str(), "extension" | "modifierExtension")
+                    && let Some(url) = item["url"].as_str()
+                {
+                    complex::validate(item, url, components, path, errors)
+                }
+                check_extensions(item, required, components, path, errors);
                 path.pop();
             }
         } else if field.is_object() {
             path.push(name.clone());
-            check_extensions(field, required, path, errors);
+            check_extensions(field, required, components, path, errors);
             path.pop();
         }
     }
@@ -257,6 +264,7 @@ async fn run(mut request: Request) -> Result<Value, String> {
         .map_err(|e| e.to_string())?;
     let schema = Arc::clone(lineage(&schemas, &request.url)?[0]);
     let required = required_extension_values(&schemas)?;
+    let components = complex::collect(&schemas)?;
     let validator = FhirValidator::from_arc_schemas(schemas, Some(Arc::new(engine)))
         .with_terminology_service(Arc::new(TerminologyProviderAdapter::new(catalog.clone())));
     let mut results = Vec::with_capacity(request.examples.len());
@@ -324,10 +332,20 @@ async fn run(mut request: Request) -> Result<Value, String> {
             }
         }
         let before_extensions = errors.len();
-        if !required.is_empty() {
+        if schema.type_name == "Extension" {
+            complex::validate(
+                example,
+                &request.url,
+                &components,
+                &mut vec!["Extension".into()],
+                &mut errors,
+            )
+        }
+        if !required.is_empty() || !components.is_empty() {
             check_extensions(
                 example,
                 &required,
+                &components,
                 &mut vec![schema.type_name.clone()],
                 &mut errors,
             );

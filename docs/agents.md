@@ -185,3 +185,16 @@ Parse the JSON string in `result.content[0].text` and check `result.isError` for
 3. In **Import**, open that response, including both revisions. Review the local field changes and any snapshots that will be dropped. **Apply edit** reruns validation using the browser's examples. Undo remains available.
 
 Use one edit per export. The browser reconstructs the change against the current definitions and terminology and compares the complete result with the returned workspace. A stale response or extra changes are rejected. Examples are intentionally excluded from this exchange. A revision detects a stale source, it does not authenticate an agent. Only import responses you trust. Importing just the nested workspace as a backup would replace your samples.
+
+## Build a guide archive
+
+Build the Rust binaries first. Pass a workspace and guide metadata to `package` or `niten_package`. This example uses a workspace backup and writes an archive through the shell.
+
+```sh
+jq '{workspace: ., guide: {packageId: "org.example.clinical", version: "0.1.0", title: "Clinical Core", canonical: "https://example.org/fhir", terminology: []}}' workspace.json |
+  node cli/niten.mjs package > guide-result.json
+node -e "process.stdout.write(Buffer.from(require('./guide-result.json').contentBase64, 'base64'))" > guide.tgz
+tar tzf guide.tgz
+```
+
+The result includes `revision`, `filename`, `sha256`, `resources`, `dependencies` and `contentBase64`. The SHA-256 digest covers the compressed bytes. Supply an optional publisher and select terminology by canonical URL in `guide.terminology`. The default selection is empty. See [package contents and limits](authoring.md#build-ig-package).

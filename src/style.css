@@ -1297,3 +1297,15 @@ header .version { gap: 3px; color: var(--violet); }
 .delta pre {background:#352631;color:#f3bfc6;padding:8px;border-radius:5px;font-size:11px}
 .delta pre+pre {background:#1c3532;color:#a6e2cf}
 .impact-child {padding:9px 0;border-top:1px solid var(--line)}
+
+.modal.component-modal {width:min(690px,94vw)}
+.component-editor {display:grid;gap:12px}
+.component-row {display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.6fr) 65px 54px 26px;align-items:end;gap:8px}
+.component-row > label {min-width:0}
+.component-row > button {margin-bottom:6px}
+@media(max-width:600px){
+ .component-row {grid-template-columns:1fr 65px 54px 26px}
+ .component-row label:first-child {grid-column:1/-1}
+}
+.modalbody label.guide-term {display:flex;flex-direction:row;align-items:center;overflow-wrap:anywhere}
+.modalbody label.guide-term input {width:auto; flex:none}

@@ -1,0 +1,75 @@
+"""Author, download, inspect and reinstall a guide in a private cache."""
+
+import json
+import os
+import shutil
+import tarfile
+from pathlib import Path
+from uuid import uuid4
+from browser_server import BrowserServer
+from playwright.sync_api import expect, sync_playwright
+
+home = Path(".evidence").resolve() / str(uuid4())
+home.mkdir(parents=True)
+with sync_playwright() as pw:
+    browser = pw.chromium.launch()
+    os.environ["HOME"] = str(home)
+    os.environ["NITEN_PACKAGE_CACHE"] = str(home / ".niten/packages")
+    server = BrowserServer()
+    page = browser.new_page(viewport={"width": 1440, "height": 900})
+    page.set_default_timeout(8000)
+    page.on("pageerror", lambda e: print(str(e)[:300]))
+
+    def click(label):
+        page.get_by_role("button", name=label, exact=True).click()
+
+    try:
+        page.goto(server.url)
+        click("Clinical Core")
+        click("New extension")
+        page.locator("form input").first.fill("EmergencyContact")
+        page.get_by_label("Complex extension").check()
+        page.locator('[name="partPath"]').fill("name")
+        page.locator('[name="partMin"]').fill("1")
+        click("Add component")
+        page.locator('[name="partPath"]').last.fill("address.city")
+        page.locator('[name="partCode"]').last.select_option("code")
+        click("Create")
+        expect(page.locator("form")).to_have_count(0)
+        click("Extensions")
+        click("Add components")
+        page.locator('[name="partPath"]').fill("address.zip")
+        click("Apply")
+        expect(page.locator("form")).to_have_count(0)
+        click("Export")
+        click("Build IG package")
+        page.get_by_label("Package ID").fill("org.example.clinical")
+        page.get_by_label("Guide title").fill("Clinical Core")
+        with page.expect_download() as event:
+            click("Download .tgz")
+        archive = home / event.value.suggested_filename
+        event.value.save_as(archive)
+        with tarfile.open(archive, "r:gz") as tgz:
+            resources = [json.load(tgz.extractfile(m)) for m in tgz.getmembers()]
+            ext = next(r for r in resources if r.get("name") == "EmergencyContact")
+            elements = {e["id"]: e for e in ext["snapshot"]["element"]}
+            assert "Extension.extension:address.extension:zip.url" in elements
+            assert elements["Extension.extension:name"]["min"] == 1
+            assert (
+                elements["Extension.extension:address.extension:city.value[x]"]["type"][
+                    0
+                ]["code"]
+                == "code"
+            )
+        page.locator('[title="Browse packages"]').click()
+        click("Install package")
+        page.locator(".installer input[type=file]").set_input_files(archive)
+        expect(page.locator(".package-list")).to_contain_text("EmergencyContact")
+        print("Nested extension, snapshots, archive, local package installation OK")
+    except Exception:
+        print(page.locator("body").inner_text()[-600:])
+        raise
+    finally:
+        browser.close()
+        server.close()
+        shutil.rmtree(home, ignore_errors=True)

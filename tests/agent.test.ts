@@ -169,7 +169,7 @@ test(
     assert.equal(init.result.protocolVersion, '2025-06-18')
     write({ method: 'notifications/initialized' })
     const list = await call('tools/list')
-    assert.equal(list.result.tools.length, 8)
+    assert.equal(list.result.tools.length, 9)
     assert.ok(
       list.result.tools.every(
         (t) => t.annotations.readOnlyHint && t.inputSchema.additionalProperties === false

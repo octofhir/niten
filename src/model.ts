@@ -192,6 +192,14 @@ export function model(sd: SD, profiles: SD[], core: any, open: string[], fullSna
       layers.get(e.id)!.push(e)
     }
 
+  const constrainedParents = new Set<string>()
+  if (fullSnapshot) {
+    for (const id of layers.keys()) {
+      for (let i = id.indexOf('.'); i >= 0; i = id.indexOf('.', i + 1))
+        constrainedParents.add(id.slice(0, i))
+    }
+  }
+
   // Compute the effective element as soon as its parent is available. This
   // also handles a differential that puts a slice child before its root.
   function add(id: string, base: Element, source?: string) {
@@ -239,7 +247,16 @@ export function model(sd: SD, profiles: SD[], core: any, open: string[], fullSna
       add(key, base, original)
     }
     if (source && source !== id) {
-      expand(source)
+      // Expanding the unsliced Extension here emits synthetic children before
+      // the first slice. Those choices can shadow the slice's narrower value[x].
+      // Only materialise shared fields when a differential constrains them.
+      if (
+        !fullSnapshot ||
+        code !== 'Extension' ||
+        !sliceName(id) ||
+        constrainedParents.has(source)
+      )
+        expand(source)
       for (const child of children.get(source) || []) {
         // A slice inherits the element's fields, never its sibling slices.
         if (child.startsWith(source + '.')) project(elements.get(child)!, child.slice(source.length), child)

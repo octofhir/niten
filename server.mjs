@@ -99,7 +99,7 @@ const server = await createServer({
             !upload &&
             !lookup &&
             !installing &&
-            !['/api/snapshot', '/api/check', '/api/fsh', '/api/packages'].includes(req.url)
+            !['/api/guide', '/api/snapshot', '/api/check', '/api/fsh', '/api/packages'].includes(req.url)
           )
             return next()
           res.setHeader('content-type', 'application/json')
@@ -131,6 +131,7 @@ const server = await createServer({
             }
             const input = Buffer.concat(chunks).toString()
             const data = JSON.parse(input)
+            if (req.url === '/api/guide') return res.end(JSON.stringify(runTool('package', data)))
             if (req.url === '/api/snapshot') {
               const { content } = runTool('export', {
                 workspace: data.workspace,

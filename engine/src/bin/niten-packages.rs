@@ -652,6 +652,13 @@ fn unpack(dir: &Path, release: &str) -> Result<Value, String> {
 
 fn main() {
     let args: Vec<_> = std::env::args_os().collect();
+    if args.len() == 2 && args[1] == "--pack" {
+        if let Err(e) = pack() {
+            eprintln!("{e}");
+            std::process::exit(1)
+        }
+        return;
+    }
     if args.len() == 4 && args[1] == "--unpack" {
         let response = unpack(Path::new(&args[2]), &args[3].to_string_lossy())
             .unwrap_or_else(|error| json!({"error":error}));
@@ -663,4 +670,55 @@ fn main() {
         .and_then(run)
         .unwrap_or_else(|error| json!({"error":error}));
     println!("{response}");
+}
+
+// Emit an in-memory, reproducible archive. The caller supplies JSON, never a
+// filesystem path. All entries live immediately under the FHIR package root.
+fn pack() -> Result<(), String> {
+    use std::io::Write;
+    let files: BTreeMap<String, Value> =
+        serde_json::from_reader(io::stdin().lock().take(64 * 1024 * 1024))
+            .map_err(|_| "Invalid package or package larger than 64 MiB")?;
+    if !files.contains_key("package.json")
+        || !files.contains_key(".index.json")
+        || files.len() > 25000
+    {
+        return Err("Invalid package manifest".into());
+    }
+    let enc = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+    let mut archive = tar::Builder::new(enc);
+    for (name, resource) in files {
+        if !name.ends_with(".json")
+            || name.starts_with("..")
+            || name.len() > 240
+            || !name
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || b".-_".contains(&c))
+        {
+            return Err("Invalid package entry name".into());
+        }
+        let bytes = serde_json::to_vec(&resource).map_err(|_| "Invalid resource")?;
+        if bytes.len() as u64 > MAX_FILE {
+            return Err("Resource exceeds 16 MiB".into());
+        }
+        let mut header = tar::Header::new_gnu();
+        header.set_size(bytes.len() as u64);
+        header.set_mode(0o644);
+        header.set_mtime(0);
+        header.set_cksum();
+        archive
+            .append_data(&mut header, format!("package/{name}"), bytes.as_slice())
+            .map_err(|_| "Cannot pack resource")?;
+    }
+    let bytes = archive
+        .into_inner()
+        .and_then(|a| a.finish())
+        .map_err(|_| "Cannot finish package")?;
+    if bytes.len() > 32 * 1024 * 1024 {
+        return Err("Compressed package exceeds 32 MiB".into());
+    }
+    io::stdout()
+        .lock()
+        .write_all(&bytes)
+        .map_err(|_| "Cannot write archive".into())
 }

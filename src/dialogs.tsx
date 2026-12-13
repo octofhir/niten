@@ -1,3 +1,4 @@
+import { GuideDialog } from './guide'
 import { fhirVersion, release } from './activeRelease'
 import { releases } from './releases'
 import { status as saveStatus } from './persistence'
@@ -37,6 +38,8 @@ import { projectFSH } from './fsh'
 import { saveAs } from './panels'
 import { AuthorDialog } from './author'
 import { addTerms, checkCanonical, isTerm, resources, terms, validateTerms } from './authorTerms'
+import { complexExtension, addParts } from './complex'
+import { ComponentRows, partsFrom, valueTypes } from './components'
 import { PackageDialog } from './packages'
 export function Dialogs() {
   return (
@@ -46,6 +49,7 @@ export function Dialogs() {
   )
 }
 function Form(d: string) {
+  if (d === 'Build IG package') return <GuideDialog />
   if (d === 'Packages' || d === 'Package source') return <PackageDialog source={d === 'Package source'} />
   if (d === 'FHIR release')
     return (
@@ -124,6 +128,7 @@ function Form(d: string) {
     slicing?.discriminator?.[0]?.path || (['identifier', 'telecom'].includes(label(id)) ? 'system' : '$this')
   )
   const [selected, setSelected] = createSignal<string[]>(el.type?.map((t) => t.code) || [])
+  const [complex, setComplex] = createSignal(false)
   const [extType, selectType] = createSignal('string')
   const local = own()
   const [context, setContext] = createSignal<string>(sd().type === 'Extension' ? 'Patient' : sd().type)
@@ -139,7 +144,7 @@ function Form(d: string) {
   const exChoice = () => exList().find((e) => e.url === ex())
   const sourceName = () => name().trim()
   const uri = () => url().trim() || canonical + slug(sourceName())
-  function createExt() {
+  function createExt(f: FormData) {
     checkName(sourceName())
     checkUrl(uri())
     const contexts = [
@@ -151,7 +156,9 @@ function Form(d: string) {
     ]
     if (contexts.some((c) => !/^[A-Za-z][A-Za-z0-9]*(?:\.[A-Za-z][A-Za-z0-9]*(?:\[x\])?)*$/.test(c)))
       throw Error('Use element paths separated by commas, such as Patient, Observation.code.')
-    const definition = extension(sourceName(), extType(), contexts[0], uri(), fhirVersion)
+    const definition = complex()
+      ? complexExtension(sourceName(), uri(), fhirVersion, partsFrom(f), valueTypes)
+      : extension(sourceName(), extType(), contexts[0], uri(), fhirVersion)
     definition.context = contexts.map((expression) => ({ type: 'element', expression }))
     return definition
   }
@@ -204,7 +211,7 @@ function Form(d: string) {
           }
         }
       } else if (d === 'New extension') {
-        load([createExt()])
+        load([createExt(f)])
         toast('Definition created. Select a profile to attach it.')
       } else if (d === 'New profile' || d === 'New child profile') {
         checkName(sourceName())
@@ -219,6 +226,8 @@ function Form(d: string) {
             fhirVersion
           ),
         ])
+      } else if (d === 'Add components') {
+        commit((_, p) => addParts(p, partsFrom(f), valueTypes))
       } else if (d === 'Add extension') {
         const template = exChoice()
         if (!template) throw Error('Select an extension definition.')
@@ -339,7 +348,13 @@ function Form(d: string) {
         if (e.target === e.currentTarget && !busy()) close()
       }}
     >
-      <form class="modal" role="dialog" aria-modal="true" aria-label={d} onSubmit={submit}>
+      <form
+        class={complex() || d === 'Add components' ? 'modal component-modal' : 'modal'}
+        role="dialog"
+        aria-modal="true"
+        aria-label={d}
+        onSubmit={submit}
+      >
         <div class="modalhead">
           <h2>{d}</h2>
           <button type="button" aria-label="Close" onClick={close}>
@@ -347,6 +362,9 @@ function Form(d: string) {
           </button>
         </div>
         <div class="modalbody scroll">
+          <Show when={d === 'Add components'}>
+            <ComponentRows />
+          </Show>
           <Show when={isNew}>
             <label>
               Name
@@ -365,14 +383,29 @@ function Form(d: string) {
                     Context · comma-separated element paths
                     <input value={context()} onInput={(e) => setContext(e.currentTarget.value)} required />
                   </label>
-                  <label>
-                    Value type
-                    <select value={extType()} onChange={(e) => selectType(e.currentTarget.value)}>
-                      <For each={core.Extension.elements.find((x) => x.id === 'Extension.value[x]').type}>
-                        {(t) => <option value={t.code}>{t.code}</option>}
-                      </For>
-                    </select>
+                  <label class="check">
+                    <input
+                      type="checkbox"
+                      checked={complex()}
+                      onChange={(e) => setComplex(e.currentTarget.checked)}
+                    />
+                    Complex extension
                   </label>
+                  <Show
+                    when={complex()}
+                    fallback={
+                      <label>
+                        Value type
+                        <select value={extType()} onChange={(e) => selectType(e.currentTarget.value)}>
+                          <For each={core.Extension.elements.find((x) => x.id === 'Extension.value[x]').type}>
+                            {(t) => <option value={t.code}>{t.code}</option>}
+                          </For>
+                        </select>
+                      </label>
+                    }
+                  >
+                    <ComponentRows />
+                  </Show>
                 </>
               }
             >
@@ -449,6 +482,10 @@ function Form(d: string) {
             </p>
           </Show>
           <Show when={d === 'Export'}>
+            <button type="button" class="lineitem" onClick={() => show('Build IG package')}>
+              <I n="Download" />
+              Build IG package
+            </button>
             <p>{sd().name} · current differential</p>
             <For each={['FSH', 'SD JSON', 'FHIRSchema']}>
               {(f) => (
