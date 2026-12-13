@@ -1291,3 +1291,9 @@ header .version { gap: 3px; color: var(--violet); }
 .package-input input,.package-input select,.install-box label {min-width:0}
 .install-box input[type=file] {height:auto;padding:8px}
 .missing-packages {margin-top:12px;overflow-wrap:anywhere}
+.impact {display:grid;gap:10px;overflow-wrap:anywhere}
+.impact article {margin-top:12px;font-size:12px}
+.delta {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.delta pre {background:#352631;color:#f3bfc6;padding:8px;border-radius:5px;font-size:11px}
+.delta pre+pre {background:#1c3532;color:#a6e2cf}
+.impact-child {padding:9px 0;border-top:1px solid var(--line)}

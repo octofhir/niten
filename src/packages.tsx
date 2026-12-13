@@ -1,8 +1,10 @@
-import { createSignal, For, Show, untrack } from 'solid-js'
+import { PackageImpact } from './packageImpact'
+import { packageImpact, sameDefinition } from './packageDiff'
+import { createMemo, createSignal, For, Show, untrack } from 'solid-js'
 import { InstallGuide } from './install'
 import { I } from './icons'
 import { fhirVersion, release } from './activeRelease'
-import { all, api, checkName, checkUrl, load, sd, show, work } from './state'
+import { core, all, api, checkName, checkUrl, load, sd, show, work } from './state'
 import { canonical, entries, lineage, profile, slug, type SD } from './model'
 import { validateTerms } from './authorTerms'
 import type { Dependencies } from './persistence'
@@ -27,14 +29,13 @@ function derive(data: Resolution, name: string, url: string) {
       return true
     }
     const old = work().dependencies?.[p.url]
-    if (!old || key(old) !== key(source) || JSON.stringify(p) !== JSON.stringify(prior))
+    if (!old || key(old) !== key(source) || !sameDefinition(p, prior))
       throw Error('A different definition is already loaded for ' + p.url)
     return false
   })
   const terms = data.terminology.filter((t) => {
     const prior = work().terminology.find((x) => x.url === t.url && x.resourceType === t.resourceType)
-    if (prior && JSON.stringify(t) !== JSON.stringify(prior))
-      throw Error('Conflicting terminology for ' + t.url)
+    if (prior && !sameDefinition(t, prior)) throw Error('Conflicting terminology for ' + t.url)
     return !prior
   })
   load([child, ...additions], false, {}, validateTerms(terms), pins)
@@ -57,6 +58,15 @@ export function PackageDialog(props: { source: boolean }) {
       : undefined
   )
   const [missing, setMissing] = createSignal<SD[]>([])
+  const impact = createMemo(() => {
+    const candidate = data()
+    if (!candidate || props.source) return
+    try {
+      return packageImpact(work(), candidate, core)
+    } catch {
+      return null
+    }
+  })
   const [warnings, warn] = createSignal<string[]>([])
   const [busy, setBusy] = createSignal('')
   const [error, fail] = createSignal('')
@@ -137,7 +147,7 @@ export function PackageDialog(props: { source: boolean }) {
         aria-label="Packages"
         onSubmit={(e) => {
           e.preventDefault()
-          if (data() && !props.source)
+          if (data() && !props.source && impact() === undefined)
             try {
               derive(data()!, name().trim(), url().trim() || canonical + slug(name().trim()))
             } catch (err: any) {
@@ -235,6 +245,14 @@ export function PackageDialog(props: { source: boolean }) {
                 ← Choose another profile
               </button>
             </Show>
+            <Show when={impact()}>
+              <PackageImpact impact={impact()!} />
+            </Show>
+            <Show when={impact() === null}>
+              <div role="alert" class="errorline">
+                Could not compare this parent chain. Your workspace is unchanged.
+              </div>
+            </Show>
             <For each={data()!.profiles}>
               {(p) => (
                 <details class="source-rules" open={props.source}>
@@ -265,23 +283,25 @@ export function PackageDialog(props: { source: boolean }) {
                   <For each={data()!.warnings}>{(w) => <p>{w}</p>}</For>
                 </details>
               </Show>
-              <label>
-                Child profile name
-                <input
-                  required
-                  placeholder="ClinicPatient"
-                  value={name()}
-                  onInput={(e) => rename(e.currentTarget.value)}
-                />
-              </label>
-              <label>
-                Canonical URL
-                <input
-                  placeholder={canonical + slug(name())}
-                  value={url()}
-                  onInput={(e) => setUrl(e.currentTarget.value)}
-                />
-              </label>
+              <Show when={impact() === undefined}>
+                <label>
+                  Child profile name
+                  <input
+                    required
+                    placeholder="ClinicPatient"
+                    value={name()}
+                    onInput={(e) => rename(e.currentTarget.value)}
+                  />
+                </label>
+                <label>
+                  Canonical URL
+                  <input
+                    placeholder={canonical + slug(name())}
+                    value={url()}
+                    onInput={(e) => setUrl(e.currentTarget.value)}
+                  />
+                </label>
+              </Show>
             </Show>
           </Show>
           <Show when={error()}>
@@ -295,7 +315,11 @@ export function PackageDialog(props: { source: boolean }) {
             {props.source ? 'Close' : 'Cancel'}
           </button>
           <Show when={!props.source}>
-            <button class="primary" disabled={!data() || !name().trim()} type="submit">
+            <button
+              class="primary"
+              disabled={!data() || impact() !== undefined || !name().trim()}
+              type="submit"
+            >
               Create child
             </button>
           </Show>

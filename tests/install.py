@@ -19,13 +19,13 @@ profile = "USCorePatientProfile" if live else "ExamplePatient"
 folder = home / ".niten/packages" / (name + "#7.0.0") / "package"
 
 
-def archive(release):
+def archive(release, version="7.0.0", minimum=1):
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w:gz") as tgz:
         for path, obj in {
             "package/package.json": {
                 "name": name,
-                "version": "7.0.0",
+                "version": version,
                 "type": "fhir.ig",
                 "fhirVersions": [release],
             },
@@ -41,7 +41,7 @@ def archive(release):
                 "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Patient",
                 "differential": {
                     "element": [
-                        {"id": "Patient.name", "path": "Patient.name", "min": 1}
+                        {"id": "Patient.name", "path": "Patient.name", "min": minimum}
                     ]
                 },
             },
@@ -118,6 +118,23 @@ with sync_playwright() as pw:
         page.get_by_placeholder("ClinicPatient").fill("LocalPatient")
         page.get_by_role("button", name="Create child").click()
         expect(page.locator(".files")).to_contain_text("LocalPatient")
+        if not live:
+            page.locator('[title="Patient.name"]').click()
+            page.locator("[aria-label=max]").fill("1")
+            page.locator("[aria-label=max]").press("Tab")
+            page.get_by_role("button", name="Saved in SQLite").wait_for()
+            page.locator('[title="Browse packages"]').click()
+            expand.click()
+            file.set_input_files(archive("4.0.1", "8.0.0", 2))
+            page.locator(".package-list button").first.click()
+            expect(page.locator(".impact-child")).to_contain_text(
+                "LocalPatient · 1 new authoring issue"
+            )
+            page.locator(".impact summary").click()
+            expect(page.locator(".impact")).to_contain_text("Patient.name · min")
+            expect(page.get_by_role("button", name="Create child")).to_be_disabled()
+            page.keyboard.press("Escape")
+            expect(page.locator("[aria-label=min]")).to_have_value("1")
         assert not errors, errors
         print(name, "installed, selected and derived successfully")
     except Exception:
