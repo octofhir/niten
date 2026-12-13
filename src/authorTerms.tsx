@@ -1,8 +1,11 @@
+import { release } from './activeRelease'
+import { validateMap, validateLabels } from './conceptMap'
 import { type SD, slug } from './model'
 import { checkName, checkUrl, work, commit } from './state'
 
 export const terms = () => work().terminology || []
-export const isTerm = (resource: SD) => ['CodeSystem', 'ValueSet'].includes(resource?.resourceType)
+export const isTerm = (resource: SD) =>
+  ['CodeSystem', 'ValueSet', 'ConceptMap'].includes(resource?.resourceType)
 export const termName = (r: SD) => r.title || r.name || r.id || r.url
 
 export function resources(json: SD | SD[]): SD[] {
@@ -67,6 +70,7 @@ function validateCodes(items: SD[], property: 'concept' | 'contains', depth = 0)
       if (typeof item.code !== 'string' || !/^\S+(?: \S+)*$/.test(item.code))
         throw Error('Expected a non-empty code.')
     }
+    validateLabels(item)
     if (item.system != null) checkCanonical(item.system)
     if (item[property]) validateCodes(item[property], property, depth + 1)
   }
@@ -100,14 +104,16 @@ export function validateTerms(input: SD[], existing: SD[] = []) {
   if (!Array.isArray(input)) throw Error('Expected a list of terminology resources.')
   const seen = new Set(existing.map((t) => t.resourceType + '|' + t.url))
   for (const r of input) {
-    if (!isTerm(r)) throw Error('Use FHIR ValueSet and CodeSystem resources.')
+    if (!isTerm(r)) throw Error('Use FHIR ValueSet, CodeSystem or ConceptMap resources.')
     if (['url', 'title', 'id', 'name', 'version'].some((f) => r[f] != null && typeof r[f] !== 'string'))
       throw Error('Invalid terminology metadata.')
     checkUrl(r.url)
     const id = r.resourceType + '|' + r.url
     if (seen.has(id)) throw Error('Duplicate ' + r.resourceType + ' URL: ' + r.url)
     seen.add(id)
-    if (r.resourceType === 'CodeSystem') {
+    if (r.resourceType === 'ConceptMap') {
+      validateMap(r, release === 'R4')
+    } else if (r.resourceType === 'CodeSystem') {
       validateCodes(r.concept, 'concept')
     } else if (r.expansion?.contains) {
       validateCodes(r.expansion.contains, 'contains')
@@ -158,6 +164,16 @@ export function preview(resource: SD) {
   if (resource.resourceType === 'CodeSystem') walk(resource.concept || [], 'concept')
   else if (resource.expansion?.contains) walk(resource.expansion.contains, 'contains')
   else for (const include of resource.compose?.include || []) walk(include.concept || [], 'concept')
+  if (resource.resourceType === 'ConceptMap') {
+    for (const g of resource.group)
+      for (const e of g.element) {
+        count++
+        if (examples.length < 5)
+          examples.push(
+            e.code + ' → ' + (e.target?.map((t) => t.code || 'Unmapped').join(', ') || 'Unmapped')
+          )
+      }
+  }
   const composed = resource.resourceType === 'ValueSet' && !resource.expansion?.contains
   const complex =
     composed &&

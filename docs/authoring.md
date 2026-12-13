@@ -57,9 +57,21 @@ Each inclusion or exclusion can name an entire system, explicit codes, filters o
 
 The editor preserves additional FHIR fields on retained entries. ValueSets carrying expansions and unsupported CodeSystem content modes such as supplements remain read-only. Editing a local copy never changes its installed package. Choose the terminology explicitly in **Package settings** to include it in exported guides. The HTML and site show concepts and composition rules separately from the raw JSON.
 
+## Map codes and localize displays
+
+Try the [R5 visit workspace](../examples/visit-mapping.json) in a test project. Back up your current workspace before replacing it.
+
+1. In **Terminology**, edit **VisitCodes**. On **Concepts**, open the child code `home`. Use **Add designation** to enter a language tag and a localized display. Keep the default display for clients that do not request a language. **Resource language** describes the resource text. It does not change the editor interface.
+2. Open **VisitModes → Expansion** and switch **Display language**. Explicit ValueSet concept labels take precedence over local CodeSystem labels. The codes and membership stay unchanged.
+3. Choose **New concept map** or edit **VisitMapping**. Under **Mappings**, group rows by source and target system. In R4 use separate version fields and choose an equivalence. In R5 and R6 append `|version` to pin a system and choose a relationship. Add targets to the same source for one-to-many mappings. Choose **Mark unmapped** for an explicit absence of a match.
+4. In **Lookup**, select a group and try `H` in French, then `X` and `Z`. They return a localized target, an explicit unmapped assertion and no entry respectively. Review negative relationships before consuming results.
+5. Include the map and local systems in the guide to publish linked tables and JSON. Lookups use the selected group and local terminology only.
+
+The editor accepts direct code mappings. Imports with conditional targets, products, ValueSet operands or group fallback rules are rejected. No reverse or chained mapping is inferred. Codes are checked against matching complete local systems when editing. External system membership is unverified.
+
 ## Import and inspect terminology
 
-Open **Workspace → Terminology → Import JSON**. Paste or select a CodeSystem with concepts, a ValueSet with an expansion or composition, or a Bundle of those resources. Use the general **Import** dialog for mixed bundles containing profiles. The workspace stores one resource per type and canonical URL.
+Open **Workspace → Terminology → Import JSON**. Paste or select a CodeSystem with concepts, a ValueSet with an expansion or composition, a direct ConceptMap, or a Bundle of those resources. Use the general **Import** dialog for mixed bundles containing profiles. The workspace stores one resource per type and canonical URL.
 
 Expand a resource to preview its first five explicit codes or download the original JSON. The preview includes nested concepts and expansion entries. It does not calculate membership. References, filters and exclusions depend on the validation engine, complete code systems and locally available referenced sets. Removing a resource leaves canonical references in place.
 
@@ -128,7 +140,7 @@ Open the workspace menu → **Edit guide pages** or switch to **Pages** in the p
 
 ### Link pages and export a site
 
-Place the cursor in the body and choose **Insert link to a page or artifact**. Select a page, local profile or extension. To link a ValueSet or CodeSystem, first include it in **Package settings**. Preview a page to follow links and inspect artifact details.
+Place the cursor in the body and choose **Insert link to a page or artifact**. Select a page, local profile or extension. To link a ValueSet, CodeSystem or ConceptMap, first include it in **Package settings**. Preview a page to follow links and inspect artifact details.
 
 References use a page slug or an exact canonical URL. Changing a title updates link text. After changing a slug or canonical, update references with the picker. **Check package** blocks broken references and identifies the source page. You can still save unfinished drafts.
 

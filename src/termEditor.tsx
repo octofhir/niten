@@ -1,3 +1,5 @@
+import { MapFields, MapPreview } from './mapFields'
+import { codeIndex, localized, systemFor } from './conceptMap'
 import { createSignal, For, Show, untrack } from 'solid-js'
 import { blankTerm, flatCodes, prepareTerm, termId, type TermKind } from './terminology'
 import { terms, termName, validateTerms } from './authorTerms'
@@ -15,8 +17,14 @@ export function TermEditor(props: { kind: TermKind; original?: SD; done: (saved?
   const systems = rest.filter((r) => r.resourceType === 'CodeSystem')
   const sets = rest.filter((r) => r.resourceType === 'ValueSet')
   const base = workspace.guide?.canonical || 'https://example.org/fhir'
-  const t: SD = previous ? structuredClone(previous) : blankTerm(untrack(() => props.kind))
+  const t: SD = previous
+    ? structuredClone(previous)
+    : blankTerm(
+        untrack(() => props.kind),
+        release === 'R4'
+      )
   if (!previous && t.resourceType === 'CodeSystem') t.hierarchyMeaning = 'is-a'
+  const map = t.resourceType === 'ConceptMap'
   const cs = t.resourceType === 'CodeSystem'
   t.status ??= 'draft'
   if (cs) t.content ??= 'complete'
@@ -25,11 +33,14 @@ export function TermEditor(props: { kind: TermKind; original?: SD; done: (saved?
     const n = key === 'concept' ? flatCodes(parent.concept).length : parent[key]?.length ?? 0
     return n + ' ' + noun + (n === 1 ? '' : 's')
   }
-  const content = cs ? 'Concepts' : 'Composition'
+  const content = map ? 'Mappings' : cs ? 'Concepts' : 'Composition'
   const [tab, select] = createSignal('Details')
   const [error, fail] = createSignal('')
   const [revision, bump] = createSignal(0)
   const [members, setMembers] = createSignal<SD[]>([])
+  const [locale, setLocale] = createSignal('')
+  const [labels, setLabels] = createSignal(new Map<SD, SD[]>())
+  const [languages, setLanguages] = createSignal<string[]>([])
   const [total, setTotal] = createSignal(0)
   const [busy, wait] = createSignal(false)
   const [preview, render] = createSignal('')
@@ -48,7 +59,10 @@ export function TermEditor(props: { kind: TermKind; original?: SD; done: (saved?
   function remove(parent: SD, key: string, i: number) {
     if (!confirm('Remove this entry and its children from the draft?')) return
     parent[key].splice(i, 1)
-    if (!parent[key].length && (key === 'exclude' || (cs && key === 'concept' && parent !== t)))
+    if (
+      !parent[key].length &&
+      (key === 'designation' || key === 'exclude' || (cs && key === 'concept' && parent !== t))
+    )
       delete parent[key]
     touch()
   }
@@ -61,7 +75,7 @@ export function TermEditor(props: { kind: TermKind; original?: SD; done: (saved?
     if (!revision() || confirm('Discard unsaved terminology changes?')) props.done()
   }
   function collect() {
-    const resource = prepareTerm(t, rest, base, previous)
+    const resource = prepareTerm(t, rest, base, previous, release === 'R4')
     validateTerms([resource], rest)
     return resource
   }
@@ -76,10 +90,28 @@ export function TermEditor(props: { kind: TermKind; original?: SD; done: (saved?
         url: resource.url,
         profiles: [],
         examples: [],
-        terminology: [...rest, resource],
+        terminology: [...rest.filter((r) => r.resourceType !== 'ConceptMap'), resource],
       })
       if (current !== revision()) return
       if (!Array.isArray(result.members)) throw Error('Rebuild the Rust engine to preview expansion.')
+      const translations = new Map<SD, SD[]>()
+      const langs = new Set<string>()
+      const indexes = new Map<string, ReturnType<typeof codeIndex>>()
+      for (const m of result.members) {
+        const id = m.system + '|' + (m.version || '')
+        if (!indexes.has(id)) indexes.set(id, codeIndex(systemFor(systems, m.system, m.version)))
+        const candidates = resource.compose.include
+          .filter((c) => c.system === m.system && (!c.version || c.version === m.version))
+          .flatMap((c) => c.concept ?? [])
+          .filter((c) => c.code === m.code)
+        const localCode = indexes.get(id)!.get(m.code)
+        if (localCode) candidates.push(localCode)
+        for (const c of candidates) for (const d of c.designation ?? []) if (d.language) langs.add(d.language)
+        translations.set(m, candidates)
+      }
+      setLocale('')
+      setLabels(translations)
+      setLanguages([...langs])
       setTotal(result.total)
       setMembers(result.members)
       select('Expansion')
@@ -95,7 +127,7 @@ export function TermEditor(props: { kind: TermKind; original?: SD; done: (saved?
       void expand()
       return
     }
-    if (name === 'FHIR JSON') {
+    if (name === 'FHIR JSON' || name === 'Lookup') {
       try {
         render(JSON.stringify(collect(), null, 2))
       } catch (e) {
@@ -189,6 +221,22 @@ export function TermEditor(props: { kind: TermKind; original?: SD; done: (saved?
                 <Field row={c} k="display" label="Display" />
                 {del(p.parent, 'concept', i, 'concept')}
               </div>
+              <For each={rows(c, 'designation')}>
+                {(d, j) => (
+                  <div class="tx-pair">
+                    <Field row={d} k="language" label="Language tag" hint="es" />
+                    <Field row={d} k="value" label="Designation" hint="Localized display" />
+                    {del(c, 'designation', j, 'designation')}
+                  </div>
+                )}
+              </For>
+              <button
+                type="button"
+                class="link"
+                onClick={() => add(c, 'designation', { language: '', value: '' })}
+              >
+                Add designation
+              </button>
               <Show when={cs}>
                 <Field row={c} k="definition" label="Definition" />
                 <Show when={rows(c, 'concept').length > 0}>
@@ -348,7 +396,7 @@ export function TermEditor(props: { kind: TermKind; original?: SD; done: (saved?
           </button>
         </div>
         <div class="ig-tabs">
-          <For each={['Details', content, ...(cs ? [] : ['Expansion']), 'FHIR JSON']}>
+          <For each={['Details', content, ...(map ? ['Lookup'] : cs ? [] : ['Expansion']), 'FHIR JSON']}>
             {(name) => (
               <button
                 type="button"
@@ -364,11 +412,17 @@ export function TermEditor(props: { kind: TermKind; original?: SD; done: (saved?
         <div class="modalbody scroll">
           <Show when={tab() === 'Details'}>
             <div class="tx-grid">
-              <Field row={t} k="name" label="Name" hint={cs ? 'VisitCodes' : 'VisitModes'} />
+              <Field
+                row={t}
+                k="name"
+                label="Name"
+                hint={map ? 'VisitMapping' : cs ? 'VisitCodes' : 'VisitModes'}
+              />
               <Field row={t} k="title" label="Title" />
               <Field row={t} k="version" label="Version" hint="1.0.0" />
               {pick(t, 'status', 'Status', ['draft', 'active', 'retired', 'unknown'])}
             </div>
+            <Field row={t} k="language" label="Resource language" hint="en, fr, pt-BR…" />
             <Field row={t} k="url" label="Canonical URL" locked={!!previous} hint={canonical()} />
             <label>
               Description
@@ -406,7 +460,13 @@ export function TermEditor(props: { kind: TermKind; original?: SD; done: (saved?
               history.
             </p>
           </Show>
-          <Show when={tab() === content}>
+          <Show when={tab() === 'Mappings'}>
+            <MapFields draft={t} systems={systems} touch={touch} revision={revision} r4={release === 'R4'} />
+          </Show>
+          <Show when={tab() === 'Lookup'}>
+            <MapPreview map={JSON.parse(preview())} systems={systems} />
+          </Show>
+          <Show when={!map && tab() === content}>
             <Show
               when={cs}
               fallback={
@@ -447,12 +507,30 @@ export function TermEditor(props: { kind: TermKind; original?: SD; done: (saved?
               Preview only. Uses local terminology and embedded definitions.{' '}
               {total() > 500 ? 'Showing the first 500 entries.' : ''}
             </p>
+            <Show when={languages().length}>
+              <label>
+                Display language
+                <select
+                  aria-label="Display language"
+                  value={locale()}
+                  onChange={(e) => setLocale(e.currentTarget.value)}
+                >
+                  <option value="">Default</option>
+                  <For each={languages()}>{(l) => <option value={l}>{l}</option>}</For>
+                </select>
+              </label>
+            </Show>
             <For each={members()}>
               {(m) => (
                 <div class="tx-rule">
                   <div class="tx-heading">
                     <strong>{m.code}</strong>
-                    <span>{m.display}</span>
+                    <span>
+                      {labels()
+                        .get(m)
+                        ?.map((c) => localized(c, locale()))
+                        .find(Boolean) || m.display}
+                    </span>
                   </div>
                   <code>
                     {m.system}

@@ -1,7 +1,9 @@
+import { systemFor, mapGroup, editableMap, validateMap, validateLabels, checkLanguage } from './conceptMap.ts'
 import { slug, type SD } from './model.ts'
 
-export type TermKind = 'ValueSet' | 'CodeSystem'
-export function blankTerm(resourceType: TermKind): SD {
+export type TermKind = 'ValueSet' | 'CodeSystem' | 'ConceptMap'
+export function blankTerm(resourceType: TermKind, r4 = true): SD {
+  if (resourceType === 'ConceptMap') return { resourceType, status: 'draft', name: '', group: [mapGroup(r4)] }
   return {
     resourceType,
     status: 'draft',
@@ -18,6 +20,7 @@ export function flatCodes(list: SD[] = []): SD[] {
   return list.flatMap((c) => [c, ...flatCodes(c.concept)])
 }
 export function editableTerm(term: SD) {
+  if (term.resourceType === 'ConceptMap') return editableMap(term)
   if (term.resourceType === 'CodeSystem')
     return Array.isArray(term.concept) && ['complete', 'fragment', undefined].includes(term.content)
   return !term.expansion && Array.isArray(term.compose?.include)
@@ -26,6 +29,7 @@ export function editableTerm(term: SD) {
 function uniqueCodes(list: SD[], sensitive: boolean) {
   const seen = new Set<string>()
   for (const c of list) {
+    validateLabels(c)
     const code = c.code
     if (typeof code !== 'string' || !/^\S+(?: \S+)*$/.test(code))
       throw Error('Enter a code for every row. Avoid leading, trailing or repeated spaces.')
@@ -56,7 +60,7 @@ function checkReferences(root: SD, terms: SD[]) {
 }
 
 // Work on a copy. Failed checks and cancelled edits must never mutate the workspace.
-export function prepareTerm(draft: SD, others: SD[], base: string, original?: SD) {
+export function prepareTerm(draft: SD, others: SD[], base: string, original?: SD, r4 = true) {
   const t = structuredClone(draft)
   if (
     original &&
@@ -79,6 +83,11 @@ export function prepareTerm(draft: SD, others: SD[], base: string, original?: SD
     throw Error('Enter a version without spaces, pipes or fragments.')
   if (!['active', 'retired', 'draft', 'unknown'].includes(t.status))
     throw Error('Choose a publication status.')
+  if (t.language) checkLanguage(t.language)
+  if (t.resourceType === 'ConceptMap') {
+    validateMap(t, r4, others)
+    return t
+  }
   if (t.resourceType === 'CodeSystem') {
     const codes = flatCodes(t.concept)
     if (!codes.length) throw Error('Add at least one concept.')
@@ -92,6 +101,29 @@ export function prepareTerm(draft: SD, others: SD[], base: string, original?: SD
             original.caseSensitive === false ? c.code.toLowerCase() : c.code
           )
         )
+        for (const map of others.filter((r) => r.resourceType === 'ConceptMap')) {
+          for (const group of map.group) {
+            for (const side of ['source', 'target']) {
+              if (!systemFor([t], group[side], group[side + 'Version'])) continue
+              for (const element of group.element) {
+                for (const { code } of side === 'source' ? [element] : element.target ?? []) {
+                  if (
+                    code &&
+                    prior.has(original.caseSensitive === false ? code.toLowerCase() : code) &&
+                    !current.has(t.caseSensitive === false ? code.toLowerCase() : code)
+                  )
+                    throw Error(
+                      'Code ' +
+                        code +
+                        ' is still referenced by ' +
+                        (map.name || map.url) +
+                        '. Edit the concept map first.'
+                    )
+                }
+              }
+            }
+          }
+        }
         for (const set of others.filter((r) => r.resourceType === 'ValueSet' && r.compose)) {
           for (const rule of [...(set.compose.include ?? []), ...(set.compose.exclude ?? [])]) {
             if (rule.system !== t.url || (rule.version && rule.version !== t.version)) continue

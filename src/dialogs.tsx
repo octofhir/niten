@@ -619,7 +619,7 @@ function Form(d: string) {
             </Show>
             <Show when={!review()}>
               <p>
-                {release} StructureDefinition, ValueSet, CodeSystem, Bundle, workspace JSON, applied agent
+                {release} StructureDefinition, ValueSet, CodeSystem, ConceptMap, Bundle, workspace JSON, applied agent
                 edit or FHIR Shorthand. FSH is compiled locally with SUSHI.
               </p>
               <input

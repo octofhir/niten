@@ -40,7 +40,19 @@ export function terminologyWarnings(w, guide) {
   for (const t of w.terminology ?? []) {
     if (!selected.has(t.url)) continue
     const source = t.name || t.url
-    if (t.resourceType === 'CodeSystem') {
+    if (t.resourceType === 'ConceptMap') {
+      for (const group of t.group) {
+        reference(source, 'CodeSystem', group.source, group.sourceVersion)
+        reference(source, 'CodeSystem', group.target, group.targetVersion)
+      }
+      for (const field of [
+        'sourceCanonical',
+        'targetCanonical',
+        'sourceScopeCanonical',
+        'targetScopeCanonical',
+      ])
+        reference(source, 'ValueSet', t[field])
+    } else if (t.resourceType === 'CodeSystem') {
       reference(source, 'CodeSystem', t.supplements)
       reference(source, 'ValueSet', t.valueSet)
     } else {

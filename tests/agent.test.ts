@@ -169,7 +169,7 @@ test(
     assert.equal(init.result.protocolVersion, '2025-06-18')
     write({ method: 'notifications/initialized' })
     const list = await call('tools/list')
-    assert.equal(list.result.tools.length, 10)
+    assert.equal(list.result.tools.length, 11)
     assert.ok(list.result.tools.some((t) => t.name === 'niten_expand'))
     assert.ok(
       list.result.tools.every(

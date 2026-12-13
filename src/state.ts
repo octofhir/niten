@@ -191,7 +191,7 @@ export function validation() {
             .filter((p) => !work().dependencies?.[p.url]?.core)
             .map((p) => ordered(p, all(), core)),
           url: sd().url,
-          terminology: work().terminology,
+          terminology: work().terminology.filter(r=>r.resourceType!=='ConceptMap'),
           txServer: txServer(),
           examples: sd().type === 'Extension' ? [] : samples(),
         },
@@ -254,8 +254,8 @@ export function validateLoad(
   const terms = replace ? terminology : [...work().terminology, ...terminology]
   const identities = new Set<string>()
   for (const t of terms) {
-    if (!t || !['ValueSet', 'CodeSystem'].includes(t.resourceType) || typeof t.url !== 'string')
-      throw Error('Expected a ValueSet or CodeSystem with a URL.')
+    if (!t || !['ValueSet', 'CodeSystem', 'ConceptMap'].includes(t.resourceType) || typeof t.url !== 'string')
+      throw Error('Expected a ValueSet, CodeSystem or ConceptMap with a URL.')
     checkUrl(t.url)
     const id = t.resourceType + ' ' + t.url
     if (identities.has(id)) throw Error('Duplicate ' + id)

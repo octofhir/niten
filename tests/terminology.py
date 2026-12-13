@@ -49,6 +49,13 @@ with sync_playwright() as pw:
             field("Code").fill("home")
             field("Display").fill("Home visit")
             field("Definition").fill("A visit at home.")
+            for lang, label in [
+                ("es", "Visita domiciliaria"),
+                ("fr", "Visite à domicile"),
+            ]:
+                p.get_by_role("button", name="Add designation", exact=True).last.click()
+                field("Language tag").fill(lang)
+                field("Designation").fill(label)
             p.locator(".tx-editor").screenshot(path=".evidence/codes-" + tag + ".png")
             btn("FHIR JSON")
             draft = json.loads(p.locator(".tx-json").inner_text())
@@ -82,6 +89,8 @@ with sync_playwright() as pw:
             )
             expect(p.locator(".tx-editor")).to_contain_text("Local expansion · 1 code")
             expect(p.locator(".tx-rule")).to_contain_text("Home visit")
+            field("Display language").select_option("es")
+            expect(p.locator(".tx-rule")).to_contain_text("Visita domiciliaria")
             btn("Save ValueSet")
             btn("Edit VisitCodes")
             expect(field("Canonical URL")).to_be_disabled()
@@ -102,6 +111,32 @@ with sync_playwright() as pw:
             )
             p.once("dialog", lambda d: d.accept())
             p.keyboard.press("Escape")
+            btn("New concept map")
+            field("Name").fill("VisitMapping")
+            field("Version").fill("1.0.0")
+            btn("Mappings")
+            field("Source system").fill("https://example.org/fhir/CodeSystem/legacy")
+            field("Target system").fill(system if tag == "R4" else system + "|1.0.0")
+            if tag == "R4":
+                field("Target version").fill("1.0.0")
+            field("Source code").fill("H")
+            field("Source display").fill("House call")
+            field("Target code").fill("unknown")
+            btn("Save ConceptMap")
+            expect(p.get_by_role("alert")).to_contain_text("Unknown target code")
+            field("Target code").fill("home")
+            field("Target display").fill("Home appointment")
+            p.locator(".tx-editor").screenshot(path=".evidence/map-" + tag + ".png")
+            btn("Add source")
+            field("Source code").fill("X")
+            p.get_by_role("button", name="Mark unmapped").last.click()
+            btn("Lookup")
+            field("Display language").select_option("fr")
+            expect(p.locator(".tx-rule")).to_contain_text("Visite à domicile")
+            p.locator(".tx-editor").screenshot(path=".evidence/lookup-" + tag + ".png")
+            field("Look up source code").fill("X")
+            expect(p.locator(".tx-rule")).to_contain_text("Explicitly unmapped")
+            btn("Save ConceptMap")
             btn("Done")
             expect(p.locator("header .save")).to_have_text("Saved in SQLite")
             p.reload()
@@ -111,13 +146,27 @@ with sync_playwright() as pw:
                 btn("Workspace · JSON with examples")
             w = json.loads(event.value.path().read_text())
             p.keyboard.press("Escape")
-            cs, vs = w["terminology"]
+            cs, vs, mapping = w["terminology"]
+            assert mapping["resourceType"] == "ConceptMap"
+            group = mapping["group"][0]
+            assert (
+                group["element"][0]["target"][0][
+                    "equivalence" if tag == "R4" else "relationship"
+                ]
+                == "equivalent"
+            )
+            assert group["element"][1] == (
+                {"code": "X", "target": [{"equivalence": "unmatched"}]}
+                if tag == "R4"
+                else {"code": "X", "noMap": True}
+            )
+            assert cs["concept"][0]["concept"][0]["designation"][1]["language"] == "fr"
             assert cs["concept"][0]["concept"][0]["display"] == "Home appointment"
             assert vs["compose"] == {
                 "include": [{"system": system, "version": "1.0.0"}],
                 "exclude": [{"system": system, "concept": [{"code": "visit"}]}],
             }
-            Path(".evidence/tx-" + tag + ".json").write_text(json.dumps(w, indent=2))
+            Path(".evidence/maps-" + tag + ".json").write_text(json.dumps(w, indent=2))
             print(tag, "OK")
         assert not errors, errors[:2]
     except Exception:

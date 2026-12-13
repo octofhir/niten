@@ -257,3 +257,13 @@ jq '{workspace: ., guide: {packageId: "org.example.readings", version: "0.1.0", 
 Inspect `ok`, `artifacts` and `checks` for a dry run. A check reports the selected verdicts and counts without returning example bodies. Malformed input and snapshot errors fail the call. Change the format to `tgz` or `html` to build. Niten validates the selection again and rejects failures, incomplete checks and duplicate resource identities. Up to 250 examples across profiles can be selected, subject to workspace and worker limits.
 
 `terminologyWarnings` reports local references omitted from the export or pinned to a different version. Each warning identifies the source, resource type, canonical URL and reason (`omitted` or `version-mismatch`). A warning alone leaves `ok` true. Check the declared dependencies before distributing the guide.
+
+## Look up a code
+
+Use `translate` or `niten_translate` with a workspace, a ConceptMap canonical URL, source system and code. The optional `target` narrows results to a target system. Append `|version` to a map or system URL to match a specific version.
+
+```sh
+jq '{workspace:.,url:.terminology[2].url,system:.terminology[2].group[0].source,code:"H",language:"fr-CA"}' examples/visit-mapping.json | node cli/niten.mjs translate
+```
+
+The result includes the revision, FHIR version and a `mappings` array. This example returns `home` with `Visite à domicile`. Lookup tries the requested language, then its base language, then the map display or local code display. All explicit assertions are returned. Inspect `relationship` before using a code. R4 equivalence names are preserved in that field. Neither `disjoint` nor `not-related-to` indicates a positive match. For `X` the entry has `noMap: true`. For an unknown source the array is empty. This read-only operation never contacts a terminology server.

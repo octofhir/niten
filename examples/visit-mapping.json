@@ -1,0 +1,244 @@
+{
+  "niten": 1,
+  "profiles": [
+    {
+      "resourceType": "StructureDefinition",
+      "id": "core-patient",
+      "url": "https://example.org/fhir/StructureDefinition/core-patient",
+      "name": "CorePatient",
+      "status": "draft",
+      "fhirVersion": "5.0.0",
+      "kind": "resource",
+      "abstract": false,
+      "type": "Patient",
+      "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Patient",
+      "derivation": "constraint",
+      "differential": {
+        "element": [
+          {
+            "id": "Patient.identifier",
+            "path": "Patient.identifier",
+            "min": 1,
+            "mustSupport": true
+          },
+          {
+            "id": "Patient.name",
+            "path": "Patient.name",
+            "min": 1,
+            "mustSupport": true,
+            "short": "Patient’s legal or preferred name"
+          },
+          {
+            "id": "Patient.birthDate",
+            "path": "Patient.birthDate",
+            "mustSupport": true
+          },
+          {
+            "id": "Patient.gender",
+            "path": "Patient.gender",
+            "mustSupport": true
+          }
+        ]
+      },
+      "title": "Core Patient",
+      "description": "Core demographics for clinical exchange."
+    },
+    {
+      "resourceType": "StructureDefinition",
+      "id": "vital-signs",
+      "url": "https://example.org/fhir/StructureDefinition/vital-signs",
+      "name": "VitalSigns",
+      "status": "draft",
+      "fhirVersion": "5.0.0",
+      "kind": "resource",
+      "abstract": false,
+      "type": "Observation",
+      "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Observation",
+      "derivation": "constraint",
+      "differential": {
+        "element": [
+          {
+            "id": "Observation.subject",
+            "path": "Observation.subject",
+            "min": 1,
+            "mustSupport": true,
+            "type": [
+              {
+                "code": "Reference",
+                "targetProfile": [
+                  "https://example.org/fhir/StructureDefinition/core-patient"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "Observation.effective[x]",
+            "path": "Observation.effective[x]",
+            "min": 1,
+            "type": [
+              {
+                "code": "dateTime"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "resourceType": "StructureDefinition",
+      "id": "patient-alias",
+      "url": "https://example.org/fhir/StructureDefinition/patient-alias",
+      "name": "PatientAlias",
+      "status": "draft",
+      "fhirVersion": "5.0.0",
+      "kind": "complex-type",
+      "abstract": false,
+      "type": "Extension",
+      "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Extension",
+      "derivation": "constraint",
+      "differential": {
+        "element": [
+          {
+            "id": "Extension.extension",
+            "path": "Extension.extension",
+            "max": "0"
+          },
+          {
+            "id": "Extension.url",
+            "path": "Extension.url",
+            "fixedUri": "https://example.org/fhir/StructureDefinition/patient-alias"
+          },
+          {
+            "id": "Extension.value[x]",
+            "path": "Extension.value[x]",
+            "min": 1,
+            "type": [
+              {
+                "code": "string"
+              }
+            ]
+          }
+        ]
+      },
+      "context": [
+        {
+          "type": "element",
+          "expression": "Patient"
+        }
+      ]
+    }
+  ],
+  "samples": {},
+  "terminology": [
+    {
+      "resourceType": "CodeSystem",
+      "status": "draft",
+      "name": "VisitCodes",
+      "content": "complete",
+      "caseSensitive": true,
+      "concept": [
+        {
+          "code": "visit",
+          "display": "Visit",
+          "concept": [
+            {
+              "code": "home",
+              "display": "Home appointment",
+              "definition": "A visit at home.",
+              "designation": [
+                {
+                  "language": "es",
+                  "value": "Visita domiciliaria"
+                },
+                {
+                  "language": "fr",
+                  "value": "Visite à domicile"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "hierarchyMeaning": "is-a",
+      "version": "1.0.0",
+      "id": "visit-codes",
+      "url": "https://example.org/fhir/CodeSystem/visit-codes",
+      "count": 2
+    },
+    {
+      "resourceType": "ValueSet",
+      "status": "draft",
+      "name": "VisitModes",
+      "compose": {
+        "include": [
+          {
+            "system": "https://example.org/fhir/CodeSystem/visit-codes",
+            "version": "1.0.0"
+          }
+        ],
+        "exclude": [
+          {
+            "system": "https://example.org/fhir/CodeSystem/visit-codes",
+            "concept": [
+              {
+                "code": "visit"
+              }
+            ]
+          }
+        ]
+      },
+      "id": "visit-modes",
+      "url": "https://example.org/fhir/ValueSet/visit-modes"
+    },
+    {
+      "resourceType": "ConceptMap",
+      "status": "draft",
+      "name": "VisitMapping",
+      "group": [
+        {
+          "source": "https://example.org/fhir/CodeSystem/legacy",
+          "target": "https://example.org/fhir/CodeSystem/visit-codes|1.0.0",
+          "element": [
+            {
+              "code": "H",
+              "target": [
+                {
+                  "code": "home",
+                  "relationship": "equivalent",
+                  "display": "Home appointment"
+                }
+              ],
+              "display": "House call"
+            },
+            {
+              "code": "X",
+              "noMap": true
+            }
+          ]
+        }
+      ],
+      "version": "1.0.0",
+      "id": "visit-mapping",
+      "url": "https://example.org/fhir/ConceptMap/visit-mapping"
+    }
+  ],
+  "guide": {
+    "title": "Visit terminology · R5",
+    "canonical": "https://example.org/fhir",
+    "version": "1.0.0",
+    "packageId": "org.example.visits",
+    "terminology": [
+      "https://example.org/fhir/CodeSystem/visit-codes",
+      "https://example.org/fhir/ValueSet/visit-modes",
+      "https://example.org/fhir/ConceptMap/visit-mapping"
+    ],
+    "pages": [
+      {
+        "title": "Visit terminology",
+        "slug": "index",
+        "depth": 0,
+        "body": "Explore the [[resource:https://example.org/fhir/CodeSystem/visit-codes]] hierarchy.\nThe [[resource:https://example.org/fhir/ValueSet/visit-modes]] value set includes the complete system and excludes the parent code.\nThe [[resource:https://example.org/fhir/ConceptMap/visit-mapping]] map includes French and Spanish target labels.\n# Try editing\nOpen Terminology and edit VisitCodes to add another child code. Then review the VisitModes composition."
+      }
+    ]
+  }
+}

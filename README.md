@@ -59,6 +59,7 @@ The project includes its own CodeSystem and ValueSet. All four checks run offlin
 | Organize guide pages, preview chapters and move branches | [Edit guide pages](docs/authoring.md#edit-guide-pages) |
 | Check selected examples and download an IG package or HTML reference | [Build IG package](docs/authoring.md#build-ig-package) |
 | Author CodeSystem hierarchies, compose ValueSets and preview membership offline | [Terminology editor](docs/authoring.md#edit-terminology) · [Agent tool](docs/agents.md#preview-a-local-valueset) |
+| Map codes and preview localized displays | [ConceptMaps](docs/authoring.md#map-codes-and-localize-displays) · [R5 example](examples/visit-mapping.json) · [Offline lookup](docs/agents.md#look-up-a-code) |
 | Edit a FHIRPath invariant or bind a local ValueSet | [Rules and terminology](docs/authoring.md#bind-a-local-list-of-codes) |
 | Compile FSH, edit the differential and export related definitions | [FSH round trip](docs/roundtrip.md) |
 

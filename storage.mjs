@@ -87,7 +87,7 @@ function validWorkspace(value) {
     object(value.samples) &&
     Object.values(value.samples).every(Array.isArray) &&
     Array.isArray(value.terminology) &&
-    value.terminology.every((t) => ['ValueSet', 'CodeSystem'].includes(t?.resourceType))
+    value.terminology.every((t) => ['ValueSet', 'CodeSystem', 'ConceptMap'].includes(t?.resourceType))
   )
 }
 

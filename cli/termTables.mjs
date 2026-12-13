@@ -12,19 +12,26 @@ export function termTables(r, targets, esc) {
       : ''
   const row = (...cells) => '<tr>' + cells.map((c) => '<td>' + c + '</td>').join('') + '</tr>'
   const entries = (value) => (Array.isArray(value) ? value : [])
+  function labels(c) {
+    return entries(c.designation)
+      .map((d) => '<br><small>' + esc(d.language || 'Other') + '</small> · ' + esc(d.value))
+      .join('')
+  }
   if (r.resourceType === 'CodeSystem') {
     const rows = []
     function visit(nodes, parent = '', depth = 0) {
       if (depth > 50) throw Error('Code hierarchy is too deep.')
       for (const c of entries(nodes)) {
-        rows.push(row('<code>' + esc(c.code) + '</code>', esc(parent), esc(c.display), esc(c.definition)))
+        rows.push(
+          row('<code>' + esc(c.code) + '</code>', esc(parent), esc(c.display) + labels(c), esc(c.definition))
+        )
         visit(c.concept, c.code, depth + 1)
       }
     }
     visit(r.concept)
     return table('Concepts', ['Code', 'Parent', 'Display', 'Definition'], rows)
   }
-  if (r.resourceType !== 'ValueSet' || !r.compose) return ''
+
   const rows = []
   function link(ref, version) {
     const [url, pin] = String(ref).split('|')
@@ -34,6 +41,30 @@ export function termTables(r, targets, esc) {
       ? '<a href="' + target.href + '">' + label + '</a>'
       : label
   }
+  if (r.resourceType === 'ConceptMap') {
+    return entries(r.group)
+      .map((g) => {
+        const caption = link(g.source, g.sourceVersion) + ' → ' + link(g.target, g.targetVersion)
+        const rows = []
+        for (const e of entries(g.element)) {
+          const source = esc(e.code) + (e.display ? ' · ' + esc(e.display) : '')
+          if (e.noMap) rows.push(row(source, 'Unmapped', '—', esc(e.comment)))
+          for (const t of entries(e.target)) {
+            rows.push(
+              row(
+                source,
+                esc(t.relationship || t.equivalence),
+                esc(t.code) + (t.display ? ' · ' + esc(t.display) : ''),
+                esc(t.comment)
+              )
+            )
+          }
+        }
+        return table(caption, ['Source', 'Relation', 'Target', 'Comment'], rows)
+      })
+      .join('')
+  }
+  if (r.resourceType !== 'ValueSet' || !r.compose) return ''
   for (const kind of ['include', 'exclude']) {
     for (const part of entries(r.compose[kind])) {
       const refs = [
@@ -41,7 +72,9 @@ export function termTables(r, targets, esc) {
         ...entries(part.valueSet).map((v) => link(v)),
       ]
       const rules = [
-        ...entries(part.concept).map((c) => esc(c.code) + (c.display ? ' · ' + esc(c.display) : '')),
+        ...entries(part.concept).map(
+          (c) => esc(c.code) + (c.display ? ' · ' + esc(c.display) : '') + labels(c)
+        ),
         ...entries(part.filter).map((f) => [f.property, f.op, f.value].map(esc).join(' ')),
       ]
       rows.push(

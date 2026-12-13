@@ -451,7 +451,7 @@ export function AuthorDialog(props: { title: string }) {
               </Show>
               <Show when={page() === library}>
                 <p>
-                  Local {release} ValueSets and CodeSystems. Import codes or an expansion to use them offline.
+                  Local {release} ValueSets, CodeSystems and ConceptMaps. Import codes or an expansion to use them offline.
                 </p>
                 <button
                   class="lineitem"
@@ -475,6 +475,7 @@ export function AuthorDialog(props: { title: string }) {
                     <I n="Plus" />
                     Compose value set
                   </button>
+                  <button class="border" type="button" onClick={()=>openEditor({kind:'ConceptMap'})}><I n="GitBranch"/>New concept map</button>
                   <button class="border" type="button" onClick={() => go(create)}>
                     <I n="Plus" />
                     New value set
@@ -511,7 +512,7 @@ export function AuthorDialog(props: { title: string }) {
               </Show>
               <Show when={page() === upload}>
                 <p>
-                  Use a ValueSet with expansion or compose, a CodeSystem with concepts, or a Bundle of these
+                  Use a ValueSet with expansion or compose, a CodeSystem with concepts, a direct ConceptMap, or a Bundle of these
                   resources. Filters and exclusions depend on engine support and complete code systems.
                 </p>
                 <input

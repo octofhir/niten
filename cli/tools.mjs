@@ -1,3 +1,4 @@
+import { validateMap, translateMap } from '../src/conceptMap.ts'
 import { buildGuide } from './guide.mjs'
 import { snapshot } from './snapshot.mjs'
 import { spawnSync } from 'node:child_process'
@@ -108,6 +109,19 @@ function tool(name, description, properties, required = Object.keys(properties))
 }
 
 export const tools = [
+  tool(
+    'translate',
+    'Look up explicit ConceptMap rows offline. Includes negative and unmapped assertions. Inspect each relationship before using a target.',
+    {
+      workspace,
+      url: { type: 'string' },
+      system: { type: 'string' },
+      code: { type: 'string' },
+      target: { type: 'string' },
+      language: { type: 'string' },
+    },
+    ['workspace', 'url', 'system', 'code']
+  ),
   tool(
     'expand',
     'Preview an offline ValueSet composition. Returns total and up to 500 members. Requires local or embedded complete code systems.',
@@ -243,9 +257,10 @@ function readWorkspace(w) {
   const terms = new Set()
   for (const t of w.terminology ?? []) {
     check(
-      ['ValueSet', 'CodeSystem'].includes(t?.resourceType) && canonical(t.url),
-      'Expected a ValueSet or CodeSystem with a canonical URL.'
+      ['ValueSet', 'CodeSystem', 'ConceptMap'].includes(t?.resourceType) && canonical(t.url),
+      'Expected a ValueSet, CodeSystem or ConceptMap with a canonical URL.'
     )
+    if (t.resourceType === 'ConceptMap') validateMap(t, fhirVersion === '4.0.1')
     const key = t.resourceType + ' ' + t.url
     check(!terms.has(key), 'Duplicate terminology resource.')
     terms.add(key)
@@ -424,7 +439,12 @@ export function engineRequest(w, url, examples) {
       sd.fhirVersion ??= fhirVersion
       return sd
     })
-  return { profiles, url, examples, terminology: w.terminology ?? [] }
+  return {
+    profiles,
+    url,
+    examples,
+    terminology: (w.terminology ?? []).filter((r) => r.resourceType !== 'ConceptMap'),
+  }
 }
 
 function engine(w, url, examples) {
@@ -659,6 +679,21 @@ export function run(command, args) {
     )
   const { w, core, fhirVersion } = readWorkspace(args.workspace)
   const source = revision(w)
+  if (command === 'translate') {
+    for (const key of ['url', 'system', 'code', 'target', 'language'])
+      if (key in args) check(typeof args[key] === 'string' && args[key].trim(), 'Invalid ' + key)
+    const map = w.terminology?.find(
+      (r) =>
+        r.resourceType === 'ConceptMap' &&
+        (r.url === args.url || (r.version && r.url + '|' + r.version === args.url))
+    )
+    check(map, 'Unknown ConceptMap or version.')
+    return {
+      revision: source,
+      fhirVersion,
+      mappings: translateMap(map, w.terminology, args.system, args.code, args.language, args.target),
+    }
+  }
   if (command === 'expand') {
     check(typeof args.url === 'string' && args.url.trim().length > 0, 'Specify a ValueSet canonical URL.')
     return {
@@ -670,7 +705,7 @@ export function run(command, args) {
         url: args.url,
         profiles: [],
         examples: [],
-        terminology: w.terminology ?? [],
+        terminology: (w.terminology ?? []).filter((r) => r.resourceType !== 'ConceptMap'),
       }),
     }
   }
