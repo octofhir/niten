@@ -109,6 +109,11 @@ function tool(name, description, properties, required = Object.keys(properties))
 
 export const tools = [
   tool(
+    'expand',
+    'Preview an offline ValueSet composition. Returns total and up to 500 members. Requires local or embedded complete code systems.',
+    { workspace, url: { type: 'string', description: 'ValueSet canonical URL with optional |version.' } }
+  ),
+  tool(
     'package',
     'Build an offline IG archive with snapshots and explicitly selected terminology. Use workspace.guide or pass guide. Use check for a dry run with resource counts and example verdicts. Use [[page:slug]] or [[resource:canonical]] in page bodies. site (static ZIP), tgz and html return contentBase64 and sha256.',
     {
@@ -449,6 +454,17 @@ function runEngine(request, deadline) {
     deadline === undefined ? data.error : 'Project validation failed. Use validate for details.',
     'engine_error'
   )
+  if (request.expand) {
+    check(
+      Number.isSafeInteger(data.total) &&
+        data.total >= 0 &&
+        Array.isArray(data.members) &&
+        data.members.length === Math.min(data.total, 500),
+      'Incomplete local expansion. Rebuild the engine.',
+      'engine_failed'
+    )
+    return { total: data.total, members: data.members }
+  }
   check(
     object(data.schema) &&
       Array.isArray(data.results) &&
@@ -643,6 +659,21 @@ export function run(command, args) {
     )
   const { w, core, fhirVersion } = readWorkspace(args.workspace)
   const source = revision(w)
+  if (command === 'expand') {
+    check(typeof args.url === 'string' && args.url.trim().length > 0, 'Specify a ValueSet canonical URL.')
+    return {
+      revision: source,
+      fhirVersion,
+      ...runEngine({
+        expand: true,
+        fhirVersion,
+        url: args.url,
+        profiles: [],
+        examples: [],
+        terminology: w.terminology ?? [],
+      }),
+    }
+  }
   if (command === 'package')
     return {
       ...buildGuide(

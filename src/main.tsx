@@ -82,7 +82,7 @@ function Header() {
       <span class="slash">/</span>
       <button class="workspace" onClick={() => show('Workspace')}>
         <I n="FolderOpen" />
-        <span>{work().guide?.title||'Clinical Core'}</span>
+        <span>{work().guide?.title || 'Clinical Core'}</span>
         <I n="ChevronDown" s={13} />
       </button>
       <button class="version" title="Switch FHIR release" onClick={() => show('FHIR release')}>
@@ -361,8 +361,10 @@ function App() {
   window.addEventListener('keydown', (e) => {
     if (document.querySelector('.package-dialog[inert]')) return
     if (e.key === 'Escape') {
-      const closeGuide = document.querySelector<HTMLButtonElement>('.guide-modal [aria-label="Close"]')
-      if (closeGuide) return closeGuide.click()
+      const closeEditor = document.querySelector<HTMLButtonElement>(
+        '.guide-modal [aria-label="Close"], .tx-editor [aria-label="Close"]'
+      )
+      if (closeEditor) return closeEditor.click()
       show('')
       return
     }

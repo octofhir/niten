@@ -28,6 +28,8 @@ struct Profile {
 struct Request {
     #[serde(rename = "fhirVersion")]
     fhir_version: Option<String>,
+    #[serde(default)]
+    expand: bool,
     profiles: Vec<Profile>,
     url: String,
     examples: Vec<Value>,
@@ -204,6 +206,10 @@ fn check_extensions(
 
 async fn run(mut request: Request) -> Result<Value, String> {
     let release = release(&request)?;
+    if request.expand {
+        let catalog = terms::Catalog::new(release.terminology, request.terminology, "")?;
+        return catalog.preview(&request.url);
+    }
     let core = get_schemas(release.version);
     if core.is_empty() {
         return Err(format!(

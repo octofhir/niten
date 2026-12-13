@@ -43,6 +43,20 @@ node cli/niten.mjs inspect < niten-input.json
 
 You can also choose an existing workspace ValueSet or enter a canonical URL with an optional `|version`. A derived binding cannot weaken the inherited strength.
 
+## Edit terminology
+
+Open **Terminology** in the toolbar. Choose **New code system** to define a hierarchy or **Compose value set** to combine rules. The pencil next to an existing resource opens its editor. **New value set** remains a shortcut for pasting a short list.
+
+1. Create a CodeSystem named `VisitCodes` with version `1.0.0`. Use the generated canonical URL or enter your own. The default uses the saved guide base if one is available.
+2. Choose **Concepts**, enter `visit`, then choose **Add child code** and enter `home` with the display `Home visit`. Check the hierarchy meaning on **Details**. **Save CodeSystem** records both concepts.
+3. Create a ValueSet named `VisitModes`. In **Composition**, choose **Include system** and select the VisitCodes URL. Put `1.0.0` in the separate version field. Choose **Exclude codes**, select the same system and enter `visit`.
+4. **Expansion** should show just `home`. This preview uses the local Rust engine and never calls a configured remote server. It reports the total and displays at most 500 entries. It needs complete, resolvable code systems and supported rules. It never writes an expansion into the resource.
+5. Review **FHIR JSON**, then choose **Save ValueSet**. Wait for **Saved in SQLite** before reloading. A save participates in undo and version history. When opened from the binding editor, a saved ValueSet becomes the selected binding candidate.
+
+Each inclusion or exclusion can name an entire system, explicit codes, filters or another ValueSet. Multiple filters within a rule are combined with AND. Reference another ValueSet by canonical URL, optionally followed by `|version`. Check the source URL after switching a system. Changing the URL of a saved resource is disabled to keep references stable.
+
+The editor preserves additional FHIR fields on retained entries. ValueSets carrying expansions and unsupported CodeSystem content modes such as supplements remain read-only. Editing a local copy never changes its installed package. Choose the terminology explicitly in **Package settings** to include it in exported guides. The HTML and site show concepts and composition rules separately from the raw JSON.
+
 ## Import and inspect terminology
 
 Open **Workspace → Terminology → Import JSON**. Paste or select a CodeSystem with concepts, a ValueSet with an expansion or composition, or a Bundle of those resources. Use the general **Import** dialog for mixed bundles containing profiles. The workspace stores one resource per type and canonical URL.

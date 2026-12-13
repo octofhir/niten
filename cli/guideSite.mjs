@@ -1,3 +1,4 @@
+import {termTables} from './termTables.mjs'
 import { zipSync } from 'fflate'
 import { esc, rules } from './guideHtml.mjs'
 import { renderBody } from './pages.mjs'
@@ -77,6 +78,7 @@ export function guideSite(files, items, examples, pages = [], targets) {
        '</tbody></table>'
      : ''
  }
+ ${termTables(r,targets,esc)}
  <details><summary>FHIR JSON</summary><pre>${esc(entries[json].toString())}</pre></details>`
       },
     }

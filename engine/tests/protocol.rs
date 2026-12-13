@@ -454,3 +454,30 @@ fn mixed_and_unknown_releases_are_rejected_even_in_inactive_profiles() {
         "{reply}"
     );
 }
+
+#[test]
+fn preview_is_local_versioned_and_bounded() {
+    let url = "https://example.org/ValueSet/modes";
+    let system = "https://example.org/CodeSystem/modes";
+    let codes: Vec<_> = (0..501)
+        .map(|i| json!({"code": format!("mode-{i}")}))
+        .collect();
+    let mut input = json!({
+        "expand": true, "profiles": [], "examples": [], "url": url,
+        "txServer": "not-a-valid-server",
+        "terminology": [
+            {"resourceType":"CodeSystem","url":system,"content":"complete","version":"1.0.0","caseSensitive":true,"concept":codes},
+            {"resourceType":"ValueSet","url":url,"compose":{"include":[{"system":system,"version":"1.0.0"}]}}
+        ]
+    });
+    let result = invoke(&input.to_string());
+    assert_eq!(result["total"], 501);
+    assert_eq!(result["members"].as_array().unwrap().len(), 500);
+    input["terminology"][1]["compose"]["include"][0]["version"] = json!("2.0.0");
+    assert!(
+        invoke(&input.to_string())["error"]
+            .as_str()
+            .unwrap()
+            .contains("Cannot expand locally")
+    );
+}

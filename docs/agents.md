@@ -186,6 +186,16 @@ Parse the JSON string in `result.content[0].text` and check `result.isError` for
 
 Use one edit per export. The browser reconstructs the change against the current definitions and terminology and compares the complete result with the returned workspace. A stale response or extra changes are rejected. Examples are intentionally excluded from this exchange. A revision detects a stale source, it does not authenticate an agent. Only import responses you trust. Importing just the nested workspace as a backup would replace your samples.
 
+## Preview a local ValueSet
+
+Use `expand` or `niten_expand` with a workspace and a ValueSet canonical URL. For example, run this from the repository root after building the engine.
+
+```sh
+jq '{workspace:.,url:.terminology[1].url}' examples/device-reading.json | node cli/niten.mjs expand
+```
+
+The response includes `revision`, `fhirVersion`, `total` and the first 500 `members` at most. The request to the offline worker includes only the target URL, FHIR release and terminology. Unavailable versions, incomplete systems and unsupported compositions can fail expansion. Treat those errors as unknown membership. The preview does not change the workspace.
+
 ## Build a guide archive
 
 Build the Rust binaries first. Pass a workspace and guide metadata to `package` or `niten_package`. This example uses a workspace backup and writes an archive through the shell.

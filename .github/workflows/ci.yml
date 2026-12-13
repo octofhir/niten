@@ -45,3 +45,4 @@ jobs:
           python tests/install.py
           python tests/slicing.py
           python tests/guide.py
+          python tests/terminology.py

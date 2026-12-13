@@ -106,8 +106,37 @@ impl Catalog {
                         .is_none_or(|ps| !ps.iter().any(|p| p["name"] == "filter"))))
             .then_some(found);
         }
+        let compose: Compose = serde_json::from_value(vs["compose"].clone()).ok()?;
+        let (_, imports) = compose.references().ok()?;
+        // A finite, explicit list can stand alone without a local copy of the entire code system.
+        if compose.exclude.is_empty()
+            && compose.inactive.is_none()
+            && imports.is_empty()
+            && compose.include.iter().all(|s| {
+                !s.concept.is_empty()
+                    && s.filter.is_empty()
+                    && s.system
+                        .as_ref()
+                        .is_some_and(|u| !self.systems.contains_key(u))
+            })
+        {
+            return Some(compose.include.iter().any(|s| {
+                system.is_none_or(|u| s.system.as_deref() == Some(u))
+                    && s.concept.iter().any(|c| c.code == code)
+            }));
+        }
+        let members = self.snapshot(id, compose)?.expand(id).ok()?;
+        Some(members.values().any(|m| {
+            !m.abstract_code
+                && system.is_none_or(|s| m.system == s)
+                && (m.code == code
+                    || !m.case_sensitive && m.code.to_lowercase() == code.to_lowercase())
+        }))
+    }
+    fn snapshot(&self, id: &Canonical, root: Compose) -> Option<Snapshot> {
         let mut snapshot = Snapshot::default();
         let mut pending = vec![id.clone()];
+        let mut first = Some(root);
         while let Some(key) = pending.pop() {
             if snapshot.value_sets.contains_key(&key) {
                 continue;
@@ -115,27 +144,13 @@ impl Catalog {
             if snapshot.value_sets.len() >= term_squid_core::MAX_RESOURCES {
                 return None;
             }
-            let compose: Compose =
-                serde_json::from_value(resolve(&self.sets, &key)?["compose"].clone()).ok()?;
+            let compose: Compose = match first.take() {
+                Some(root) => root,
+                None => {
+                    serde_json::from_value(resolve(&self.sets, &key)?["compose"].clone()).ok()?
+                }
+            };
             let (systems, imports) = compose.references().ok()?;
-            // A finite, explicit list can stand alone without a local copy of the entire code system.
-            if key == *id
-                && compose.exclude.is_empty()
-                && compose.inactive.is_none()
-                && imports.is_empty()
-                && compose.include.iter().all(|s| {
-                    !s.concept.is_empty()
-                        && s.filter.is_empty()
-                        && s.system
-                            .as_ref()
-                            .is_some_and(|u| !self.systems.contains_key(u))
-                })
-            {
-                return Some(compose.include.iter().any(|s| {
-                    system.is_none_or(|u| s.system.as_deref() == Some(u))
-                        && s.concept.iter().any(|c| c.code == code)
-                }));
-            }
             for cs in systems {
                 if snapshot.systems.len() + snapshot.value_sets.len()
                     >= term_squid_core::MAX_RESOURCES
@@ -156,13 +171,21 @@ impl Catalog {
             pending.extend(imports);
             snapshot.value_sets.insert(key, compose);
         }
-        let members = snapshot.expand(id).ok()?;
-        Some(members.values().any(|m| {
-            !m.abstract_code
-                && system.is_none_or(|s| m.system == s)
-                && (m.code == code
-                    || !m.case_sensitive && m.code.to_lowercase() == code.to_lowercase())
-        }))
+        Some(snapshot)
+    }
+
+    pub fn preview(&self, url: &str) -> Result<Value, String> {
+        let id = Canonical::parse(url, None).map_err(|_| "Invalid value set URL")?;
+        let vs = resolve(&self.sets, &id).ok_or("Unknown value set")?;
+        let compose: Compose = serde_json::from_value(vs["compose"].clone())
+            .map_err(|_| "Expected a supported composition")?;
+        let snapshot = self.snapshot(&id, compose).ok_or("Cannot expand locally. Check versions, filters and availability of complete code systems and referenced value sets.")?;
+        let members = snapshot
+            .expand(&id)
+            .map_err(|e| format!("Local expansion failed: {e}"))?;
+        Ok(
+            serde_json::json!({"total":members.len(),"members":members.values().take(500).collect::<Vec<_>>() }),
+        )
     }
     async fn lookup(&self, url: &str, system: Option<&str>, code: &str) -> Option<bool> {
         let key = (url.to_string(), system.map(str::to_owned), code.to_string());

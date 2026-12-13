@@ -1,3 +1,4 @@
+import {termTables} from './termTables.mjs'
 import { renderBody, linkTargets } from './pages.mjs'
 // Keep the guide portable. Only the renderer supplies markup or href attributes.
 export const esc = (value) =>
@@ -44,6 +45,7 @@ export function guideHtml(files, index, examples = [], pages = []) {
        '</tbody></table>'
      : ''
  }
+ ${termTables(r,targets,esc)}
  <details><summary>FHIR JSON</summary><pre>${esc(
    JSON.stringify(r, null, 2)
  )}</pre></details><a href="#top">Back to contents ↑</a></article>`

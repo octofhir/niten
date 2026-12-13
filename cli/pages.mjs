@@ -8,6 +8,7 @@ export function linkTargets(pages = [], items = [], single = false) {
     if (!/^[A-Z][A-Za-z0-9]*$/.test(r.resourceType) || !/^[A-Za-z0-9.-]{1,64}$/.test(r.id))
       throw Error('Invalid guide resource path.')
     targets.set('resource:' + r.url, {
+      version:r.version,
       title: String(r.title || r.name || r.id).slice(0, 512),
       href: single ? '#r' + i : r.resourceType + '-' + r.id + '.html',
     })

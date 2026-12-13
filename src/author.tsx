@@ -1,3 +1,5 @@
+import { TermEditor } from './termEditor'
+import { editableTerm, type TermKind } from './terminology'
 import { release } from './activeRelease'
 import { createMemo, createSignal, For, Show, untrack } from 'solid-js'
 import { I } from './icons'
@@ -165,7 +167,7 @@ function InvariantFields(props: { current?: SD }) {
   )
 }
 
-function TermRow(props: { resource: SD; choose?: (r: SD) => void }) {
+function TermRow(props: { resource: SD; edit: (r: SD) => void; choose?: (r: SD) => void }) {
   const r = () => props.resource
   const info = createMemo(() => preview(r()))
   return (
@@ -198,6 +200,16 @@ function TermRow(props: { resource: SD; choose?: (r: SD) => void }) {
           : 'By reference'}
       </p>
       <div class="author-tools">
+        <Show when={editableTerm(r())} fallback={<small>Read only</small>}>
+          <button
+            type="button"
+            aria-label={'Edit ' + termName(r())}
+            title="Edit terminology"
+            onClick={() => props.edit(r())}
+          >
+            <I n="SquarePen" s={15} />
+          </button>
+        </Show>
         <Show when={props.choose && r().resourceType === 'ValueSet'}>
           <button type="button" class="link" onClick={() => props.choose?.(r())}>
             Use
@@ -272,6 +284,7 @@ function NewSet() {
 }
 
 export function AuthorDialog(props: { title: string }) {
+  const [editor, openEditor] = createSignal<{ kind: TermKind; original?: SD } | null>(null)
   const origin = untrack(() => props.title)
   const [page, navigate] = createSignal(origin)
   const [error, fail] = createSignal('')
@@ -353,160 +366,204 @@ export function AuthorDialog(props: { title: string }) {
     }
   }
   return (
-    <div
-      class="overlay"
-      onPointerDown={(e) => {
-        if (e.target === e.currentTarget) close()
-      }}
-    >
-      <form class="modal author" role="dialog" aria-modal="true" aria-label={page()} onSubmit={submit}>
-        <div class="modalhead">
-          <h2>{page()}</h2>
-          <button type="button" aria-label="Close" onClick={close}>
-            <I n="X" />
-          </button>
-        </div>
-        <div class="modalbody scroll">
-          <Show when={page().endsWith('invariant') || page() === binding}>
-            <div class="author-path">
-              <I n="GitBranch" s={14} />
-              {key()}
-            </div>
-          </Show>
-          <Show when={page().endsWith('invariant')}>
-            <InvariantFields current={current} />
-          </Show>
-          <Show when={page() === binding}>
-            <label>
-              Workspace value set
-              <select
-                name="local"
-                value={valueSet()?.url || ''}
-                onChange={(e) => setUri(e.currentTarget.value)}
-              >
-                <option value="">Enter a canonical URL</option>
-                <For each={sets()}>
-                  {(t) => (
-                    <option value={t.url}>
-                      {termName(t)}
-                      {t.version ? ' · ' + t.version : ''}
-                    </option>
-                  )}
-                </For>
-              </select>
-            </label>
-            <button class="link author-link" type="button" onClick={() => go(library)}>
-              <I n="Database" s={14} />
-              Manage terminology
-            </button>
-            <label>
-              Canonical URL
-              <input
-                name="vs"
-                value={uri()}
-                onInput={(e) => setUri(e.currentTarget.value)}
-                placeholder="https://example.org/fhir/ValueSet/status"
-                required
-              />
-            </label>
-            <label>
-              Strength
-              <select name="strength" value={strength()} onChange={(e) => setStrength(e.currentTarget.value)}>
-                <For each={validStrengths()}>{(s) => <option>{s}</option>}</For>
-              </select>
-            </label>
-            <label>
-              Description
-              <textarea
-                rows={2}
-                name="description"
-                value={description()}
-                onInput={(e) => describe(e.currentTarget.value)}
-              />
-            </label>
-          </Show>
-          <Show when={page() === server}>
-            <ServerFields />
-          </Show>
-          <Show when={page() === library}>
-            <p>
-              Local {release} ValueSets and CodeSystems. Import codes or an expansion to use them offline.
-            </p>
-            <button class="lineitem" type="button" aria-label="Terminology server" onClick={() => go(server)}>
-              <I n="Settings2" /> Terminology server
-              <span class="spacer" />
-              <span class="ellipsis" title={txServer() || 'Local only'}>
-                {txServer() || 'Local only'}
-              </span>
-              <I n="ChevronRight" />
-            </button>
-            <div class="author-buttons">
-              <button class="border" type="button" onClick={() => go(create)}>
-                <I n="Plus" />
-                New value set
-              </button>
-              <button class="border" type="button" onClick={() => go(upload)}>
-                <I n="Upload" />
-                Import JSON
+    <Show
+      when={editor()}
+      keyed
+      fallback={
+        <div
+          class="overlay"
+          onPointerDown={(e) => {
+            if (e.target === e.currentTarget) close()
+          }}
+        >
+          <form class="modal author" role="dialog" aria-modal="true" aria-label={page()} onSubmit={submit}>
+            <div class="modalhead">
+              <h2>{page()}</h2>
+              <button type="button" aria-label="Close" onClick={close}>
+                <I n="X" />
               </button>
             </div>
-            <Show when={terms().length} fallback={<div class="empty">No terminology in this workspace.</div>}>
-              <input
-                type="search"
-                aria-label="Filter terminology"
-                placeholder="Filter by name or URL"
-                value={nameFilter()}
-                onInput={(e) => filter(e.currentTarget.value)}
-              />
-              <For each={visible()} fallback={<p>No matching resources.</p>}>
-                {(r) => <TermRow resource={r} choose={origin === binding ? choose : undefined} />}
-              </For>
+            <div class="modalbody scroll">
+              <Show when={page().endsWith('invariant') || page() === binding}>
+                <div class="author-path">
+                  <I n="GitBranch" s={14} />
+                  {key()}
+                </div>
+              </Show>
+              <Show when={page().endsWith('invariant')}>
+                <InvariantFields current={current} />
+              </Show>
+              <Show when={page() === binding}>
+                <label>
+                  Workspace value set
+                  <select
+                    name="local"
+                    value={valueSet()?.url || ''}
+                    onChange={(e) => setUri(e.currentTarget.value)}
+                  >
+                    <option value="">Enter a canonical URL</option>
+                    <For each={sets()}>
+                      {(t) => (
+                        <option value={t.url}>
+                          {termName(t)}
+                          {t.version ? ' · ' + t.version : ''}
+                        </option>
+                      )}
+                    </For>
+                  </select>
+                </label>
+                <button class="link author-link" type="button" onClick={() => go(library)}>
+                  <I n="Database" s={14} />
+                  Manage terminology
+                </button>
+                <label>
+                  Canonical URL
+                  <input
+                    name="vs"
+                    value={uri()}
+                    onInput={(e) => setUri(e.currentTarget.value)}
+                    placeholder="https://example.org/fhir/ValueSet/status"
+                    required
+                  />
+                </label>
+                <label>
+                  Strength
+                  <select
+                    name="strength"
+                    value={strength()}
+                    onChange={(e) => setStrength(e.currentTarget.value)}
+                  >
+                    <For each={validStrengths()}>{(s) => <option>{s}</option>}</For>
+                  </select>
+                </label>
+                <label>
+                  Description
+                  <textarea
+                    rows={2}
+                    name="description"
+                    value={description()}
+                    onInput={(e) => describe(e.currentTarget.value)}
+                  />
+                </label>
+              </Show>
+              <Show when={page() === server}>
+                <ServerFields />
+              </Show>
+              <Show when={page() === library}>
+                <p>
+                  Local {release} ValueSets and CodeSystems. Import codes or an expansion to use them offline.
+                </p>
+                <button
+                  class="lineitem"
+                  type="button"
+                  aria-label="Terminology server"
+                  onClick={() => go(server)}
+                >
+                  <I n="Settings2" /> Terminology server
+                  <span class="spacer" />
+                  <span class="ellipsis" title={txServer() || 'Local only'}>
+                    {txServer() || 'Local only'}
+                  </span>
+                  <I n="ChevronRight" />
+                </button>
+                <div class="author-buttons">
+                  <button class="border" type="button" onClick={() => openEditor({ kind: 'CodeSystem' })}>
+                    <I n="Plus" />
+                    New code system
+                  </button>
+                  <button class="border" type="button" onClick={() => openEditor({ kind: 'ValueSet' })}>
+                    <I n="Plus" />
+                    Compose value set
+                  </button>
+                  <button class="border" type="button" onClick={() => go(create)}>
+                    <I n="Plus" />
+                    New value set
+                  </button>
+                  <button class="border" type="button" onClick={() => go(upload)}>
+                    <I n="Upload" />
+                    Import JSON
+                  </button>
+                </div>
+                <Show
+                  when={terms().length}
+                  fallback={<div class="empty">No terminology in this workspace.</div>}
+                >
+                  <input
+                    type="search"
+                    aria-label="Filter terminology"
+                    placeholder="Filter by name or URL"
+                    value={nameFilter()}
+                    onInput={(e) => filter(e.currentTarget.value)}
+                  />
+                  <For each={visible()} fallback={<p>No matching resources.</p>}>
+                    {(r) => (
+                      <TermRow
+                        edit={(r) => openEditor({ kind: r.resourceType, original: r })}
+                        resource={r}
+                        choose={origin === binding ? choose : undefined}
+                      />
+                    )}
+                  </For>
+                </Show>
+              </Show>
+              <Show when={page() === create}>
+                <NewSet />
+              </Show>
+              <Show when={page() === upload}>
+                <p>
+                  Use a ValueSet with expansion or compose, a CodeSystem with concepts, or a Bundle of these
+                  resources. Filters and exclusions depend on engine support and complete code systems.
+                </p>
+                <input
+                  type="file"
+                  accept=".json,application/fhir+json,application/json"
+                  aria-label="Terminology file"
+                  onChange={readFile}
+                />
+                <label>
+                  FHIR JSON
+                  <textarea
+                    name="json"
+                    value={raw()}
+                    onInput={(e) => source(e.currentTarget.value)}
+                    rows={10}
+                    spellcheck={false}
+                    placeholder={'Paste ' + release + ' JSON'}
+                    required
+                  />
+                </label>
+              </Show>
+            </div>
+            <Show when={error()}>
+              <div role="alert" class="errorline">
+                {error()}
+              </div>
             </Show>
-          </Show>
-          <Show when={page() === create}>
-            <NewSet />
-          </Show>
-          <Show when={page() === upload}>
-            <p>
-              Use a ValueSet with expansion or compose, a CodeSystem with concepts, or a Bundle of these
-              resources. Filters and exclusions depend on engine support and complete code systems.
-            </p>
-            <input
-              type="file"
-              accept=".json,application/fhir+json,application/json"
-              aria-label="Terminology file"
-              onChange={readFile}
-            />
-            <label>
-              FHIR JSON
-              <textarea
-                name="json"
-                value={raw()}
-                onInput={(e) => source(e.currentTarget.value)}
-                rows={10}
-                spellcheck={false}
-                placeholder={'Paste ' + release + ' JSON'}
-                required
-              />
-            </label>
-          </Show>
+            <div class="actions">
+              <button type="button" onClick={back}>
+                {page() !== origin ? 'Back' : page() === library ? 'Done' : 'Cancel'}
+              </button>
+              <Show when={page() !== library}>
+                <button type="submit" class="primary">
+                  {page() === upload ? 'Import' : page() === create ? 'Create' : 'Apply'}
+                </button>
+              </Show>
+            </div>
+          </form>
         </div>
-        <Show when={error()}>
-          <div role="alert" class="errorline">
-            {error()}
-          </div>
-        </Show>
-        <div class="actions">
-          <button type="button" onClick={back}>
-            {page() !== origin ? 'Back' : page() === library ? 'Done' : 'Cancel'}
-          </button>
-          <Show when={page() !== library}>
-            <button type="submit" class="primary">
-              {page() === upload ? 'Import' : page() === create ? 'Create' : 'Apply'}
-            </button>
-          </Show>
-        </div>
-      </form>
-    </div>
+      }
+    >
+      {(state) => (
+        <TermEditor
+          kind={state.kind}
+          original={state.original}
+          done={(r) => {
+            openEditor(null)
+            if (r && origin === binding && r.resourceType === 'ValueSet') choose(r)
+            else if (r) go(library)
+          }}
+        />
+      )}
+    </Show>
   )
 }
