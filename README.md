@@ -1,0 +1,79 @@
+<p align="center">
+  <img src="public/apple-touch-icon.png" width="76" alt="">
+</p>
+<h1 align="center">Niten</h1>
+<p align="center"><strong>A local FHIR R4 profile editor for people and agents</strong></p>
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#try-the-demo">Demo</a> ·
+  <a href="docs/authoring.md">Authoring</a> ·
+  <a href="docs/agents.md">CLI &amp; MCP</a> ·
+  <a href="docs/development.md">Development</a>
+</p>
+
+Edit a rule, see its FHIR Shorthand and check which examples it changes. Niten compares each example against both your profile and its immediate parent, so you can tell whether the new restriction caused the failure.
+
+[![Niten showing the DeviceReading profile, FHIRPath invariants, live FSH output and example checks](docs/editor.png)](examples/device-reading.json)
+
+## Quick start
+
+Use Node.js 24, npm and stable Rust with Edition 2024 support. Run these commands in the repository root.
+
+```sh
+npm ci
+cargo build --locked --manifest-path engine/Cargo.toml -j2
+npm start
+```
+
+Open [127.0.0.1:4638](http://127.0.0.1:4638/). The Solid 2 editor talks to a Rust worker through the local development server. Keep the server running for validation and FSH import. No database or terminology server is required.
+
+**Use synthetic data.** Your project stays in this browser's local storage. Save a backup with **Export → Workspace** before replacing the project or clearing site data. Undo history lasts for the current page session.
+
+## Try the demo
+
+In a fresh browser session, choose **Clinical Core → Import** and open [device-reading.json](examples/device-reading.json). A workspace import replaces the current project. Choose **Validate**, then click a diagnostic path to open the corresponding rule.
+
+| Example | Expected result | What to try |
+| --- | --- | --- |
+| 1 | Pass | Compare the profile with its base Observation. |
+| 2 | Required binding fails | Replace `legacy` with `power` in **Examples → Edit JSON examples**. |
+| 3 | Invariant `reading-1` fails | Add `"valueBoolean": true` to the final reading. |
+| 4 | Warning from `reading-2` | Add `"effectiveDateTime": "2026-01-01T12:00:00Z"`. |
+
+The project includes its own CodeSystem and ValueSet. All four checks run offline.
+
+## Author profiles
+
+| Task | Where to start |
+| --- | --- |
+| Derive a profile and inspect inherited rules | [Create a child profile](docs/authoring.md#first-profile) |
+| Narrow types, attach extensions or slice repeating elements | [Authoring guide](docs/authoring.md) |
+| Edit a FHIRPath invariant or bind a local ValueSet | [Rules and terminology](docs/authoring.md#bind-a-local-list-of-codes) |
+| Compile FSH, edit the differential and export related definitions | [FSH round trip](docs/roundtrip.md) |
+
+Preview **FSH**, **StructureDefinition JSON** or **FHIRSchema** as you work. Keep workspace JSON for examples and terminology. Store parent schemas and the matching R4 catalogue alongside exported FHIRSchema files.
+
+For optional FSH import, install `fsh-sushi@3.16.5` locally or globally with pnpm and cache `hl7.fhir.r4.core#4.0.1` in `~/.fhir/packages`. Include custom parents and referenced extensions together. Import terminology separately as FHIR JSON.
+
+## Work with an agent
+
+Choose **Export → Agent input · no examples**. The file contains profiles and terminology, which may still include sensitive text. Review it before sharing.
+
+```sh
+node cli/niten.mjs describe
+node cli/niten.mjs inspect < niten-input.json
+```
+
+The CLI and [MCP server](docs/agents.md#mcp-over-stdio) expose the same operations. An agent can inspect inherited rules, preview an edit, validate examples and return a revision-checked change. Import the full edit response to review the diff in Niten. Applying it preserves your browser's examples. [Walk through an edit](docs/agents.md#preview-an-edit).
+
+## Validation
+
+- **OctoFHIR FHIRSchema** checks structure and required bindings. **OctoFHIR FHIRPath** evaluates invariants against examples. Warning rules remain visible without failing an example.
+- **TermSquid Core** evaluates local compositions. Required bindings and `memberOf()` share the [R4 catalogue](docs/core.md#terminology-projection) and workspace terminology. An unavailable set gives an incomplete check. Other binding strengths are preserved for export.
+- **Terminology → Terminology server** enables an optional R4 fallback at `https://tx.fhir.org/r4` or a custom base URL. Automatic checks can send a code, system, ValueSet URL and version via `ValueSet/$validate-code`. Expressions can derive codes from arbitrary example text. Use trusted profiles only. Reloading restores local-only mode. CLI validation stays offline.
+
+## Current limits
+
+Niten edits R4 resource differentials and simple extensions. The slice wizard supports one discriminator. Keep the original SD and FSH source for unsupported constructs, comments and macros. Niten does not generate snapshots, publish implementation guides or resolve external references.
+
+The Rust worker pins the FHIRSchema and TermSquid revisions in Cargo.lock. See [development](docs/development.md) for local overrides and regression checks. Use an independent conformance check before publishing profiles. This development server has no multi-user authentication or clinical data controls.

@@ -1,0 +1,128 @@
+# Niten for agents
+
+Run these commands in the Niten directory with Node 24. The CLI and MCP server use the same tools. They process JSON in memory over stdin and stdout. They do not access browser state, accept file paths, write files or call a network service. Only validation and FHIRSchema export require the local Rust executable.
+
+```sh
+node cli/niten.mjs describe
+cargo build --locked --manifest-path engine/Cargo.toml -j2
+node --test tests/agent.test.ts tests/agent-rules.test.ts
+```
+
+## Preview an edit
+
+Send a JSON object containing the workspace exported from Niten. Include the profile's canonical URL and the full ElementDefinition ID. Here is a complete request using a synthetic profile.
+
+```sh
+node cli/niten.mjs edit <<'JSON'
+{
+  "workspace": {
+    "niten": 1,
+    "profiles": [{
+      "resourceType": "StructureDefinition",
+      "id": "contact-patient",
+      "url": "https://example.org/fhir/StructureDefinition/contact-patient",
+      "name": "ContactPatient",
+      "status": "draft",
+      "fhirVersion": "4.0.1",
+      "kind": "resource",
+      "abstract": false,
+      "type": "Patient",
+      "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Patient",
+      "derivation": "constraint",
+      "differential": { "element": [] }
+    }],
+    "samples": {}
+  },
+  "url": "https://example.org/fhir/StructureDefinition/contact-patient",
+  "id": "Patient.birthDate",
+  "changes": { "min": 1, "mustSupport": true }
+}
+JSON
+```
+
+1. Review `before`, `after`, `issues` and `droppedSnapshots`. A preview returns no workspace.
+2. To apply, send the same edit with the latest workspace, `"apply": true` and `"expectedRevision"` set to the preview's `revision`. Niten compares a SHA-256 hash of the parsed workspace, including parent profiles, examples and terminology. Object key order and indentation do not matter. Array order matters. If the source changed, preview again.
+3. A successful apply returns a complete replacement under `workspace`. Check `nextRevision` against the preview. The caller decides whether to persist that workspace. The server keeps no session copy. The check protects the supplied input only. If a host writes to disk, it must check the source again before replacing it.
+
+On an existing element, edit `min`, `max`, `mustSupport`, `short`, `definition`, `binding` or `constraint`. Use an integer for `min`, a string such as `"1"` or `"*"` for `max`, and `null` to clear a local field. Edits preserve fields omitted from `changes`. Changes invalidate imported snapshots on the edited profile and its descendants. Editor consistency checks block apply when they detect invalid rules in those profiles.
+
+## Bindings and FHIRPath invariants
+
+To bind a coded element, keep the `workspace` and `url` from the preview example and replace `id` and `changes` with these fields.
+
+```json
+{
+  "id": "Patient.gender",
+  "changes": {
+    "binding": {
+      "strength": "required",
+      "valueSet": "http://hl7.org/fhir/ValueSet/administrative-gender|4.0.1",
+      "description": "Administrative gender"
+    }
+  }
+}
+```
+
+This replaces the local binding. Supply a `valueSet` HTTP(S) canonical or URN, optionally with `|version`, and a `strength` of `required`, `extensible`, `preferred` or `example`. The description is optional. The preview reports attempts to weaken an inherited binding or bind an unsupported type. Use `{"binding":null}` inside `changes` to restore the inherited binding.
+
+Set `id` to the profile root for resource-wide invariants. Each expression runs in the context of the selected element.
+
+```json
+{
+  "id": "Patient",
+  "changes": {
+    "constraint": [
+      {
+        "key": "contact-1",
+        "severity": "error",
+        "human": "Provide a given name.",
+        "expression": "name.given.exists()"
+      },
+      {
+        "key": "contact-2",
+        "severity": "warning",
+        "human": "A birth date is preferred.",
+        "expression": "birthDate.exists()"
+      }
+    ]
+  }
+}
+```
+
+The array **replaces all local invariants on the selected element**. Inspect `local.constraint` first and include every local rule you want to keep. Inherited rules remain in force. Each key must be unique within the array and contain 1–64 letters, digits, dots or hyphens. Include a severity of `error` or `warning`, a nonempty `human` message and a FHIRPath `expression`. An optional `source` must equal the edited profile's canonical URL. Use `{"constraint":null}` inside `changes` to clear the local array.
+
+Both fields follow the same preview and revision checks. Malformed input produces `invalid_input`. Inheritance conflicts appear in `issues` and block apply with `invalid_edit`. The edit command checks the shape of expressions. Pass the resulting workspace and synthetic examples to `validate` to compile expressions and evaluate rules in the Rust worker. Check warnings and incomplete terminology checks separately.
+
+## Commands
+
+Run `node cli/niten.mjs COMMAND` with one UTF-8 JSON request on stdin. The CLI returns one JSON object on stdout and sets a nonzero exit code on errors. Each request is limited to 8 MiB. Use synthetic examples. The host or agent can see the workspace and responses, including examples returned by apply.
+
+| Command | Arguments | Result |
+| --- | --- | --- |
+| `describe` | None | Capabilities, limits and tool schemas |
+| `list` | `workspace` | Revision, profile URLs, bases and counts |
+| `inspect` | `workspace`, `url`, optional `id` | Inherited, local and effective element, children, lineage and editor issues. Defaults to the profile root |
+| `diff` | `workspace`, `url`, optional `other` workspace | Local fields beside inherited values, or changes in differential rules keyed by ID from the first workspace to the second |
+| `edit` | See preview above | Preview or checked replacement workspace |
+| `export` | `workspace`, `url`, `format` | `content` as `sd` JSON, `fsh` text or `fhirschema` JSON. Review unsupported FSH rules in comments |
+| `validate` | `workspace`, `url`, optional `examples` array | Rust engine response including `schema`, `results` and immediate-parent `baseValidity` in input order |
+
+Validation defaults to `workspace.samples[url]` or an empty array. Empty results indicate no examples were checked. Supply up to 50 objects per profile. An optional `workspace.terminology` array carries local R4 ValueSet and CodeSystem resources. The CLI omits browser settings such as `txServer` from the engine request. A successful command may contain invalid examples. Check each result's `errors`, `warnings` and `incomplete`. With `incomplete: true`, `valid` covers only completed checks. The Rust subprocess has a 12-second timeout and a 12 MiB output limit.
+
+## MCP over stdio
+
+Configure a local MCP client to run `node` with arguments `["/absolute/path/to/niten/cli/niten.mjs", "mcp"]`. No browser server is needed. The transport uses newline-delimited JSON-RPC 2.0. Send `initialize`, wait for the response, then send `notifications/initialized`. Use `tools/list` to discover input schemas. Each tool has the CLI name prefixed with `niten_`.
+
+```json
+{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"niten_describe","arguments":{}}}
+```
+
+Parse the JSON string in `result.content[0].text` and check `result.isError` for tool errors. Protocol errors use the JSON-RPC `error` field. Close stdin to stop the server.
+
+## Review a change in the browser
+
+1. Open **Export → Agent input · no examples**. The JSON contains the active URL and a workspace with an empty samples map. It still includes definitions, free text and local terminology. Review it before sharing.
+2. Run `node cli/niten.mjs inspect < niten-input.json`. Add `id` and `changes` to that input and use the two-step edit workflow above. Save the full applied edit response as JSON.
+3. In **Import**, open that response, including both revisions. Review the local field changes and any snapshots that will be dropped. **Apply edit** reruns validation using the browser's examples. Undo remains available.
+
+Use one edit per export. The browser reconstructs the change against the current definitions and terminology and compares the complete result with the returned workspace. A stale response or extra changes are rejected. Examples are intentionally excluded from this exchange. A revision detects a stale source, it does not authenticate an agent. Only import responses you trust. Importing just the nested workspace as a backup would replace your samples.

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Niten">
+  <rect width="64" height="64" rx="14" fill="#191a22"/>
+  <path fill="#9781ff" d="M10 16 23 9v39l-13 7z"/>
+  <path fill="#d2c6ff" d="M23 9 43 31v24L23 33z"/>
+  <path fill="#8066ef" d="M43 16 56 9v39l-13 7z"/>
+</svg>

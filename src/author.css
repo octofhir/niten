@@ -1,0 +1,78 @@
+.modal.author {
+  width: min(520px, 94vw);
+}
+.author-path,
+.author-buttons,
+.author-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.author-path,
+.author-url,
+.author-code {
+  overflow-wrap: anywhere;
+  font: 12px/1.55 var(--mono);
+}
+.author-path {
+  color: var(--violet);
+}
+.author-link {
+  align-self: flex-start;
+  margin-top: -10px;
+  padding-left: 0;
+}
+.author-buttons {
+  flex-wrap: wrap;
+}
+.author-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  align-items: start;
+  padding-top: 13px;
+  border-top: 1px solid var(--line);
+}
+.author-tools {
+  grid-column: 2;
+  grid-row: 1 / 3;
+}
+.author-row summary,
+.author-more summary {
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  font-weight: 550;
+}
+.author-url {
+  color: var(--sub);
+  margin: 5px 0;
+}
+.author-code {
+  color: var(--mint);
+}
+.author-more summary {
+  color: var(--sub);
+}
+.author-more label {
+  margin-top: 12px;
+}
+.author .errorline {
+  padding: 0 22px 15px;
+  max-height: 20dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.author .lineitem .ellipsis {
+  color: var(--mint);
+  font: 12px var(--mono);
+}
+.author-notice {
+  padding: 12px 14px;
+  border-radius: 6px;
+  background: #f4bc7310;
+  border: 1px solid #f4bc7335;
+  color: #f4bc73;
+}
+.author-notice p {
+  margin-top: 6px;
+}

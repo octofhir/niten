@@ -1,0 +1,2 @@
+import solid from '@solidjs/vite-plugin'
+export default { plugins: [solid()], build: { chunkSizeWarningLimit: 6000 } }

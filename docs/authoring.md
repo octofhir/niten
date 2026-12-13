@@ -1,0 +1,53 @@
+# Authoring R4 rules in Niten
+
+Use synthetic examples. Workspace data lives in the current browser. Back it up with **Export → Workspace**. Importing that JSON replaces the definitions, examples and terminology together. Undo restores the previous workspace.
+
+Choose **Export → Agent input · no examples** to download the active profile URL, all profiles and terminology without the workspace sample collection. Review descriptions, embedded examples, fixed values and local codes for sensitive content before sharing the file. Run the following from the Niten directory.
+
+```sh
+node cli/niten.mjs inspect < niten-input.json
+```
+
+## Bind a local list of codes
+
+1. Select a coded element, open **Binding**, then choose **Add binding** or **Edit binding**.
+2. Open **Manage terminology → New value set**. Enter a name such as `VisitMode` and a code system URI such as `https://example.org/fhir/CodeSystem/visit-mode`.
+3. Enter one code per line. The display text after the vertical bar is optional.
+
+   ```text
+   office | Office visit
+   home | Home visit
+   ```
+
+4. Choose **Create**. Niten adds an R4 ValueSet with explicit codes to the workspace and selects it in the binding editor. Choose the strength and apply the binding. Cancelling the binding keeps the new ValueSet.
+
+You can also choose an existing workspace ValueSet or enter a canonical URL with an optional `|version`. A derived binding cannot weaken the inherited strength.
+
+## Import and inspect terminology
+
+Open **Workspace → Terminology → Import JSON**. Paste or select an R4 CodeSystem with concepts, a ValueSet with an expansion or composition, or a Bundle of those resources. Use the general **Import** dialog for mixed bundles containing profiles. The workspace stores one resource per type and canonical URL.
+
+Expand a resource to preview its first five explicit codes or download the original JSON. The preview includes nested concepts and expansion entries. It does not calculate membership. References, filters and exclusions depend on the validation engine, complete code systems and locally available referenced sets. Removing a resource leaves canonical references in place.
+
+**Terminology server** starts in local-only mode. The public R4 preset and custom servers require **Apply**. For sets unavailable locally, validation can send the code, system, ValueSet URL and version to that server. Use HTTPS for remote hosts. HTTP is available on localhost, 127.0.0.1 and [::1]. Omit credentials, query parameters and fragments. Reload to return to local-only mode. Server selection stays out of workspace backups.
+
+## Edit a constraint
+
+Select the target element and open **Invariants**. Add a rule or edit a local one. Supply a key, severity, message and FHIRPath expression. For example, the expression `$this <= today()` on `Patient.birthDate` checks that the date is not in the future. Requirements and XPath are optional.
+
+For references, **Rules → Restrict types** accepts one target profile URL per line. Append a workspace profile from the selector or leave the list empty to restore inherited targets. A new reusable extension accepts comma-separated element contexts.
+
+## Verify the dialogs
+
+With the development server running on port 4638 and Python Playwright with Chromium available, run `python3 tests/author.py`. It opens a fresh browser context and stubs the validation endpoint. It checks editor behavior and persistence without sending terminology requests.
+
+## First profile
+
+1. Open Clinical Core → New child profile while CorePatient is selected. Enter LocalPatient and verify the parent before creating it.
+2. Select birthDate in Explorer. Set Minimum to 1 and leave the input. The parent permits 0..1. Use Changes to navigate to local rules. Undo and redo use the header or Cmd/Ctrl Z and Cmd/Ctrl Shift Z outside inputs.
+3. Select identifier → Slicing → Add slice. Use mrn, value, system and https://example.org/mrn as the fixed URI. Set the slice range to 1..1. Expand identifier and the slice to edit descendants.
+4. Use Add extension to attach PatientAlias. For a new definition choose Clinical Core → New extension, then return to the containing profile to attach it.
+5. In Examples paste a JSON array with two synthetic Patient records. Include identifier and name in both. Omit birthDate from one. Validate compares each record to the immediate parent.
+6. Preview FSH, SD JSON and FHIRSchema. Export a project backup to retain examples, or export a StructureDefinition collection bundle or all FSH for related definitions.
+
+The desktop layout has draggable separators. Double-click a separator to reset. Smaller windows switch between Explorer, Design and Preview. The browser stores the project on this origin. Export a backup before clearing storage. Undo history only lasts through the current page session.

@@ -1,0 +1,162 @@
+{
+  "niten": 1,
+  "profiles": [
+    {
+      "resourceType": "StructureDefinition",
+      "id": "device-state",
+      "url": "https://example.org/niten/StructureDefinition/device-state",
+      "name": "DeviceState",
+      "status": "draft",
+      "fhirVersion": "4.0.1",
+      "kind": "resource",
+      "abstract": false,
+      "type": "Observation",
+      "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Observation",
+      "derivation": "constraint",
+      "differential": {
+        "element": [
+          {
+            "id": "Observation",
+            "path": "Observation",
+            "constraint": [
+              {
+                "key": "state-1",
+                "severity": "error",
+                "human": "A final reading requires a state.",
+                "expression": "status = 'final' implies value.exists()"
+              },
+              {
+                "key": "state-2",
+                "severity": "warning",
+                "human": "Include the time of the reading.",
+                "expression": "effective.exists()"
+              }
+            ]
+          },
+          {
+            "id": "Observation.value[x]",
+            "path": "Observation.value[x]",
+            "type": [
+              {
+                "code": "CodeableConcept"
+              }
+            ],
+            "binding": {
+              "strength": "required",
+              "valueSet": "https://example.org/niten/ValueSet/measured-states"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "samples": {
+    "https://example.org/niten/StructureDefinition/device-state": [
+      {
+        "resourceType": "Observation",
+        "id": "example-1",
+        "status": "final",
+        "code": {
+          "text": "Device state"
+        },
+        "effectiveDateTime": "2026-01-01T12:00:00Z",
+        "valueCodeableConcept": {
+          "coding": [
+            {
+              "system": "https://example.org/niten/CodeSystem/device-state",
+              "code": "idle"
+            }
+          ]
+        }
+      },
+      {
+        "resourceType": "Observation",
+        "id": "example-2",
+        "status": "final",
+        "code": {
+          "text": "Device state"
+        },
+        "effectiveDateTime": "2026-01-01T12:00:00Z",
+        "valueCodeableConcept": {
+          "coding": [
+            {
+              "system": "https://example.org/niten/CodeSystem/device-state",
+              "code": "retired"
+            }
+          ]
+        }
+      },
+      {
+        "resourceType": "Observation",
+        "id": "example-3",
+        "status": "final",
+        "code": {
+          "text": "Device state"
+        },
+        "effectiveDateTime": "2026-01-01T12:00:00Z"
+      },
+      {
+        "resourceType": "Observation",
+        "id": "example-4",
+        "status": "final",
+        "code": {
+          "text": "Device state"
+        },
+        "valueCodeableConcept": {
+          "coding": [
+            {
+              "system": "https://example.org/niten/CodeSystem/device-state",
+              "code": "running"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "terminology": [
+    {
+      "resourceType": "CodeSystem",
+      "id": "device-state",
+      "url": "https://example.org/niten/CodeSystem/device-state",
+      "name": "DeviceStateCodes",
+      "status": "draft",
+      "content": "complete",
+      "caseSensitive": true,
+      "concept": [
+        {
+          "code": "idle"
+        },
+        {
+          "code": "running"
+        },
+        {
+          "code": "retired"
+        }
+      ]
+    },
+    {
+      "resourceType": "ValueSet",
+      "id": "measured-states",
+      "url": "https://example.org/niten/ValueSet/measured-states",
+      "name": "MeasuredStates",
+      "status": "draft",
+      "compose": {
+        "include": [
+          {
+            "system": "https://example.org/niten/CodeSystem/device-state"
+          }
+        ],
+        "exclude": [
+          {
+            "system": "https://example.org/niten/CodeSystem/device-state",
+            "concept": [
+              {
+                "code": "retired"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

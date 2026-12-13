@@ -1,0 +1,368 @@
+import { createSignal, createMemo, createEffect } from 'solid-js'
+import coreData from './core.json'
+import {
+  model,
+  problems,
+  defaults,
+  ordered,
+  entries,
+  profile,
+  extension,
+  setRule,
+  slice,
+  sliceId,
+  starter,
+  parent,
+  HL7,
+  type SD,
+} from './model'
+export const core: any = coreData
+export const kinds = Object.keys(core)
+  .filter((k) => core[k].kind === 'resource' && !['Resource', 'DomainResource'].includes(k))
+  .sort()
+export const types = Object.keys(core)
+  .filter((k) => core[k].kind !== 'resource' && !['Element', 'BackboneElement'].includes(k))
+  .sort()
+export const storage = 'niten.workspace.v1'
+const init = () => {
+  try {
+    const data = JSON.parse(localStorage.getItem(storage) || 'null')
+    if (data?.profiles?.length) return { ...data, terminology: data.terminology ?? [] }
+  } catch {}
+  return { profiles: starter(), samples: {}, terminology: [] }
+}
+const start = init()
+export const [work, setWork] = createSignal<{
+  profiles: SD[]
+  terminology: SD[]
+  samples: Record<string, any[]>
+}>(start)
+export const all = () => work().profiles
+export const [url, setUrl] = createSignal<string>(start.profiles[0].url)
+export const sd = () => all().find((p) => p.url === url()) || all()[0]
+export const [tabs, setTabs] = createSignal<string[]>(start.profiles.slice(0, 2).map((p) => p.url))
+export const [key, setKey] = createSignal<string>(
+  start.profiles[0].type === 'Patient' ? 'Patient.name' : start.profiles[0].type
+)
+export const [open, setOpen] = createSignal<string[]>(['Patient', 'Patient.name'])
+export const [view, setView] = createSignal(key() === start.profiles[0].type ? 'Profile' : 'Rules'),
+  [bottom, setBottom] = createSignal('Changes'),
+  [format, setFormat] = createSignal('FSH')
+export const [dialog, show] = createSignal(''),
+  [query, setQuery] = createSignal(''),
+  [only, setOnly] = createSignal(false)
+export const [left, setLeft] = createSignal(true),
+  [right, setRight] = createSignal(true),
+  [dock, setDock] = createSignal(true)
+export const [message, notify] = createSignal(''),
+  [saved, saveState] = createSignal(true),
+  [mobile, setMobile] = createSignal('Design')
+let timeout: number
+export function toast(s: string) {
+  notify(s)
+  clearTimeout(timeout)
+  timeout = window.setTimeout(() => notify(''), 3700)
+}
+const past: any[] = [],
+  future: any[] = []
+export const [counts, setCounts] = createSignal([0, 0])
+function update() {
+  setCounts([past.length, future.length])
+  try {
+    localStorage.setItem(storage, JSON.stringify(current))
+    saveState(true)
+  } catch {
+    saveState(false)
+  }
+}
+let current = work()
+export function commit(fn: (w: typeof current, p: SD) => void) {
+  const next = structuredClone(current)
+  fn(next, next.profiles.find((p) => p.url === sd().url)!)
+  if (JSON.stringify(current) === JSON.stringify(next)) return
+  past.push(current)
+  if (past.length > 80) past.shift()
+  future.length = 0
+  current = next
+  setWork(next)
+  update()
+}
+export function historyEdit(redo = false) {
+  const src = redo ? future : past,
+    dst = redo ? past : future
+  if (!src.length) return
+  dst.push(current)
+  current = src.pop()
+  setWork(current)
+  update()
+  const selected = current.profiles.find((p) => p.url === url()) || current.profiles[0]
+  if (!model(selected, current.profiles, core, open()).elements.has(key()) || selected.url !== url())
+    focusProfile(selected)
+  setTabs((t) =>
+    Array.from(new Set([...t.filter((x) => current.profiles.some((p) => p.url === x)), selected.url]))
+  )
+  show('')
+}
+export function focusProfile(p: SD, id = p.type) {
+  setUrl(p.url)
+  setTabs((t) => (t.includes(p.url) ? t : [...t, p.url]))
+  setOnly(false)
+  setQuery('')
+  setOpen([p.type])
+  choose(id, p)
+}
+export function choose(id: string, p = sd()) {
+  let path = id,
+    parents: string[] = []
+  while (path && path !== p.type) {
+    path = parent(path)
+    if (path) parents.push(path)
+  }
+  setOpen((list) => [...new Set([...list, ...parents])])
+  setKey(id)
+  setView(id === p.type ? 'Profile' : 'Rules')
+  setMobile('Design')
+  requestAnimationFrame(() =>
+    document.getElementById('selected-element')?.scrollIntoView({ block: 'nearest' })
+  )
+}
+export function toggle(id: string) {
+  setOpen((xs) => (xs.includes(id) ? xs.filter((x) => x !== id) : [...xs, id]))
+}
+export const tree = createMemo(() => model(sd(), all(), core, open()))
+export const element = () => tree().elements.get(key()) || tree().elements.get(sd().type)!
+export const base = () => tree().base(key()) || element()
+export const own = () => tree().local.get(key()) || {}
+export const active = createMemo(() => ordered(sd(), all(), core))
+export const issues = createMemo(() => problems(sd(), tree()))
+export const samples = () => work().samples[sd().url] || defaults(sd().type)
+export function edit(delta: SD, id = key()) {
+  commit((_, p) => setRule(p, id, delta))
+}
+export function remove(id = key()) {
+  const sliced = !!tree().elements.get(id)?.sliceName && !tree().base(id)?.sliceName
+  commit((_, p) => {
+    const retainGroup =
+      entries(p).some((e) => e.sliceName && parent(e.id) === id) && !sliced && tree().local.get(id)?.slicing
+    p.differential.element = entries(p).filter(
+      (e) => e.id !== id && (!sliced || (!e.id.startsWith(id + '.') && !e.id.startsWith(id + '/')))
+    )
+    if (retainGroup) setRule(p, id, { slicing: retainGroup })
+    delete p.snapshot
+    if (sliced && !entries(p).some((e) => e.sliceName && parent(e.id) === parent(id)))
+      setRule(p, parent(id), { slicing: null })
+  })
+  if (sliced) choose(parent(id))
+}
+const [response, setResponse] = createSignal<any>(null)
+export const [request, setRequest] = createSignal(0)
+export const [txServer, setTxServer] = createSignal('')
+const input = createMemo(() => ({ txServer: txServer(), work: work(), url: sd().url, request: request() }))
+export const results = createMemo(() => (response()?.token === input() ? response().value : null))
+export async function api(path: string, data: any) {
+  const res = await fetch('/api/' + path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  })
+  const json = await res.json()
+  if (json.error) throw Error(json.error)
+  return json
+}
+export function validation() {
+  createEffect(
+    () => {
+      return {
+        token: input(),
+        payload: {
+          profiles: all().map((p) => ordered(p, all(), core)),
+          url: sd().url,
+          terminology: work().terminology,
+          txServer: txServer(),
+          examples: sd().type === 'Extension' ? [] : samples(),
+        },
+      }
+    },
+    ({ token, payload }) => {
+      let obsolete = false
+
+      const t = setTimeout(async () => {
+        try {
+          const value = await api('check', payload)
+          if (!obsolete) setResponse({ token, value })
+        } catch (e: any) {
+          if (!obsolete) setResponse({ token, value: { error: e.message } })
+        }
+      }, 250)
+      return () => {
+        obsolete = true
+        clearTimeout(t)
+      }
+    }
+  )
+}
+export function validate() {
+  setRequest((n) => n + 1)
+  setDock(true)
+  setBottom('Checks')
+  setMobile('Design')
+}
+export function checkName(n: string) {
+  if (!/^[A-Z][a-zA-Z0-9_]{0,253}$/.test(n))
+    throw Error('Start with a capital letter. Use letters, digits or underscores.')
+}
+export function checkUrl(v: string) {
+  if (!/^https?:\/\/[^\s|#]+$/.test(v)) throw Error('Enter an absolute canonical URL.')
+}
+export function load(ps: SD[], replace = false, examples: any = {}, terminology: SD[] = []) {
+  if (
+    !Array.isArray(ps) ||
+    !examples ||
+    typeof examples !== 'object' ||
+    Object.values(examples).some((v) => !Array.isArray(v) || v.length > 50)
+  )
+    throw Error('Invalid project file.')
+  const next = replace ? ps : [...all(), ...ps]
+  if (!next.length || !Array.isArray(terminology)) throw Error('Invalid project resources.')
+  if (!ps.length && !terminology.length) throw Error('No profiles or terminology found.')
+  const terms = replace ? terminology : [...work().terminology, ...terminology]
+  const identities = new Set<string>()
+  for (const t of terms) {
+    if (!t || !['ValueSet', 'CodeSystem'].includes(t.resourceType) || typeof t.url !== 'string')
+      throw Error('Expected a ValueSet or CodeSystem with a URL.')
+    checkUrl(t.url)
+    const id = t.resourceType + ' ' + t.url
+    if (identities.has(id)) throw Error('Duplicate ' + id)
+    identities.add(id)
+  }
+  const seen = new Set()
+  for (const p of next) {
+    if (
+      !p ||
+      p.resourceType !== 'StructureDefinition' ||
+      !Object.hasOwn(core, p.type) ||
+      !p.differential ||
+      !Array.isArray(p.differential.element) ||
+      p.derivation !== 'constraint' ||
+      (p.fhirVersion && !p.fhirVersion.startsWith('4.0.'))
+    )
+      throw Error('Use an R4 constraint profile with a differential.')
+    if (p.type !== 'Extension' && core[p.type].kind !== 'resource')
+      throw Error('Only resource profiles and extensions are supported.')
+    if (!p.name || !p.url || !p.id || !p.status) throw Error('Missing required name, URL, ID or status.')
+    checkName(p.name)
+    checkUrl(p.url)
+    if (
+      seen.has(p.url) ||
+      next.some((x) => x !== p && x.name === p.name) ||
+      Object.values(core).some((x: any) => x.url === p.url)
+    )
+      throw Error('Duplicate name or canonical URL: ' + p.name)
+    seen.add(p.url)
+    const [baseUrl, baseVersion] = String(p.baseDefinition).split('|')
+    const parentSD = next.find((s) => s.url === baseUrl && (!baseVersion || baseVersion === s.version))
+    if (!(baseUrl === HL7 + p.type && (!baseVersion || baseVersion === '4.0.1')) && parentSD?.type !== p.type)
+      throw Error('Load a matching parent first: ' + p.baseDefinition)
+    if (
+      entries(p).some(
+        (e) =>
+          !e ||
+          ['type', 'constraint', 'mapping'].some((k) => e[k] && !Array.isArray(e[k])) ||
+          e.type?.some(
+            (t) =>
+              !t ||
+              typeof t.code !== 'string' ||
+              ['profile', 'targetProfile'].some((k) => t[k] && !Array.isArray(t[k]))
+          ) ||
+          (e.slicing?.discriminator && !Array.isArray(e.slicing.discriminator))
+      )
+    )
+      throw Error('Malformed differential.')
+    if (
+      !entries(p).every(
+        (e) =>
+          typeof e.id === 'string' &&
+          typeof e.path === 'string' &&
+          (e.id === p.type || e.id.startsWith(p.type + '.')) &&
+          e.id.length < 600 &&
+          e.id.split('.').length < 45
+      )
+    )
+      throw Error('Invalid differential element ID or path.')
+    if (new Set(entries(p).map((e) => e.id)).size !== entries(p).length) throw Error('Duplicate element ID.')
+  }
+  for (const p of ps) {
+    const m = model(p, next, core, [])
+    problems(p, m)
+  }
+  commit((w) => {
+    w.profiles = next
+    w.terminology = terms
+    if (replace) w.samples = examples
+  })
+  if (replace) setTabs([])
+  if (ps.length) focusProfile(ps[0])
+  show('')
+}
+export function download(file: string, body: any) {
+  const a = document.createElement('a')
+  a.download = file
+  a.href = URL.createObjectURL(
+    new Blob([typeof body === 'string' ? body : JSON.stringify(body, null, 2)], {
+      type: file.endsWith('.fsh') ? 'text/plain' : 'application/json',
+    })
+  )
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 3000)
+}
+export function addSlice(
+  id: string,
+  name: string,
+  kind: string,
+  path: string,
+  rules: string,
+  min: number,
+  max: string,
+  ex?: SD,
+  fixed?: string
+) {
+  if (!/^[A-Za-z][A-Za-z0-9_-]*$/.test(name)) throw Error('Use a short slice name without spaces.')
+  const el = tree().elements.get(id)!
+  if (tree().elements.has(sliceId(id, name))) throw Error('This slice already exists.')
+
+  if (!path.trim()) throw Error('Set a discriminator path.')
+  if (el.max !== '*' && (Number(el.max) <= 1 || max === '*' || Number(max) > Number(el.max)))
+    throw Error('Slice maximum must fit the repeating element.')
+  if (tree().base(id)?.slicing?.rules === 'closed') throw Error('The inherited slice group is closed.')
+  if (!Number.isInteger(min) || min < 0 || !/^([0-9]+|\*)$/.test(max) || (max !== '*' && min > Number(max)))
+    throw Error('Invalid slice cardinality.')
+  const existing = el.slicing
+  if (max !== '*' && Number(max) === 0) throw Error('A new slice must allow at least one value.')
+  if (
+    existing &&
+    (existing.discriminator?.length !== 1 ||
+      existing.discriminator[0].type !== kind ||
+      existing.discriminator[0].path !== path)
+  )
+    throw Error('Use the existing discriminator for this group.')
+  let next = ''
+  commit((_, p) => {
+    next = slice(p, id, name, kind, path, rules, min, max, ex)
+    if (existing) setRule(p, id, { slicing: tree().local.get(id)?.slicing || null })
+    if (fixed) {
+      const target = next + (path === '$this' ? '' : '.' + path)
+      const child = model(
+        p,
+        all().map((s) => (s.url === p.url ? p : s)),
+        core,
+        [next]
+      ).elements.get(target)
+      const code = child?.type?.[0]?.code
+      if (!code || !/^(uri|url|string|code|id|oid|canonical|markdown)$/.test(code))
+        throw Error('Use a string, code or URI field for this fixed discriminator.')
+      setRule(p, target, { ['fixed' + code[0].toUpperCase() + code.slice(1)]: fixed })
+    }
+  })
+  choose(next)
+  show('')
+}

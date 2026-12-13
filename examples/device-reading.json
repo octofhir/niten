@@ -1,0 +1,165 @@
+{
+  "niten": 1,
+  "profiles": [
+    {
+      "resourceType": "StructureDefinition",
+      "id": "device-reading",
+      "url": "https://example.org/niten/StructureDefinition/device-reading",
+      "name": "DeviceReading",
+      "status": "draft",
+      "fhirVersion": "4.0.1",
+      "kind": "resource",
+      "abstract": false,
+      "type": "Observation",
+      "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Observation",
+      "derivation": "constraint",
+      "differential": {
+        "element": [
+          {
+            "id": "Observation",
+            "path": "Observation",
+            "constraint": [
+              {
+                "key": "reading-1",
+                "severity": "error",
+                "human": "A final reading requires a value.",
+                "expression": "status = 'final' implies value.exists()"
+              },
+              {
+                "key": "reading-2",
+                "severity": "warning",
+                "human": "Include the time of the reading.",
+                "expression": "effective.exists()"
+              }
+            ]
+          },
+          {
+            "id": "Observation.code",
+            "path": "Observation.code",
+            "binding": {
+              "strength": "required",
+              "valueSet": "https://example.org/niten/ValueSet/active-metrics"
+            }
+          },
+          {
+            "id": "Observation.value[x]",
+            "path": "Observation.value[x]",
+            "type": [
+              {
+                "code": "boolean"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "samples": {
+    "https://example.org/niten/StructureDefinition/device-reading": [
+      {
+        "resourceType": "Observation",
+        "id": "example-1",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "https://example.org/niten/CodeSystem/device-metrics",
+              "code": "power"
+            }
+          ]
+        },
+        "effectiveDateTime": "2026-01-01T12:00:00Z",
+        "valueBoolean": true
+      },
+      {
+        "resourceType": "Observation",
+        "id": "example-2",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "https://example.org/niten/CodeSystem/device-metrics",
+              "code": "legacy"
+            }
+          ]
+        },
+        "effectiveDateTime": "2026-01-01T12:00:00Z",
+        "valueBoolean": true
+      },
+      {
+        "resourceType": "Observation",
+        "id": "example-3",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "https://example.org/niten/CodeSystem/device-metrics",
+              "code": "signal"
+            }
+          ]
+        },
+        "effectiveDateTime": "2026-01-01T12:00:00Z"
+      },
+      {
+        "resourceType": "Observation",
+        "id": "example-4",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "https://example.org/niten/CodeSystem/device-metrics",
+              "code": "signal"
+            }
+          ]
+        },
+        "valueBoolean": false
+      }
+    ]
+  },
+  "terminology": [
+    {
+      "resourceType": "CodeSystem",
+      "id": "device-metrics",
+      "url": "https://example.org/niten/CodeSystem/device-metrics",
+      "name": "DeviceMetrics",
+      "status": "draft",
+      "content": "complete",
+      "caseSensitive": true,
+      "concept": [
+        {
+          "code": "power"
+        },
+        {
+          "code": "signal"
+        },
+        {
+          "code": "legacy"
+        }
+      ]
+    },
+    {
+      "resourceType": "ValueSet",
+      "id": "active-metrics",
+      "url": "https://example.org/niten/ValueSet/active-metrics",
+      "name": "ActiveMetrics",
+      "status": "draft",
+      "compose": {
+        "include": [
+          {
+            "system": "https://example.org/niten/CodeSystem/device-metrics"
+          }
+        ],
+        "exclude": [
+          {
+            "system": "https://example.org/niten/CodeSystem/device-metrics",
+            "concept": [
+              {
+                "code": "legacy"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
