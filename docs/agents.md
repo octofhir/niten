@@ -1,11 +1,11 @@
 # Niten for agents
 
-Run these commands in the Niten directory with Node 24. The CLI and MCP server use the same tools. They process JSON in memory over stdin and stdout. They do not access browser state, accept file paths, write files or call a network service. Only validation and FHIRSchema export require the local Rust executable.
+Run these commands in the Niten directory with Node 24. The CLI and MCP server use the same tools. They process JSON in memory over stdin and stdout. They do not access browser state, accept file paths, write files or call a network service. Validation, project checks with examples and FHIRSchema export require the local Rust executable.
 
 ```sh
 node cli/niten.mjs describe
 cargo build --locked --manifest-path engine/Cargo.toml -j2
-node --test tests/agent.test.ts tests/agent-rules.test.ts
+node --test tests/agent*.test.ts
 ```
 
 ## Preview an edit
@@ -101,6 +101,7 @@ Run `node cli/niten.mjs COMMAND` with one UTF-8 JSON request on stdin. The CLI r
 | --- | --- | --- |
 | `describe` | None | Capabilities, limits and tool schemas |
 | `list` | `workspace` | Revision, profile URLs, bases and counts |
+| `check-project` | `workspace` | Project status, profile and example counts, ordered results and source revision |
 | `inspect` | `workspace`, `url`, optional `id` | Inherited, local and effective element, children, lineage and editor issues. Defaults to the profile root |
 | `diff` | `workspace`, `url`, optional `other` workspace | Local fields beside inherited values, or changes in differential rules keyed by ID from the first workspace to the second |
 | `edit` | See preview above | Preview or checked replacement workspace |
@@ -108,6 +109,32 @@ Run `node cli/niten.mjs COMMAND` with one UTF-8 JSON request on stdin. The CLI r
 | `validate` | `workspace`, `url`, optional `examples` array | Rust engine response including `schema`, `results` and immediate-parent `baseValidity` in input order |
 
 Validation defaults to `workspace.samples[url]` or an empty array. Empty results indicate no examples were checked. Supply up to 50 objects per profile. An optional `workspace.terminology` array carries local R4 ValueSet and CodeSystem resources. The CLI omits browser settings such as `txServer` from the engine request. A successful command may contain invalid examples. Check each result's `errors`, `warnings` and `incomplete`. With `incomplete: true`, `valid` covers only completed checks. The Rust subprocess has a 12-second timeout and a 12 MiB output limit.
+
+## Check a complete workspace
+
+Run `node cli/niten.mjs check-project` with a single JSON object containing `workspace`. To check a full workspace backup exported from the browser, the shell can wrap its JSON before sending it to the CLI.
+
+```sh
+node -e 'const data = JSON.parse(require("node:fs").readFileSync(0, "utf8")); console.log(JSON.stringify({ workspace: data }))' < clinical-core.json | node cli/niten.mjs check-project
+```
+
+The MCP tool is `niten_check-project`. It accepts the same object. Use a workspace with synthetic examples. The browser's **Agent input · no examples** export leaves every profile unchecked.
+
+The report includes `revision`, `ok`, `status`, `totals` and `profiles` in workspace order. Each profile has its name, URL, status, counters and a `results` array keyed by zero-based example `index`. The report omits examples, schemas, actual values and diagnostic text. Use `inspect` for rule issues or `validate` for individual example diagnostics.
+
+| Status in priority order | Meaning |
+| --- | --- |
+| `errors` | At least one editor issue or failed example |
+| `incomplete` | Some checks could not finish, for example because a required value set was unavailable |
+| `unchecked` | At least one profile has no examples |
+| `warnings` | All examples passed with complete checks and at least one warning |
+| `passed` | Every profile had examples and all checks passed without warnings |
+
+`passed` counts fully checked, valid examples including those with warnings. `failed` counts invalid examples. `incomplete` counts partially checked examples and can overlap with `failed`. `unchecked` counts profiles without examples. `errors` includes editor `issues` and individual validation errors. `warnings` counts individual warnings. Editor checks also run on profiles without examples.
+
+For automation, the CLI exits **0** when `ok` is true (`passed` or `warnings`), **2** for a completed report with `ok: false`, and **1** on a tool error. In MCP a completed report has `isError: false` even when `ok` is false. Always inspect `ok`.
+
+The project budget is 50 profiles, 250 examples overall and 50 examples per profile. Each populated profile uses one local worker with a 12-second limit and the remaining project budget of 30 seconds. Examples under unknown profile URLs, oversized projects and worker failures produce a tool error. No partial report is returned. `describe` exposes the project limits in `projectLimits`.
 
 ## MCP over stdio
 

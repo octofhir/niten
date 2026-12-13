@@ -8,6 +8,7 @@ import { toFSH } from '../src/fsh.ts'
 import { checkChanges, fields } from '../src/agentFields.ts'
 
 export const inputLimit = 8 * 1024 * 1024
+const projectLimits = { profiles: 50, examples: 250, timeoutMs: 30000, workerTimeoutMs: 12000 }
 const enginePath = fileURLToPath(
   new URL(
     '../engine/target/debug/niten-engine' + (process.platform === 'win32' ? '.exe' : ''),
@@ -42,6 +43,11 @@ export const tools = [
   tool('list', 'List profiles, rule counts and workspace revision without returning examples.', {
     workspace,
   }),
+  tool(
+    'check-project',
+    'Check all workspace profiles and saved examples offline. Returns counts and statuses without examples or schemas. Inspect ok before accepting the project.',
+    { workspace }
+  ),
   tool(
     'inspect',
     'Inspect a profile or one element, including inherited and local rules.',
@@ -305,9 +311,15 @@ export function engineRequest(w, url, examples) {
 }
 
 function engine(w, url, examples) {
+  return runEngine(engineRequest(w, url, examples))
+}
+
+function runEngine(request, deadline) {
+  const input = JSON.stringify(request)
+  const timeout = deadline === undefined ? projectLimits.workerTimeoutMs : remaining(deadline)
   const proc = spawnSync(enginePath, [], {
-    input: JSON.stringify(engineRequest(w, url, examples)),
-    timeout: 12000,
+    input,
+    timeout,
     killSignal: 'SIGKILL',
     maxBuffer: 12 * 1024 * 1024,
     encoding: 'utf8',
@@ -317,17 +329,106 @@ function engine(w, url, examples) {
     'Build the local Rust engine first. See docs/agents.md.',
     'engine_missing'
   )
+  check(proc.error?.code !== 'ETIMEDOUT', 'The validation worker timed out.', 'engine_timeout')
   check(proc.status === 0, 'The local engine failed or exceeded its limits.', 'engine_failed')
   const data = JSON.parse(proc.stdout)
-  check(!data.error, data.error, 'engine_error')
+  check(
+    !data.error,
+    deadline === undefined ? data.error : 'Project validation failed. Use validate for details.',
+    'engine_error'
+  )
   check(
     object(data.schema) &&
-      data.results?.length === examples.length &&
-      data.baseValidity?.length === examples.length,
+      Array.isArray(data.results) &&
+      data.results.length === request.examples.length &&
+      data.baseValidity?.length === request.examples.length,
     'Incomplete response from the local engine.',
     'engine_failed'
   )
   return data
+}
+
+function remaining(deadline) {
+  const ms = Math.floor(deadline - performance.now())
+  check(ms > 0, 'Project validation timed out.', 'project_timeout')
+  return Math.min(ms, projectLimits.workerTimeoutMs)
+}
+
+function projectStatus(counts) {
+  if (counts.errors || counts.failed) return 'errors'
+  if (counts.incomplete) return 'incomplete'
+  if (counts.unchecked) return 'unchecked'
+  return counts.warnings ? 'warnings' : 'passed'
+}
+
+function checkProject(w, source, deadline) {
+  const urls = new Set(w.profiles.map((p) => p.url))
+  let count = 0
+  for (const [url, samples] of Object.entries(w.samples)) {
+    check(urls.has(url) || !samples.length, 'Examples refer to a missing profile.')
+    count += samples.length
+  }
+  check(count <= projectLimits.examples, 'Too many project examples. See describe.', 'project_limit')
+  const totals = {
+    examples: 0,
+    passed: 0,
+    failed: 0,
+    incomplete: 0,
+    unchecked: 0,
+    errors: 0,
+    warnings: 0,
+    issues: 0,
+  }
+  // Order the registry once. Only the current profile's examples enter each worker.
+  const registry = count ? engineRequest(w, w.profiles[0].url, []) : null
+  const profiles = w.profiles.map((p) => {
+    remaining(deadline)
+    const examples = w.samples[p.url] ?? []
+    const issues = problems(p, model(p, w.profiles, core, [])).length
+    const counts = {
+      examples: examples.length,
+      passed: 0,
+      failed: 0,
+      incomplete: 0,
+      unchecked: Number(!examples.length),
+      errors: issues,
+      warnings: 0,
+      issues,
+    }
+    const rows = examples.length ? runEngine({ ...registry, url: p.url, examples }, deadline).results : []
+    const results = rows.map((row, index) => {
+      check(
+        typeof row?.valid === 'boolean' &&
+          Array.isArray(row.errors) &&
+          (row.warnings === undefined || Array.isArray(row.warnings)) &&
+          (row.incomplete === undefined || typeof row.incomplete === 'boolean'),
+        'Invalid validation result.',
+        'engine_failed'
+      )
+      const errors = row.errors.length
+      const warnings = row.warnings?.length ?? 0
+      const incomplete = !!row.incomplete
+      const failed = !row.valid || errors > 0
+      counts.errors += errors
+      counts.warnings += warnings
+      counts.incomplete += Number(incomplete)
+      counts.failed += Number(failed)
+      counts.passed += Number(!failed && !incomplete)
+      // Diagnostics can include actual values, expressions and resource paths.
+      return { index, status: projectStatus({ failed, incomplete, warnings }), errors, warnings, incomplete }
+    })
+    for (const key of Object.keys(totals)) totals[key] += counts[key]
+    return { name: p.name, url: p.url, status: projectStatus(counts), ...counts, results }
+  })
+  remaining(deadline)
+  const status = projectStatus(totals)
+  return {
+    revision: source,
+    ok: status === 'passed' || status === 'warnings',
+    status,
+    totals: { profiles: profiles.length, ...totals },
+    profiles,
+  }
 }
 
 export function run(command, args) {
@@ -341,9 +442,25 @@ export function run(command, args) {
     'Unexpected or missing arguments for ' + command + '.'
   )
   if (command === 'describe')
-    return { fhirVersion: '4.0.1', transport: 'stdio', offline: true, writes: false, inputLimit, tools }
+    return {
+      fhirVersion: '4.0.1',
+      transport: 'stdio',
+      offline: true,
+      writes: false,
+      inputLimit,
+      projectLimits,
+      tools,
+    }
+  const deadline = performance.now() + projectLimits.timeoutMs
+  if (command === 'check-project' && Array.isArray(args.workspace?.profiles))
+    check(
+      args.workspace.profiles.length <= projectLimits.profiles,
+      'Too many project profiles. See describe.',
+      'project_limit'
+    )
   const w = readWorkspace(args.workspace)
   const source = revision(w)
+  if (command === 'check-project') return checkProject(w, source, deadline)
   if (command === 'list')
     return {
       revision: source,
@@ -363,7 +480,7 @@ export function run(command, args) {
   if (command === 'diff') return { ...meta, ...diff(w, sd, args.other) }
   if (command === 'edit') return { ...meta, ...edit(w, sd, source, args) }
   if (command === 'validate') {
-    const examples = args.examples === undefined ? (w.samples[sd.url] ?? []) : args.examples
+    const examples = args.examples === undefined ? w.samples[sd.url] ?? [] : args.examples
     return { ...meta, ...engine(w, sd.url, examples) }
   }
   const { format } = args

@@ -95,6 +95,7 @@ try {
   else
     for await (const frame of frames(command === 'mcp')) {
       const reply = command === 'mcp' ? respond(frame) : run(command, parse(frame))
+      if (command === 'check-project' && !reply.ok) process.exitCode = 2
       if (reply) await send(reply)
     }
 } catch (e) {
