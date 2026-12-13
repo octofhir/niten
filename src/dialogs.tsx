@@ -118,6 +118,7 @@ function Form(d: string) {
     (k) => k !== sd().type + '.extension.extension'
   )
   const [where, target] = createSignal(targetOptions.at(-1)!)
+  const [more, setMore] = createSignal<number[]>((slicing?.discriminator || []).slice(1).map((_, i) => i))
   const [rule, setKind] = createSignal(slicing?.discriminator?.[0]?.type || 'value')
   const [def, setDef] = createSignal(
     slicing?.discriminator?.[0]?.path || (['identifier', 'telecom'].includes(label(id)) ? 'system' : '$this')
@@ -243,7 +244,17 @@ function Form(d: string) {
           Number(min()),
           max(),
           undefined,
-          rule() === 'value' ? val('fixed') : ''
+          rule() === 'value' ? val('fixed') : '',
+          more().map((i) => {
+            const inherited = slicing?.discriminator?.[i + 1]
+            const type = inherited?.type || val('kind' + i)
+            return {
+              type,
+              path: inherited?.path || val('path' + i),
+              fixed: type === 'value' ? val('fixed' + i) : '',
+            }
+          }),
+          slicing?.ordered ?? f.has('ordered')
         )
       } else if (d === 'Reset element') {
         remove()
@@ -624,6 +635,62 @@ function Form(d: string) {
                 <input name="fixed" placeholder="e.g. https://example.org/mrn" />
               </label>
             </Show>
+            <For each={more()}>
+              {(i) => {
+                const inherited = slicing?.discriminator?.[i + 1]
+                const [kind, change] = createSignal(inherited?.type || 'value')
+                return (
+                  <div class="source-rules">
+                    <div class="two">
+                      <label>
+                        Discriminator {i + 2}
+                        <select
+                          name={'kind' + i}
+                          disabled={!!inherited}
+                          value={kind()}
+                          onChange={(e) => change(e.currentTarget.value)}
+                        >
+                          <For each={['value', 'pattern', 'type', 'exists', 'profile']}>
+                            {(v) => <option>{v}</option>}
+                          </For>
+                        </select>
+                      </label>
+                      <label>
+                        Path
+                        <input
+                          name={'path' + i}
+                          disabled={!!inherited}
+                          value={inherited?.path || ''}
+                          required
+                        />
+                      </label>
+                    </div>
+                    <Show when={kind() === 'value'}>
+                      <label>
+                        Fixed discriminator value
+                        <input name={'fixed' + i} />
+                      </label>
+                    </Show>
+                  </div>
+                )
+              }}
+            </For>
+            <Show when={!slicing}>
+              <div class="two">
+                <button type="button" class="border" onClick={() => setMore((v) => [...v, v.length])}>
+                  Add discriminator
+                </button>
+                <Show when={more().length}>
+                  <button type="button" class="link" onClick={() => setMore((v) => v.slice(0, -1))}>
+                    Remove last
+                  </button>
+                </Show>
+              </div>
+            </Show>
+            <label class="check">
+              <input type="checkbox" name="ordered" checked={!!slicing?.ordered} disabled={!!slicing} />
+              Ordered slices
+            </label>
             <label>
               Slicing rules
               <select name="rules" value={slicing?.rules || 'open'} disabled={!!slicing}>

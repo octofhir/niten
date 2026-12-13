@@ -71,3 +71,9 @@ With Python Playwright and Chromium available, run `python3 tests/author.py`. It
 6. Preview FSH, SD JSON and FHIRSchema. Export a project backup to retain examples, or export a StructureDefinition collection bundle or all FSH for related definitions.
 
 The desktop layout has draggable separators. Double-click a separator to reset. Smaller windows switch between Explorer, Design and Preview. Niten saves the project on the computer running the local server. Export a backup before moving to another computer. Undo history only lasts through the current page session.
+
+## Compound slicing and reslicing
+
+Select a repeating element such as Patient.telecom and open **Slicing → Add slice**. Start with a value discriminator on `system` fixed to `phone`. Add a second discriminator on `use` fixed to `work`. Choose **Ordered slices** if the group requires a specific order. Subsequent slices reuse the group definition. The editor checks duplicate combinations when all value discriminators have fixed scalar values.
+
+To subdivide a repeating slice, select it and choose **Slicing → Add reslice**. For example, set a new discriminator on `value`. Child profiles cannot reopen an inherited closed group. For complex discriminators, complete the corresponding restrictions in the element inspector and verify the output against your implementation guide.

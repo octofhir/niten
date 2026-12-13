@@ -59,18 +59,29 @@ export function slice(
   rules: string,
   min: number,
   max: string,
-  ex?: SD
+  ex?: SD,
+  extra: { type: string; path: string }[] = [],
+  ordered = false
 ) {
   const key = sliceId(id, name)
   if (!/^[A-Za-z][A-Za-z0-9_-]*$/.test(name)) throw Error('Invalid slice name.')
   if (rule(sd, key)) throw Error('This slice already exists.')
+  const discriminator = [{ type: kind, path }, ...extra.map(({ type, path }) => ({ type, path }))]
+  if (
+    discriminator.some((d) => !d.path.trim()) ||
+    new Set(discriminator.map((d) => d.type + '|' + d.path)).size !== discriminator.length
+  )
+    throw Error('Use distinct discriminators with non-empty paths.')
   const existing = rule(sd, id)?.slicing
   if (existing) {
     const d = existing.discriminator
-    if (d?.length !== 1 || d[0].type !== kind || d[0].path !== path)
+    if (
+      d?.length !== discriminator.length ||
+      discriminator.some((v, i) => d[i].type !== v.type || d[i].path !== v.path)
+    )
       throw Error('Use the existing discriminator for this group.')
   } else {
-    setRule(sd, id, { slicing: { discriminator: [{ type: kind, path }], ordered: false, rules } })
+    setRule(sd, id, { slicing: { discriminator, ordered, rules } })
   }
   setRule(sd, key, {
     sliceName: sliceName(key),
@@ -438,19 +449,22 @@ export function problems(sd: SD, m: ReturnType<typeof model>) {
     if (group.slicing.rules === 'closed' && slices.reduce((n, s) => n + num(s.max), 0) < group.min)
       report(id, 'Closed slices cannot meet the minimum.')
     const ds = group.slicing.discriminator || []
-    if (ds.length === 1 && ds[0].type === 'value') {
+    if (ds.length && ds.every((d) => d.type === 'value')) {
       const seen = new Map<string, string>()
       for (const s of slices) {
-        const discriminator = ds[0].path
-        const field = discriminator === '$this' ? s : m.elements.get(s.id + '.' + discriminator)
-        const key = field && Object.keys(field).find((k) => fixedKey.test(k))
-        const value = key
-          ? field![key]
-          : discriminator === 'url' && s.type?.[0]?.code === 'Extension'
-          ? s.type[0].profile?.[0]
-          : undefined
-        if (value == null || typeof value === 'object') continue
-        const token = JSON.stringify(value)
+        const values = ds.map((d) => {
+          const discriminator = d.path
+          const field = discriminator === '$this' ? s : m.elements.get(s.id + '.' + discriminator)
+          const key = field && Object.keys(field).find((k) => fixedKey.test(k))
+          const value = key
+            ? field![key]
+            : discriminator === 'url' && s.type?.[0]?.code === 'Extension'
+            ? s.type[0].profile?.[0]
+            : undefined
+          return value
+        })
+        if (values.some((v) => v == null || typeof v === 'object')) continue
+        const token = JSON.stringify(values)
         if (seen.has(token)) report(s.id, 'Duplicate discriminator value with ' + seen.get(token) + '.')
         else seen.set(token, s.id)
       }

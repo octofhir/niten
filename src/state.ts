@@ -364,7 +364,9 @@ export function addSlice(
   min: number,
   max: string,
   ex?: SD,
-  fixed?: string
+  fixed?: string,
+  extra: { type: string; path: string; fixed?: string }[] = [],
+  orderedGroup = false
 ) {
   if (!/^[A-Za-z][A-Za-z0-9_-]*$/.test(name)) throw Error('Use a short slice name without spaces.')
   const el = tree().elements.get(id)!
@@ -380,22 +382,39 @@ export function addSlice(
   if (max !== '*' && Number(max) === 0) throw Error('A new slice must allow at least one value.')
   if (
     existing &&
-    (existing.discriminator?.length !== 1 ||
+    (existing.discriminator?.length !== 1 + extra.length ||
+      extra.some(
+        (d, i) =>
+          d.path !== existing.discriminator[i + 1].path || d.type !== existing.discriminator[i + 1].type
+      ) ||
       existing.discriminator[0].type !== kind ||
       existing.discriminator[0].path !== path)
   )
     throw Error('Use the existing discriminator for this group.')
   let next = ''
   commit((_, p) => {
-    next = slice(p, id, name, kind, path, rules, min, max, ex)
+    next = slice(p, id, name, kind, path, rules, min, max, ex, extra, orderedGroup)
     if (existing) setRule(p, id, { slicing: tree().local.get(id)?.slicing || null })
-    if (fixed) {
+    const fields = [{path,fixed},...extra]
+    for (const { path, fixed } of fields) {
+      if (!fixed) continue
       const target = next + (path === '$this' ? '' : '.' + path)
       const child = model(
         p,
         all().map((s) => (s.url === p.url ? p : s)),
         core,
-        [next]
+        [
+          next,
+          ...path.split('.').map(
+            (_, i) =>
+              next +
+              '.' +
+              path
+                .split('.')
+                .slice(0, i + 1)
+                .join('.')
+          ),
+        ]
       ).elements.get(target)
       const code = child?.type?.[0]?.code
       if (!code || !/^(uri|url|string|code|id|oid|canonical|markdown)$/.test(code))

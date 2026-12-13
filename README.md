@@ -80,6 +80,6 @@ Run `node cli/niten.mjs check-project` with a JSON object containing `workspace`
 
 ## Current limits
 
-Niten edits resource differentials and simple extensions. The slice wizard supports one discriminator. Keep the original SD and FSH source for unsupported constructs, comments and macros. Niten does not generate snapshots, publish implementation guides or resolve external references.
+Niten edits resource differentials and simple extensions. The slice wizard supports compound discriminators, ordered groups and reslicing. Keep the original SD and FSH source for unsupported constructs, comments and macros. Niten does not generate snapshots, publish implementation guides or resolve external references.
 
 The Rust worker pins the FHIRSchema and TermSquid revisions in Cargo.lock. See [development](docs/development.md) for local overrides and regression checks. Use an independent conformance check before publishing profiles. This development server has no multi-user authentication or clinical data controls.

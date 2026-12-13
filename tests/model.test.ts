@@ -177,3 +177,22 @@ test('base target restrictions accept a local descendant and reject incompatible
   target(child, HL7 + 'Group')
   assert.match(problems(child, model(child, all, core, []))[0].message, /targetProfile/)
 })
+
+test('ordered compound slice groups use complete value tuples for uniqueness',()=>{
+ const p=profile('Phones','Patient')
+ const id='Patient.telecom'
+ const extra=[{type:'value',path:'use'}]
+ function phone(name:string,use:string){
+   const key=slice(p,id,name,'value','system','open',0,'*',undefined,extra,true)
+   setRule(p,key+'.system',{fixedCode:'phone'})
+   setRule(p,key+'.use',{fixedCode:use})
+ }
+ phone('work','work')
+ phone('home','home')
+ assert.equal(rule(p,id)?.slicing.ordered,true)
+ assert.equal(rule(p,id)?.slicing.discriminator.length,2)
+ assert.deepEqual(problems(p,model(p,[p],core,[])),[])
+ assert.throws(()=>slice(p,id,'wrong','value','system','open',0,'1'),/discriminator/)
+ phone('duplicate','work')
+ assert.match(problems(p,model(p,[p],core,[]))[0].message,/Duplicate discriminator/)
+})

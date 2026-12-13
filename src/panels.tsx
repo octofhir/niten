@@ -452,12 +452,12 @@ function Special() {
           )}
         </For>
         <Show
-          when={repeat() && key() !== sd().type && !element().sliceName}
+          when={repeat() && key() !== sd().type}
           fallback={<p class="empty">Select a repeating field such as identifier or telecom.</p>}
         >
           <button class="border" onClick={() => show('Add slice')}>
             <I n="Plus" />
-            Add slice
+            {element().sliceName ? 'Add reslice' : 'Add slice'}
           </button>
         </Show>
       </Show>

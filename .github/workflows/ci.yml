@@ -43,3 +43,4 @@ jobs:
           python tests/releases.py
           python tests/packages.py
           python tests/install.py
+          python tests/slicing.py
