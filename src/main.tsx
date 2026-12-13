@@ -14,7 +14,6 @@ import {
   focusProfile,
   validate,
   validation,
-  saved,
   txServer,
   left,
   setLeft,
@@ -43,6 +42,7 @@ import {
 } from './state'
 import { label, parent, entries } from './model'
 import { Inspector, Bottom, Preview } from './panels'
+import { SaveButton, Versions } from './versions'
 import { Dialogs } from './dialogs'
 import './style.css'
 const icon = (p: any) =>
@@ -84,10 +84,7 @@ function Header() {
       </button>
       <span class="version">R4</span>
       <div class="spacer" />
-      <div class="save">
-        <I n="CloudCheck" />
-        {saved() ? 'Saved locally' : 'Storage full'}
-      </div>
+      <SaveButton />
       <div class="history">
         <button title="Undo (⌘ Z)" disabled={!counts()[0]} onClick={() => historyEdit()}>
           <I n="Undo2" />
@@ -424,7 +421,9 @@ function App() {
         </button>
       </footer>
       <Show when={dialog()}>
-        <Dialogs />
+        <Show when={dialog() === 'Version history'} fallback={<Dialogs />}>
+          <Versions />
+        </Show>
       </Show>
       <Show when={message()}>
         <div role="status" class="toast">

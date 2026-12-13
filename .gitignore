@@ -4,3 +4,8 @@ dist/
 engine/target/
 .evidence/
 .ruff_cache/
+*.sqlite*
+*.db
+*.db-*
+.env*
+__pycache__/

@@ -1,8 +1,9 @@
-"""Run with python3 tests/author.py against a running local Niten dev server."""
+"""Run with python3 tests/author.py."""
 
 import json
 import subprocess
 
+from browser_server import BrowserServer
 from playwright.sync_api import sync_playwright
 
 
@@ -17,7 +18,7 @@ def check(page):
     page.route(
         "**/api/check", lambda route: route.fulfill(json={"errors": [], "examples": []})
     )
-    page.goto("http://127.0.0.1:4638/")
+    page.goto(BrowserServer().url)
     page.set_default_timeout(3500)
     page.on("dialog", lambda dialog: dialog.accept())
     form = page.locator("form")
@@ -31,7 +32,9 @@ def check(page):
         return form.locator('[name="' + name + '"]')
 
     def saved():
-        return json.loads(page.evaluate('localStorage.getItem("niten.workspace.v1")'))
+        cached = json.loads(page.evaluate('localStorage.getItem("niten.workspace.v1")'))
+        cached.pop("sqliteRevision", None)
+        return cached
 
     def rule(path):
         return next(

@@ -27,11 +27,11 @@ npm start
 
 Open [127.0.0.1:4638](http://127.0.0.1:4638/). The Solid 2 editor talks to a Rust worker through the local development server. Keep the server running for validation and FSH import. No database or terminology server is required.
 
-**Use synthetic data.** Your project stays in this browser's local storage. Save a backup with **Export → Workspace** before replacing the project or clearing site data. Undo history lasts for the current page session.
+**Use synthetic data.** Niten saves committed edits to a local SQLite database at `~/.niten/workspace.sqlite`. The first launch after an upgrade can import your existing browser workspace. Click **Saved in SQLite** or **Clinical Core → Version history** to restore a revision. [Saving, conflicts and recovery](docs/storage.md)
 
 ## Try the demo
 
-In a fresh browser session, choose **Clinical Core → Import** and open [device-reading.json](examples/device-reading.json). A workspace import replaces the current project. Choose **Validate**, then click a diagnostic path to open the corresponding rule.
+Save a copy with **Export → Workspace** first. All tabs connected to this server share the same database. Choose **Clinical Core → Import** and open [device-reading.json](examples/device-reading.json). A workspace import replaces the current project. Choose **Validate**, then click a diagnostic path to open the corresponding rule.
 
 | Example | Expected result | What to try |
 | --- | --- | --- |
@@ -64,7 +64,7 @@ node cli/niten.mjs describe
 node cli/niten.mjs inspect < niten-input.json
 ```
 
-The CLI and [MCP server](docs/agents.md#mcp-over-stdio) expose the same operations. An agent can inspect inherited rules, preview an edit, validate examples and return a revision-checked change. Import the full edit response to review the diff in Niten. Applying it preserves your browser's examples. [Walk through an edit](docs/agents.md#preview-an-edit).
+Run `node cli/niten.mjs check-project` with a JSON object containing `workspace` on stdin to check every saved example offline. The CLI and [MCP server](docs/agents.md#mcp-over-stdio) expose the same operations. An agent can inspect inherited rules, preview an edit, validate examples and return a revision-checked change. Import the full edit response to review the diff in Niten. Applying it preserves your browser's examples. [Walk through an edit](docs/agents.md#preview-an-edit).
 
 ## Validation
 

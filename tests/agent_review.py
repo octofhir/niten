@@ -3,6 +3,7 @@
 import json
 import subprocess
 
+from browser_server import BrowserServer
 from playwright.sync_api import sync_playwright
 
 
@@ -20,7 +21,7 @@ with sync_playwright() as pw:
     page.set_default_timeout(4500)
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.goto("http://127.0.0.1:4638/")
+    page.goto(BrowserServer().url)
 
     def click(text):
         page.get_by_role("button", name=text, exact=True).first.click()

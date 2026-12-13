@@ -327,13 +327,21 @@ function Form(d: string) {
           </Show>
           <Show when={d === 'Workspace'}>
             <For
-              each={['New profile', 'New child profile', 'New extension', 'Terminology', 'Import', 'Export']}
+              each={[
+                'New profile',
+                'New child profile',
+                'New extension',
+                'Terminology',
+                'Version history',
+                'Import',
+                'Export',
+              ]}
             >
               {(x) => (
                 <button class="lineitem" type="button" onClick={() => show(x)}>
                   <I
                     n={
-                      x === 'Terminology'
+                      x === 'Terminology' || x === 'Version history'
                         ? 'Database'
                         : x === 'Import'
                         ? 'Upload'
@@ -348,7 +356,7 @@ function Form(d: string) {
             </For>
             <p>
               Local project · R4 · {all().length} definitions · {terms().length} terminology resources. Use
-              Export → Workspace to back up this browser’s data.
+              Export → Workspace to back up the current workspace.
             </p>
           </Show>
           <Show when={d === 'Export'}>

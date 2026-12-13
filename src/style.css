@@ -1245,3 +1245,20 @@ footer button {
   font: 12px var(--mono);
 }
 .test .diagnostic-path:hover { text-decoration-style: solid; }
+.save.attention, .save.attention svg { color: #efbe75; }
+.versions { width: min(535px,94vw); }
+.revision-row {
+  display:flex;
+  gap:12px;
+  align-items:center;
+  min-height:54px;
+  padding:9px 0;
+  border-top:1px solid var(--line);
+  color:var(--sub);
+  font-size:12px;
+}
+.revision-row strong { color:var(--text); }
+.revision-row small { display:block; margin-top:4px; font-size:11px; }
+@media (max-width:1150px) {
+  header .save.attention {display:flex;position:fixed;right:8px;bottom:3px;z-index:5;background:var(--panel);}
+}

@@ -1,4 +1,5 @@
 from playwright.sync_api import sync_playwright
+from browser_server import BrowserServer
 import json
 with sync_playwright() as p:
  b=p.chromium.launch()
@@ -14,7 +15,7 @@ with sync_playwright() as p:
  page.on('response',report)
  page.on('pageerror',lambda e:errors.append(str(e)))
  page.on('console',lambda e:errors.append(e.text[:180]) if e.type in ('error','warning') else None)
- page.goto("http://127.0.0.1:4638/")
+ page.goto(BrowserServer().url)
  loc=page.locator
  btn=lambda s:page.get_by_role('button',name=s,exact=True).first.click()
  field=lambda s:loc('form [name="'+s+'"]')

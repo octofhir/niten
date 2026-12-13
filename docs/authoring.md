@@ -1,6 +1,6 @@
 # Authoring R4 rules in Niten
 
-Use synthetic examples. Workspace data lives in the current browser. Back it up with **Export → Workspace**. Importing that JSON replaces the definitions, examples and terminology together. Undo restores the previous workspace.
+Use synthetic examples. The local SQLite database stores your [workspace and revision history](storage.md). Back it up with **Export → Workspace**. Importing that JSON replaces the definitions, examples and terminology together. Undo restores the previous workspace.
 
 Choose **Export → Agent input · no examples** to download the active profile URL, all profiles and terminology without the workspace sample collection. Review descriptions, embedded examples, fixed values and local codes for sensitive content before sharing the file. Run the following from the Niten directory.
 
@@ -39,7 +39,7 @@ For references, **Rules → Restrict types** accepts one target profile URL per 
 
 ## Verify the dialogs
 
-With the development server running on port 4638 and Python Playwright with Chromium available, run `python3 tests/author.py`. It opens a fresh browser context and stubs the validation endpoint. It checks editor behavior and persistence without sending terminology requests.
+With Python Playwright and Chromium available, run `python3 tests/author.py`. It opens a fresh browser context and stubs the validation endpoint. It checks editor behavior and persistence without sending terminology requests.
 
 ## First profile
 
@@ -50,4 +50,4 @@ With the development server running on port 4638 and Python Playwright with Chro
 5. In Examples paste a JSON array with two synthetic Patient records. Include identifier and name in both. Omit birthDate from one. Validate compares each record to the immediate parent.
 6. Preview FSH, SD JSON and FHIRSchema. Export a project backup to retain examples, or export a StructureDefinition collection bundle or all FSH for related definitions.
 
-The desktop layout has draggable separators. Double-click a separator to reset. Smaller windows switch between Explorer, Design and Preview. The browser stores the project on this origin. Export a backup before clearing storage. Undo history only lasts through the current page session.
+The desktop layout has draggable separators. Double-click a separator to reset. Smaller windows switch between Explorer, Design and Preview. Niten saves the project on the computer running the local server. Export a backup before moving to another computer. Undo history only lasts through the current page session.

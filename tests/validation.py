@@ -3,6 +3,7 @@
 import json
 import subprocess
 
+from browser_server import BrowserServer
 from playwright.sync_api import sync_playwright
 
 url = "https://example.org/fhir/StructureDefinition/demo-patient"
@@ -81,8 +82,8 @@ with sync_playwright() as pw:
     page.set_default_timeout(6000)
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
-    page.goto("http://127.0.0.1:4638/")
     for expected in ["Example failed", "Incomplete checks"]:
+        page.goto(BrowserServer().url)
         page.evaluate(
             "(w) => localStorage.setItem('niten.workspace.v1', JSON.stringify(w))",
             workspace,

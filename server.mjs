@@ -2,9 +2,24 @@ import { createServer } from 'vite'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { existsSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import { openStore } from './storage.mjs'
 process.chdir(fileURLToPath(new URL('.', import.meta.url)))
 const port = Number(process.env.PORT || 4638)
 const host = '127.0.0.1'
+const dbPath = process.env.NITEN_DB || join(homedir(), '.niten', 'workspace.sqlite')
+let database
+function store() {
+  if (!database) database = openStore(dbPath)
+  return database
+}
+const actions = new Map([
+  ['/api/workspace/read', () => store().read()],
+  ['/api/workspace/save', (payload) => store().save(payload)],
+  ['/api/workspace/history', () => store().history()],
+  ['/api/workspace/restore', (payload) => store().restore(payload)],
+])
 const importer = `let s='';process.stdin.setEncoding('utf8');process.stdin.on('data',c=>s+=c);process.stdin.on('end',async()=>{ const send=x=>process.stdout.write(JSON.stringify(x));console.log=console.warn=console.info=()=>{};try{send({profiles:await require('./import-fsh.cjs')(JSON.parse(s).source)})}catch(e){send({error:e.message})}})`
 function run(route, input) {
   const importing = route === '/api/fsh'
@@ -41,6 +56,9 @@ const server = await createServer({
     port,
     strictPort: true,
     cors: false,
+    fs: {
+      deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.evidence/**', '**/*.{db,sqlite,sqlite3}*'],
+    },
     watch: { ignored: ['**/engine/target/**', '**/.evidence/**'] },
   },
   plugins: [
@@ -48,7 +66,8 @@ const server = await createServer({
       name: 'niten-engine',
       configureServer(vite) {
         vite.middlewares.use(async (req, res, next) => {
-          if (!['/api/check', '/api/fsh'].includes(req.url)) return next()
+          const action = actions.get(req.url)
+          if (!action && !['/api/check', '/api/fsh'].includes(req.url)) return next()
           res.setHeader('content-type', 'application/json')
           res.setHeader('cache-control', 'no-store')
           try {
@@ -63,22 +82,31 @@ const server = await createServer({
             let n = 0
             for await (const c of req) {
               n += c.length
-              if (n > 4000000) throw Error('Input exceeds 4 MB')
+              if (n > (action ? 34 * 1024 * 1024 : 4000000)) throw Error('Request too large')
               chunks.push(c)
             }
             const input = Buffer.concat(chunks).toString()
             const data = JSON.parse(input)
             if (req.url === '/api/fsh' && (typeof data.source !== 'string' || data.source.length > 500000))
               throw Error('Invalid FSH input')
-            res.end(JSON.stringify(await run(req.url, input)))
+            res.end(JSON.stringify(action ? action(data) : await run(req.url, input)))
           } catch (err) {
-            res.statusCode = 400
-            res.end(JSON.stringify({ error: err.message }))
+            res.statusCode = err.code === 'conflict' ? 409 : 400
+            res.end(
+              JSON.stringify({
+                error:
+                  action && !['conflict', 'invalid', 'too_large', 'not_found'].includes(err.code)
+                    ? 'Could not access the local workspace database.'
+                    : err.message,
+                code: err.code,
+              })
+            )
           }
         })
       },
     },
   ],
 })
+server.httpServer?.once('close', () => database?.close())
 await server.listen()
 server.printUrls()

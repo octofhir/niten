@@ -1,3 +1,4 @@
+import { openWorkspace, queue, type Workspace } from './persistence'
 import { createSignal, createMemo, createEffect } from 'solid-js'
 import coreData from './core.json'
 import {
@@ -11,7 +12,6 @@ import {
   setRule,
   slice,
   sliceId,
-  starter,
   parent,
   HL7,
   type SD,
@@ -23,20 +23,8 @@ export const kinds = Object.keys(core)
 export const types = Object.keys(core)
   .filter((k) => core[k].kind !== 'resource' && !['Element', 'BackboneElement'].includes(k))
   .sort()
-export const storage = 'niten.workspace.v1'
-const init = () => {
-  try {
-    const data = JSON.parse(localStorage.getItem(storage) || 'null')
-    if (data?.profiles?.length) return { ...data, terminology: data.terminology ?? [] }
-  } catch {}
-  return { profiles: starter(), samples: {}, terminology: [] }
-}
-const start = init()
-export const [work, setWork] = createSignal<{
-  profiles: SD[]
-  terminology: SD[]
-  samples: Record<string, any[]>
-}>(start)
+const start = await openWorkspace()
+export const [work, setWork] = createSignal<Workspace>(start)
 export const all = () => work().profiles
 export const [url, setUrl] = createSignal<string>(start.profiles[0].url)
 export const sd = () => all().find((p) => p.url === url()) || all()[0]
@@ -55,7 +43,6 @@ export const [left, setLeft] = createSignal(true),
   [right, setRight] = createSignal(true),
   [dock, setDock] = createSignal(true)
 export const [message, notify] = createSignal(''),
-  [saved, saveState] = createSignal(true),
   [mobile, setMobile] = createSignal('Design')
 let timeout: number
 export function toast(s: string) {
@@ -68,14 +55,22 @@ const past: any[] = [],
 export const [counts, setCounts] = createSignal([0, 0])
 function update() {
   setCounts([past.length, future.length])
-  try {
-    localStorage.setItem(storage, JSON.stringify(current))
-    saveState(true)
-  } catch {
-    saveState(false)
-  }
+  queue(current)
 }
 let current = work()
+export function installSnapshot(next: Workspace) {
+  past.push(current)
+  if (past.length > 80) past.shift()
+  future.length = 0
+  current = next
+  setWork(current)
+  setCounts([past.length, 0])
+  const selected = current.profiles.find((p) => p.url === url()) ?? current.profiles[0]
+  const id = model(selected, current.profiles, core, open()).elements.has(key()) ? key() : selected.type
+  setTabs([selected.url])
+  focusProfile(selected, id)
+  setTxServer('')
+}
 export function commit(fn: (w: typeof current, p: SD) => void) {
   const next = structuredClone(current)
   fn(next, next.profiles.find((p) => p.url === sd().url)!)
