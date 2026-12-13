@@ -198,3 +198,14 @@ tar tzf guide.tgz
 ```
 
 The result includes `revision`, `filename`, `sha256`, `resources`, `dependencies` and `contentBase64`. The SHA-256 digest covers the compressed bytes. Supply an optional publisher and select terminology by canonical URL in `guide.terminology`. The default selection is empty. See [package contents and limits](authoring.md#build-ig-package).
+
+### Reuse guide settings
+
+A saved workspace can include `workspace.guide`. Pass only `workspace` to reuse it. A top-level `guide` replaces the saved settings for that invocation. Optional fields include `description` and `packages`, a map of package IDs to exact versions. For example, `{"hl7.fhir.us.core":"7.0.0"}` declares a manifest dependency. Conflicts with the core release or a pinned parent stop the build. This command never installs packages.
+
+Set `format` to `html` to generate a standalone reference with escaped text and embedded FHIR JSON. The response uses the same digest and Base64 fields as the default `tgz` format.
+
+```sh
+jq '{workspace: ., format: "html"}' workspace.json | node cli/niten.mjs package > reference.json
+node -e "process.stdout.write(Buffer.from(require('./reference.json').contentBase64, 'base64'))" > reference.html
+```

@@ -6,6 +6,7 @@ export const agentWorkspace = () => ({
   niten: 1,
   profiles: work().profiles,
   samples: {},
+  ...(work().guide && { guide: work().guide }),
   terminology: work().terminology,
   ...(work().dependencies && { dependencies: work().dependencies }),
 })

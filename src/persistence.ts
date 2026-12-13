@@ -3,7 +3,18 @@ import { createSignal } from 'solid-js'
 import { starter, type SD } from './model'
 
 export type Dependencies = Record<string, { name: string; version: string; core: boolean }>
+export type Guide = {
+  packageId: string
+  version: string
+  canonical: string
+  title: string
+  publisher?: string
+  description?: string
+  terminology?: string[]
+  packages?: Record<string, string>
+}
 export type Workspace = {
+  guide?: Guide
   dependencies?: Dependencies
   profiles: SD[]
   samples: Record<string, any[]>
@@ -44,6 +55,7 @@ function parse<T>(key: string): T | undefined {
 function normalize(w: Workspace): Workspace {
   return {
     profiles: w.profiles,
+    ...(w.guide && { guide: w.guide }),
     samples: w.samples ?? {},
     terminology: w.terminology ?? [],
     ...(w.dependencies && { dependencies: w.dependencies }),

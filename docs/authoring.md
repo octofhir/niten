@@ -109,3 +109,11 @@ Choose **Export → Build IG package**. Enter a dotted package ID such as `org.e
 **Download .tgz** builds a draft ImplementationGuide, an index, a manifest and every local StructureDefinition with its differential and rebuilt snapshot. Existing resource URLs and versions are preserved. Resources without versions inherit the package version. The manifest lists the selected core release and pinned package dependencies. The archive excludes imported parents, workspace examples, editor state and revision history. Review authored content for sensitive data before sharing.
 
 Try the archive via **Browse packages → Install package** in a clean cache. Use **Export → Workspace** for an editable backup. Run an independent validator before publishing, especially for [snapshot edge cases](core.md#snapshot-export).
+
+### Save a guide project
+
+Choose **Build IG package** in the workspace menu. Add a description and any additional package dependencies, one per line in the form `hl7.fhir.us.core#7.0.0`. Existing parent pins and the core release are included automatically. Extra declarations affect the package manifest only. Install a package through **Browse packages** to derive profiles from it.
+
+**Save settings** records the metadata, exact dependency versions and selected terminology URLs in the workspace. Check for **Saved in SQLite** before closing. These settings follow undo, version history and workspace backups. The guide title becomes the workspace label. Download actions use the current form without changing saved settings.
+
+**Download HTML** creates a standalone reference with a contents list, dependencies, local rules, effective cardinalities and expandable FHIR JSON. It excludes workspace examples. The file opens offline without scripts or external assets.

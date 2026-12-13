@@ -1309,3 +1309,6 @@ header .version { gap: 3px; color: var(--violet); }
 }
 .modalbody label.guide-term {display:flex;flex-direction:row;align-items:center;overflow-wrap:anywhere}
 .modalbody label.guide-term input {width:auto; flex:none}
+.modal.guide-modal {width:min(640px,94vw)}
+.guide-modal .actions {flex-wrap:wrap;gap:8px}
+header .workspace span {max-width:18ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

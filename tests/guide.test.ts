@@ -91,3 +91,36 @@ test('reject unsafe, ambiguous and unpinned package metadata', () => {
     )
   }
 })
+
+test('saved guide settings generate portable escaped documentation and respect explicit overrides', () => {
+  const workspace = {
+    ...data(),
+    guide: {
+      ...guide,
+      description: '</p><script>alert(1)</script>',
+      packages: { 'org.example.extra': '2.0.0' },
+    },
+  }
+  const output = run('package', { workspace, format: 'html' })
+  const html = Buffer.from(output.contentBase64, 'base64').toString()
+  assert.match(html, /org.example.extra#2.0.0/)
+  assert.match(html, /&lt;script&gt;/)
+  assert.match(html, /LocalPatient/)
+  assert.doesNotMatch(html, /<script|patient-secret|OtherPatient|ValueSet\/external/)
+  assert.equal(output.filename, 'org.example.clinical-0.1.0.html')
+  assert.equal(
+    run('package', { workspace, guide, format: 'html' }).dependencies['org.example.extra'],
+    undefined
+  )
+  for (const packages of [
+    { 'org.example.other': '2.0.0' },
+    { 'hl7.fhir.r4.core': '5.0.0' },
+    { 'org.example.unstable': 'latest' },
+  ]) {
+    assert.throws(
+      () => run('package', { workspace, guide: { ...guide, packages }, format: 'html' }),
+      /dependency/
+    )
+  }
+  assert.throws(() => run('package', { workspace, format: 'pdf' }), /html/)
+})

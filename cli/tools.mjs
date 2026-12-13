@@ -38,6 +38,20 @@ const enginePath = fileURLToPath(
     import.meta.url
   )
 )
+const guideSchema = {
+  type: 'object',
+  required: ['packageId', 'version', 'canonical', 'title'],
+  properties: {
+    packageId: { type: 'string' },
+    version: { type: 'string' },
+    canonical: { type: 'string' },
+    title: { type: 'string' },
+    description: { type: 'string' },
+    packages: { type: 'object', additionalProperties: { type: 'string' } },
+    publisher: { type: 'string' },
+    terminology: { type: 'array', items: { type: 'string' } },
+  },
+}
 const workspace = {
   type: 'object',
   description:
@@ -45,6 +59,7 @@ const workspace = {
   required: ['niten', 'profiles', 'samples'],
   properties: {
     niten: { const: 1 },
+    guide: guideSchema,
     profiles: { type: 'array', items: { type: 'object' }, minItems: 1 },
     samples: { type: 'object', description: 'Map of canonical URLs to example arrays.' },
     terminology: { type: 'array', items: { type: 'object' } },
@@ -78,22 +93,13 @@ function tool(name, description, properties, required = Object.keys(properties))
 export const tools = [
   tool(
     'package',
-    'Build an offline IG archive with snapshots and explicitly selected terminology. Returns gzip tar as contentBase64 and sha256.',
+    'Build an offline IG archive with snapshots and explicitly selected terminology. Use workspace.guide or pass guide. Returns tgz or standalone HTML as contentBase64 and sha256.',
     {
       workspace,
-      guide: {
-        type: 'object',
-        required: ['packageId', 'version', 'canonical', 'title'],
-        properties: {
-          packageId: { type: 'string' },
-          version: { type: 'string' },
-          canonical: { type: 'string' },
-          title: { type: 'string' },
-          publisher: { type: 'string' },
-          terminology: { type: 'array', items: { type: 'string' } },
-        },
-      },
-    }
+      guide: guideSchema,
+      format: { type: 'string', enum: ['tgz', 'html'] },
+    },
+    ['workspace']
   ),
   tool('describe', 'Describe Niten commands, limits and input schemas.', {}),
   tool('list', 'List profiles, rule counts and workspace revision without returning examples.', {
@@ -548,7 +554,11 @@ export function run(command, args) {
     )
   const { w, core, fhirVersion } = readWorkspace(args.workspace)
   const source = revision(w)
-  if (command === 'package') return { ...buildGuide(w, core, fhirVersion, args.guide), revision: source }
+  if (command === 'package')
+    return {
+      ...buildGuide(w, core, fhirVersion, args.guide === undefined ? w.guide : args.guide, args.format),
+      revision: source,
+    }
   if (command === 'check-project') return { fhirVersion, ...checkProject(w, source, deadline, core) }
   if (command === 'list')
     return {

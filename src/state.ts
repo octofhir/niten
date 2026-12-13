@@ -1,4 +1,5 @@
-import { openWorkspace, queue, type Workspace, type Dependencies } from './persistence'
+import { validateGuide } from './guideSettings.mjs'
+import { type Guide, openWorkspace, queue, type Workspace, type Dependencies } from './persistence'
 import { createSignal, createMemo, createEffect } from 'solid-js'
 import { fhirVersion, release } from './activeRelease'
 import { validDependencies } from './dependencies.mjs'
@@ -330,15 +331,21 @@ export function load(
   replace = false,
   examples: any = {},
   terminology: SD[] = [],
-  pins?: Dependencies
+  pins?: Dependencies,
+  guide?: Guide
 ) {
+  if (replace && guide !== undefined) validateGuide(guide)
   const { dependencies, next, terms } = validateLoad(ps, replace, examples, terminology, pins)
   commit((w) => {
     if (dependencies && Object.keys(dependencies).length) w.dependencies = dependencies
     else delete w.dependencies
     w.profiles = next
     w.terminology = terms
-    if (replace) w.samples = examples
+    if (replace) {
+      w.samples = examples
+      if (guide) w.guide = guide
+      else delete w.guide
+    }
   })
   if (replace) setTabs([])
   if (ps.length) focusProfile(ps[0])

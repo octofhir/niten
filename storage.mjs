@@ -1,3 +1,4 @@
+import { validGuide } from './src/guideSettings.mjs'
 import { validDependencies } from './src/dependencies.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { closeSync, chmodSync, lstatSync, mkdirSync, openSync } from 'node:fs'
@@ -76,10 +77,11 @@ function validWorkspace(value) {
     object(value) &&
     value.niten === 1 &&
     Object.keys(value).every((k) =>
-      ['niten', 'profiles', 'samples', 'terminology', 'dependencies'].includes(k)
+      ['niten', 'profiles', 'samples', 'terminology', 'dependencies', 'guide'].includes(k)
     ) &&
     Array.isArray(value.profiles) &&
     value.profiles.length > 0 &&
+    validGuide(value.guide) &&
     validDependencies(value.profiles, value.dependencies) &&
     value.profiles.every((p) => p?.resourceType === 'StructureDefinition') &&
     object(value.samples) &&

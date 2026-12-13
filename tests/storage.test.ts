@@ -262,3 +262,24 @@ test('an update rolls pruning back when the old and new versions cannot coexist'
   )
   assert.equal(store.read().revision, 1)
 })
+
+test('guide metadata, extra pins and terminology selection survive reopening and rollback', (t) => {
+  const { open } = setup(t)
+  const store = open()
+  const guide = {
+    packageId: 'org.example.demo',
+    version: '1.0.0',
+    title: 'Demo',
+    canonical: 'https://example.org/fhir',
+    packages: { 'org.example.other': '2.0.0' },
+    terminology: [example().terminology[0].url],
+  }
+  const workspace = { ...example(), guide }
+  store.save({ baseRevision: 0, workspace })
+  assert.deepEqual(open().read().workspace.guide, guide)
+  assert.throws(() =>
+    store.save({ baseRevision: 1, workspace: { ...workspace, guide: { ...guide, version: 'latest' } } })
+  )
+  store.save({ baseRevision: 1, workspace: example() })
+  assert.deepEqual(store.restore({ baseRevision: 2, revision: 1 }).workspace.guide, guide)
+})

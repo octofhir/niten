@@ -44,13 +44,41 @@ with sync_playwright() as pw:
         click("Export")
         click("Build IG package")
         page.get_by_label("Package ID").fill("org.example.clinical")
-        page.get_by_label("Guide title").fill("Clinical Core")
+        page.get_by_label("Guide title").fill("Study Guide")
+        page.get_by_label("Description", exact=True).fill("Nested contact rules")
+        page.get_by_label("Additional dependencies").fill("org.example.terms#1.2.3")
+        click("Save settings")
+        expect(page.locator("header .save")).to_have_text("Saved in SQLite")
+        page.reload()
+        click("Study Guide")
+        click("Build IG package")
+        expect(page.get_by_label("Package ID")).to_have_value("org.example.clinical")
+        expect(page.get_by_label("Additional dependencies")).to_have_value(
+            "org.example.terms#1.2.3"
+        )
+        with page.expect_download() as doc:
+            click("Download HTML")
+        file = home / doc.value.suggested_filename
+        doc.value.save_as(file)
+        viewer = browser.new_page()
+        viewer.goto(file.as_uri())
+        expect(viewer.locator("h1")).to_have_text("Study Guide")
+        expect(viewer.locator("body")).to_contain_text(
+            "Extension.extension:address.extension:city"
+        )
+        expect(viewer.locator("body")).to_contain_text("org.example.terms#1.2.3")
+        viewer.close()
+        click("Export")
+        click("Build IG package")
         with page.expect_download() as event:
             click("Download .tgz")
         archive = home / event.value.suggested_filename
         event.value.save_as(archive)
         with tarfile.open(archive, "r:gz") as tgz:
             resources = [json.load(tgz.extractfile(m)) for m in tgz.getmembers()]
+            manifest = json.load(tgz.extractfile("package/package.json"))
+            assert manifest["dependencies"]["org.example.terms"] == "1.2.3"
+            assert manifest["description"] == "Nested contact rules"
             ext = next(r for r in resources if r.get("name") == "EmergencyContact")
             elements = {e["id"]: e for e in ext["snapshot"]["element"]}
             assert "Extension.extension:address.extension:zip.url" in elements

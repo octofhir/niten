@@ -200,7 +200,8 @@ function Form(d: string) {
               true,
               json.samples || {},
               validateTerms(json.terminology ?? []),
-              json.dependencies
+              json.dependencies,
+              json.guide
             )
           } else {
             const items = resources(json)
@@ -447,6 +448,7 @@ function Form(d: string) {
             <For
               each={[
                 'New profile',
+                'Build IG package',
                 'Packages',
                 'New child profile',
                 'New extension',

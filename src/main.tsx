@@ -3,6 +3,7 @@ import { createSignal, createMemo, For, Show } from 'solid-js'
 import { render } from '@solidjs/web'
 import { I } from './icons'
 import {
+  work,
   sd,
   all,
   authored,
@@ -81,7 +82,7 @@ function Header() {
       <span class="slash">/</span>
       <button class="workspace" onClick={() => show('Workspace')}>
         <I n="FolderOpen" />
-        Clinical Core
+        <span>{work().guide?.title||'Clinical Core'}</span>
         <I n="ChevronDown" s={13} />
       </button>
       <button class="version" title="Switch FHIR release" onClick={() => show('FHIR release')}>
