@@ -135,6 +135,24 @@ with sync_playwright() as pw:
             expect(page.get_by_role("button", name="Create child")).to_be_disabled()
             page.keyboard.press("Escape")
             expect(page.locator("[aria-label=min]")).to_have_value("1")
+            # Move to a compatible version and roll the whole project back.
+            page.locator('[title="Browse packages"]').click()
+            expand.click()
+            file.set_input_files(archive("4.0.1", "9.0.0", 0))
+            page.locator(".package-list button").first.click()
+            page.on("dialog", lambda d: d.accept())
+            page.get_by_role("button", name="Check and migrate").click()
+            expect(page.locator("[aria-label=min]")).to_have_value("0", timeout=12000)
+            page.reload()
+            page.get_by_role("button", name="Saved in SQLite").click()
+            row = page.locator(".revision-row").filter(
+                has_text="Before example.guide 7.0.0"
+            )
+            row.get_by_text("Restore", exact=True).click()
+            page.locator(".files button").filter(has_text="LocalPatient").click()
+            page.locator('[title="Patient.name"]').click()
+            expect(page.locator("[aria-label=min]")).to_have_value("1")
+            expect(page.locator("[aria-label=max]")).to_have_value("1")
         assert not errors, errors
         print(name, "installed, selected and derived successfully")
     except Exception:

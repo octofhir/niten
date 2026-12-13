@@ -358,6 +358,7 @@ function Resizer(p: { edge: string }) {
 function App() {
   validation()
   window.addEventListener('keydown', (e) => {
+    if (document.querySelector('.package-dialog[inert]')) return
     if (e.key === 'Escape') {
       show('')
       return

@@ -101,7 +101,9 @@ function commands(db) {
   const latest = db.prepare(projection + ' ORDER BY revision DESC LIMIT 1')
   const byRevision = db.prepare(projection + ' WHERE revision = ?')
   const summaries = db.prepare(
-    'SELECT revision, updated_at AS updatedAt, profiles, bytes FROM revisions ORDER BY revision DESC'
+    `SELECT revision, updated_at AS updatedAt, profiles, bytes,
+        json_extract(workspace,'$.dependencies') AS pins
+      FROM revisions ORDER BY revision DESC`
   )
   const insert = db.prepare('INSERT INTO revisions (revision, updated_at, workspace) VALUES (?, ?, ?)')
   // Reserve room for the incoming snapshot before inserting it. If insertion
@@ -153,6 +155,11 @@ function commands(db) {
       const revision = current.revision + 1
       const updatedAt = Date.now()
       prune.run(maxRevisions, maxBytes - bytes)
+      if (input.requireRollback && (!current.revision || !byRevision.get(current.revision)))
+        throw problem(
+          'too_large',
+          'Migration would evict the rollback revision. Reduce the workspace size first.'
+        )
       insert.run(revision, updatedAt, data)
       return { revision, workspace, updatedAt }
     })
@@ -160,7 +167,19 @@ function commands(db) {
   return {
     read,
     save: (input) => write(input, false),
-    history: () => summaries.all().map((row) => ({ ...row })),
+    history: () =>
+      summaries.all().map(({ pins, ...row }, i, rows) => {
+        const newer = rows[i - 1]?.pins
+        if (!pins || !newer || pins === newer) return row
+        const after = JSON.parse(newer)
+        const changes = new Set()
+        for (const [url, pin] of Object.entries(JSON.parse(pins))) {
+          const next = after[url]
+          if (next && next.version !== pin.version)
+            changes.add(pin.name + ' ' + pin.version + ' → ' + next.version)
+        }
+        return changes.size ? { ...row, beforeUpdate: [...changes] } : row
+      }),
     restore: (input) => write(input, true),
     close() {
       if (db.isOpen) db.close()

@@ -147,6 +147,9 @@ export function Versions() {
                 <div>
                   <strong>Revision {item.revision}</strong> · {date(item.updatedAt)}
                   <small>
+                    <Show when={item.beforeUpdate}>
+                      <span class="gold">Before {item.beforeUpdate?.join(', ')} · </span>
+                    </Show>
                     {item.profiles} definitions · {Math.ceil(item.bytes / 1024)} KiB
                   </small>
                 </div>

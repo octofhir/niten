@@ -1,3 +1,4 @@
+import { Migrate } from './migration'
 import { PackageImpact } from './packageImpact'
 import { packageImpact, sameDefinition } from './packageDiff'
 import { createMemo, createSignal, For, Show, untrack } from 'solid-js'
@@ -42,6 +43,7 @@ function derive(data: Resolution, name: string, url: string) {
 }
 
 export function PackageDialog(props: { source: boolean }) {
+  const [locked, lock] = createSignal(false)
   const [packages, setPackages] = createSignal<SD[]>([])
   const [notice, setNotice] = createSignal('')
   const [selected, select] = createSignal('')
@@ -132,7 +134,9 @@ export function PackageDialog(props: { source: boolean }) {
     select(choice)
     await run('search', undefined, choice, pkg)
   }
-  const close = () => show('')
+  const close = () => {
+    if (!locked()) show('')
+  }
   return (
     <div
       class="overlay"
@@ -142,6 +146,7 @@ export function PackageDialog(props: { source: boolean }) {
     >
       <form
         class="modal package-dialog"
+        inert={locked()}
         role="dialog"
         aria-modal="true"
         aria-label="Packages"
@@ -247,6 +252,11 @@ export function PackageDialog(props: { source: boolean }) {
             </Show>
             <Show when={impact()}>
               <PackageImpact impact={impact()!} />
+              <Migrate
+                incoming={data()!}
+                blocked={!impact()!.affected.length || impact()!.affected.some((p) => p.issues.length > 0)}
+                lock={lock}
+              />
             </Show>
             <Show when={impact() === null}>
               <div role="alert" class="errorline">

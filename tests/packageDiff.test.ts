@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { profile, setRule } from '../src/model.ts'
-import { packageImpact, ruleChanges } from '../src/packageDiff.ts'
+import { migration, packageImpact, ruleChanges } from '../src/packageDiff.ts'
 
 const core = JSON.parse(readFileSync(new URL('../src/core.json', import.meta.url), 'utf8'))
 
@@ -51,5 +51,52 @@ test('compare additions and removals without treating object key order as a chan
   assert.deepEqual(
     ruleChanges(p, q).map((x) => x.id),
     ['Patient.active', 'Patient.name']
+  )
+})
+
+test('migration retargets local children, expires snapshots and preserves samples and unrelated profiles', () => {
+  const p = profile('Source', 'Patient')
+  p.version = 'a'
+  const local = profile('Local', 'Patient', p.url + '|a')
+  const child = profile('Nested', 'Patient', local.url)
+  const other = profile('Unrelated', 'Observation')
+  for (const x of [local, child, other]) x.snapshot = { element: [] }
+  const pin = { name: 'example.ig', version: '1.0.0', core: false }
+  const current = {
+    profiles: [local, p, other, child],
+    dependencies: { [p.url]: pin },
+    samples: { [local.url]: [{ resourceType: 'Patient' }] },
+    terminology: [],
+  }
+  const updated = { ...p, version: 'b' }
+  const proposed = {
+    profiles: [updated],
+    dependencies: { [p.url]: { ...pin, version: '2.0.0' } },
+    terminology: [],
+  }
+  const next = migration(current, proposed, core)
+  assert.equal(next.profiles[0].baseDefinition, p.url + '|b')
+  assert.equal(next.profiles[0].snapshot, undefined)
+  assert.equal(next.profiles.find((s) => s.url === child.url)?.snapshot, undefined)
+  assert.deepEqual(
+    next.profiles.find((s) => s.url === other.url),
+    other
+  )
+  assert.deepEqual(next.samples, current.samples)
+  assert.equal(local.baseDefinition, p.url + '|a')
+  assert.ok(child.snapshot)
+  assert.equal(next.dependencies?.[p.url].version, '2.0.0')
+  const conflicting = {
+    ...current,
+    terminology: [{ resourceType: 'ValueSet', url: 'http://example.org/vs' }],
+  }
+  assert.throws(
+    () =>
+      migration(
+        conflicting,
+        { ...proposed, terminology: [{ ...conflicting.terminology[0], version: '2' }] },
+        core
+      ),
+    /Conflicting terminology/
   )
 })

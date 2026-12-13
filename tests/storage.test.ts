@@ -251,3 +251,14 @@ test('rejects symlinks in the database or its sidecars', { skip: process.platfor
   assert.throws(() => openStore(db), { code: 'unsafe_file' })
   assert.equal(readFileSync(other, 'utf8'), 'untouched')
 })
+
+test('an update rolls pruning back when the old and new versions cannot coexist', (t) => {
+  const store = setup(t).open()
+  const large = 'x'.repeat(16 * 1024 * 1024)
+  store.save({ baseRevision: 0, workspace: example(large) })
+  assert.throws(
+    () => store.save({ baseRevision: 1, workspace: example(large + '1'), requireRollback: true }),
+    { code: 'too_large' }
+  )
+  assert.equal(store.read().revision, 1)
+})

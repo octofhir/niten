@@ -11,7 +11,13 @@ export type Workspace = {
 }
 type Snapshot = { revision: number; updatedAt: number; workspace: Workspace | null }
 type Draft = { baseRevision: number; workspace: Workspace; time: number }
-export type Version = { revision: number; updatedAt: number; profiles: number; bytes: number }
+export type Version = {
+  beforeUpdate?: string[]
+  revision: number
+  updatedAt: number
+  profiles: number
+  bytes: number
+}
 type Status = 'ready' | 'saving' | 'saved' | 'conflict' | 'offline' | 'unsaved'
 export const storage = 'niten.workspace.v1' + (release === 'R4' ? '' : '.' + release)
 const prefix = storage + '.draft.'
@@ -240,3 +246,28 @@ window.addEventListener('beforeunload', (e) => {
     e.returnValue = true
   }
 })
+
+// A migration never enters the offline autosave queue. Both revisions must fit
+// in SQLite in the same transaction before the editor changes its live model.
+export async function saveMigration(workspace: Workspace, expected: number) {
+  if (busy || pending || blocked || !base || expected !== base)
+    throw Error('Wait for SQLite to synchronize before migrating.')
+  busy = true
+  setStatus('saving')
+  try {
+    const snapshot = await call<Snapshot>('save', {
+      baseRevision: expected,
+      requireRollback: true,
+      workspace: { niten: 1, ...normalize(workspace) },
+    })
+    mark(snapshot)
+    mirror(workspace)
+    setStatus('saved')
+  } catch (e: any) {
+    if (e.code === 'conflict') pause(e)
+    else setStatus('saved')
+    throw e
+  } finally {
+    busy = false
+  }
+}

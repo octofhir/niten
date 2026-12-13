@@ -227,7 +227,7 @@ export function checkName(n: string) {
 export function checkUrl(v: string) {
   if (!/^https?:\/\/[^\s|#]+$/.test(v)) throw Error('Enter an absolute canonical URL.')
 }
-export function load(
+export function validateLoad(
   ps: SD[],
   replace = false,
   examples: any = {},
@@ -323,6 +323,16 @@ export function load(
     const m = model(p, next, core, [])
     problems(p, m)
   }
+  return { dependencies, next, terms }
+}
+export function load(
+  ps: SD[],
+  replace = false,
+  examples: any = {},
+  terminology: SD[] = [],
+  pins?: Dependencies
+) {
+  const { dependencies, next, terms } = validateLoad(ps, replace, examples, terminology, pins)
   commit((w) => {
     if (dependencies && Object.keys(dependencies).length) w.dependencies = dependencies
     else delete w.dependencies

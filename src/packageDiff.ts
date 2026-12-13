@@ -67,3 +67,56 @@ export function packageImpact(
   })
   return { updates, affected }
 }
+
+import type { Workspace } from './persistence'
+import { resolveProfile, HL7 } from './model.ts'
+
+// Migrate only the resolved parent chain. Other installed versions stay on disk.
+export function migration(
+  current: Workspace,
+  incoming: { profiles: SD[]; dependencies: Dependencies; terminology: SD[] },
+  core: any
+): Workspace {
+  const impact = packageImpact(current, incoming, core)
+  if (!impact?.affected.length || !current.dependencies) throw Error('No local profiles to migrate.')
+  if (impact.affected.some((p) => p.issues.length)) throw Error('Resolve new authoring issues first.')
+  const next = structuredClone(current)
+  const pins = next.dependencies!
+  const changed = new Set(impact.updates.map((u) => u.url))
+  const replacements = new Map(incoming.profiles.map((p) => [p.url, p]))
+  for (const p of incoming.profiles) {
+    const old = current.profiles.find((q) => q.url === p.url)
+    const pin = incoming.dependencies[p.url]
+    if (
+      !pin ||
+      !Array.isArray(p.differential?.element) ||
+      !core[p.type] ||
+      p.fhirVersion !== current.profiles[0].fhirVersion
+    )
+      throw Error('Incompatible package definition ' + p.url)
+    if (old && (!pins[p.url] || old.type !== p.type || pins[p.url].name !== pin.name))
+      throw Error('Cannot replace ' + p.url + ' across package IDs, types or local definitions.')
+    pins[p.url] = structuredClone(pin)
+  }
+  next.profiles = next.profiles
+    .filter((p) => !replacements.has(p.url))
+    .concat(structuredClone(incoming.profiles))
+  for (const p of next.profiles) {
+    const parent = p.baseDefinition.split('|')[0]
+    if (!pins[p.url] && changed.has(parent)) p.baseDefinition = reference(replacements.get(parent)!)
+    if (parent !== HL7 + p.type && resolveProfile(p.baseDefinition, next.profiles)?.type !== p.type)
+      throw Error('Another definition needs a different parent version: ' + p.name)
+    if (lineage(p, next.profiles).some((q) => changed.has(q.url))) {
+      if (pins[p.url] && !replacements.has(p.url))
+        throw Error('Also migrate the dependent package profile ' + p.name + ' from its own guide.')
+      delete p.snapshot
+    }
+  }
+  for (const t of incoming.terminology) {
+    const prior = next.terminology.find((x) => x.url === t.url && x.resourceType === t.resourceType)
+    if (prior && !sameDefinition(prior, t))
+      throw Error('Conflicting terminology. Review ' + t.url + ' before migrating.')
+    if (!prior) next.terminology.push(structuredClone(t))
+  }
+  return next
+}

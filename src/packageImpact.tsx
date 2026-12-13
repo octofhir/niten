@@ -4,7 +4,7 @@ const display = (value: unknown) => (value === undefined ? '—' : JSON.stringif
 export function PackageImpact(props: { impact: NonNullable<ReturnType<typeof packageImpact>> }) {
   return (
     <div class="impact">
-      <strong>Compare with workspace · read only</strong>
+      <strong>Compare with workspace</strong>
       <p>
         These definitions are already pinned. This preview checks local rules against the proposed parents.
         Examples and terminology have not been revalidated.
