@@ -359,3 +359,98 @@ fn remote_receives_only_parameters_and_never_follows_redirects() {
     assert_eq!(r["results"][0], json!({"valid":true,"errors":[]}));
     assert_eq!(r["results"][1]["incomplete"], true, "{r}");
 }
+
+#[test]
+fn explicit_release_selects_the_embedded_schema_and_its_validation_rules() {
+    const DEVICE: &str = "http://hl7.org/fhir/StructureDefinition/Device";
+    let examples = json!([
+        {"resourceType":"Device","distinctIdentifier":"D-01"},
+        {"resourceType":"Device","displayName":"Example device"},
+        {"resourceType":"Device","deviceVersion":[{"value":"1"}]}
+    ]);
+    for (expected, version) in ["4.0.1", "5.0.0", "6.0.0-ballot5"].iter().enumerate() {
+        let reply = invoke(
+            &json!({
+                "fhirVersion":version, "profiles":[], "url":DEVICE, "examples":examples,
+            })
+            .to_string(),
+        );
+        assert_eq!(reply["schema"]["version"], *version, "{}", reply["error"]);
+        for i in 0..3 {
+            assert_eq!(
+                reply["results"][i]["valid"],
+                i == expected,
+                "{version}: {}",
+                reply["results"]
+            );
+        }
+    }
+    let legacy = check(vec![], DEVICE, json!([]));
+    assert_eq!(legacy["schema"]["version"], "4.0.1");
+}
+
+#[test]
+fn inferred_release_resolves_versioned_bases_and_core_terminology_for_bindings_and_fhirpath() {
+    for version in ["4.0.1", "5.0.0", "6.0.0-ballot5"] {
+        let set = format!("http://hl7.org/fhir/ValueSet/administrative-gender|{version}");
+        let mut req = rules(&set, &format!("gender.memberOf('{set}')"));
+        let mut base = patient(CHILD, &format!("{PATIENT}|{version}"), "Patient.gender");
+        base["fhirVersion"] = json!(version);
+        // The first profile has a business version, but no explicit FHIR release.
+        req["profiles"][0]["baseDefinition"] = json!(CHILD);
+        req["profiles"][0]["version"] = json!("1.2.3");
+        req["profiles"].as_array_mut().unwrap().push(base);
+        let reply = invoke(&req.to_string());
+        assert_eq!(reply["schema"]["version"], "1.2.3", "{version}: {reply}");
+        assert_eq!(
+            reply["baseValidity"],
+            json!([true, true]),
+            "{version}: {reply}"
+        );
+        for result in reply["results"].as_array().unwrap() {
+            assert_eq!(result["valid"], true, "{version}: {result}");
+            assert!(result["incomplete"].is_null(), "{version}: {result}");
+        }
+    }
+}
+
+#[test]
+fn mixed_and_unknown_releases_are_rejected_even_in_inactive_profiles() {
+    let mut base = patient(BASE, PATIENT, "Patient.name");
+    let mut child = patient(CHILD, BASE, "Patient.gender");
+    base["fhirVersion"] = json!("5.0.0");
+    child["fhirVersion"] = json!("6.0.0-ballot5");
+    for request in [
+        json!({"profiles":[base,child],"url":BASE,"examples":[]}),
+        json!({"fhirVersion":"4.0.1","profiles":[base],"url":BASE,"examples":[]}),
+    ] {
+        let reply = invoke(&request.to_string());
+        assert!(
+            reply["error"]
+                .as_str()
+                .unwrap()
+                .contains("Mixed FHIR versions"),
+            "{reply}"
+        );
+    }
+    for unsupported in ["4.3.0", "5.0", "R5", "6.0.0-ballot3", "6.0.0"] {
+        base["fhirVersion"] = json!(unsupported);
+        let reply = check(vec![base.clone()], BASE, json!([]));
+        assert!(
+            reply["error"]
+                .as_str()
+                .unwrap()
+                .contains("Unsupported FHIR version"),
+            "{reply}"
+        );
+    }
+    let request = json!({"fhirVersion":"future","profiles":[],"url":PATIENT,"examples":[]});
+    let reply = invoke(&request.to_string());
+    assert!(
+        reply["error"]
+            .as_str()
+            .unwrap()
+            .contains("Unsupported FHIR version"),
+        "{reply}"
+    );
+}

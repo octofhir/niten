@@ -1,9 +1,7 @@
 mod remote;
 mod terms;
 use octofhir_fhirpath::{FhirPathEngine, evaluator::create_function_registry};
-use octofhir_fhirschema::{
-    FhirSchemaModelProvider, ModelFhirVersion, terminology::TerminologyProviderAdapter,
-};
+use octofhir_fhirschema::{FhirSchemaModelProvider, terminology::TerminologyProviderAdapter};
 use std::collections::{HashMap, HashSet};
 use std::io;
 use std::sync::Arc;
@@ -15,15 +13,62 @@ use octofhir_fhirschema::{
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+// The pinned translator omits fhirVersion from its StructureDefinition type.
+// Keep the release separate from each profile's own business version.
+#[derive(Deserialize)]
+struct Profile {
+    #[serde(rename = "fhirVersion")]
+    fhir_version: Option<String>,
+    #[serde(flatten)]
+    definition: StructureDefinition,
+}
+
 #[derive(Deserialize)]
 struct Request {
-    profiles: Vec<StructureDefinition>,
+    #[serde(rename = "fhirVersion")]
+    fhir_version: Option<String>,
+    profiles: Vec<Profile>,
     url: String,
     examples: Vec<Value>,
     #[serde(default)]
     terminology: Vec<Value>,
     #[serde(default, rename = "txServer")]
     tx_server: String,
+}
+
+struct Release {
+    version: FhirVersion,
+    terminology: &'static str,
+}
+
+fn release(request: &Request) -> Result<Release, String> {
+    let mut selected = request.fhir_version.as_deref();
+    for (index, profile) in request.profiles.iter().enumerate() {
+        if let Some(version) = profile.fhir_version.as_deref() {
+            if let Some(expected) = selected
+                && expected != version
+            {
+                return Err(format!(
+                    "Mixed FHIR versions: profiles[{index}].fhirVersion is {version}, expected {expected}"
+                ));
+            }
+            selected = Some(version);
+        }
+    }
+    let (version, terminology) = match selected.unwrap_or("4.0.1") {
+        "4.0.1" => (FhirVersion::R4, include_str!("r4-terms.json")),
+        "5.0.0" => (FhirVersion::R5, include_str!("r5-terms.json")),
+        "6.0.0-ballot5" => (FhirVersion::R6, include_str!("r6-terms.json")),
+        other => {
+            return Err(format!(
+                "Unsupported FHIR version: {other}. Expected 4.0.1, 5.0.0 or 6.0.0-ballot5"
+            ));
+        }
+    };
+    Ok(Release {
+        version,
+        terminology,
+    })
 }
 
 type Schemas = HashMap<String, Arc<FhirSchema>>;
@@ -35,14 +80,15 @@ fn register(schemas: &mut Schemas, schema: Arc<FhirSchema>) {
     schemas.insert(schema.url.clone(), schema);
 }
 
-fn registry(profiles: Vec<StructureDefinition>) -> Result<Schemas, String> {
+fn registry(core: &HashMap<String, FhirSchema>, profiles: Vec<Profile>) -> Result<Schemas, String> {
     let mut schemas = Schemas::new();
-    for (name, schema) in get_schemas(FhirVersion::R4) {
+    for (name, schema) in core {
         let schema = Arc::new(schema.clone());
         schemas.insert(name.clone(), Arc::clone(&schema));
         register(&mut schemas, schema);
     }
-    for (index, definition) in profiles.into_iter().enumerate() {
+    for (index, profile) in profiles.into_iter().enumerate() {
+        let definition = profile.definition;
         if definition.resource_type != "StructureDefinition"
             || definition.url.trim().is_empty()
             || definition.url.contains('|')
@@ -66,7 +112,7 @@ fn registry(profiles: Vec<StructureDefinition>) -> Result<Schemas, String> {
         }
         let schema = translate(definition, None)
             .map_err(|err| format!("Cannot translate profiles[{index}]: {err}"))?;
-        // Profiles of Patient must not replace the Patient type in the R4 model.
+        // Profiles of Patient must not replace the Patient type in the core model.
         register(&mut schemas, Arc::new(schema));
     }
     Ok(schemas)
@@ -150,14 +196,20 @@ fn check_extensions(
 }
 
 async fn run(mut request: Request) -> Result<Value, String> {
+    let release = release(&request)?;
+    let core = get_schemas(release.version);
+    if core.is_empty() {
+        return Err(format!(
+            "Missing embedded {:?} schemas in this build",
+            release.version
+        ));
+    }
     let catalog = Arc::new(terms::Catalog::new(
+        release.terminology,
         request.terminology,
         &request.tx_server,
     )?);
-    let model = Arc::new(FhirSchemaModelProvider::new(
-        get_schemas(FhirVersion::R4).clone(),
-        ModelFhirVersion::R4,
-    ));
+    let model = Arc::new(FhirSchemaModelProvider::from_embedded(release.version));
     let engine = FhirPathEngine::new(Arc::new(create_function_registry()), model)
         .await
         .map_err(|e| e.to_string())?
@@ -166,7 +218,8 @@ async fn run(mut request: Request) -> Result<Value, String> {
     // then restore both severity and public key on the diagnostics and original export.
     let mut advisory = HashMap::new();
     let mut original = None;
-    for p in &mut request.profiles {
+    for profile in &mut request.profiles {
+        let p = &mut profile.definition;
         if (p.url == request.url
             || request
                 .url
@@ -197,7 +250,7 @@ async fn run(mut request: Request) -> Result<Value, String> {
             }
         }
     }
-    let schemas = registry(request.profiles)?;
+    let schemas = registry(core, request.profiles)?;
     let exported = original
         .map(|sd| translate(sd, None))
         .transpose()

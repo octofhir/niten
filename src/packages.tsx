@@ -1,0 +1,284 @@
+import { createSignal, For, Show, untrack } from 'solid-js'
+import { I } from './icons'
+import { fhirVersion, release } from './activeRelease'
+import { all, api, checkName, checkUrl, load, sd, show, work } from './state'
+import { canonical, entries, lineage, profile, slug, type SD } from './model'
+import { validateTerms } from './authorTerms'
+import type { Dependencies } from './persistence'
+
+type Resolution = { profiles: SD[]; dependencies: Dependencies; terminology: SD[]; warnings: string[] }
+const ref = (p: SD) => p.url + (p.version ? '|' + p.version : '')
+const key = (p: SD) => p.name + '#' + p.version
+function derive(data: Resolution, name: string, url: string) {
+  checkName(name)
+  checkUrl(url)
+  const parent = data.profiles.at(-1)!
+  const child = profile(name, parent.type, ref(parent), url, fhirVersion)
+  child.id = slug(name).replaceAll('_', '-')
+  if (child.id.length > 64) throw Error('Use a shorter name for the generated FHIR id.')
+  if (parent.type === 'Extension' && parent.context) child.context = structuredClone(parent.context)
+  const pins: Dependencies = {}
+  const additions = data.profiles.filter((p) => {
+    const prior = all().find((x) => x.url === p.url)
+    const source = data.dependencies[p.url]
+    if (!prior) {
+      pins[p.url] = source
+      return true
+    }
+    const old = work().dependencies?.[p.url]
+    if (!old || key(old) !== key(source) || JSON.stringify(p) !== JSON.stringify(prior))
+      throw Error('A different definition is already loaded for ' + p.url)
+    return false
+  })
+  const terms = data.terminology.filter((t) => {
+    const prior = work().terminology.find((x) => x.url === t.url && x.resourceType === t.resourceType)
+    if (prior && JSON.stringify(t) !== JSON.stringify(prior))
+      throw Error('Conflicting terminology for ' + t.url)
+    return !prior
+  })
+  load([child, ...additions], false, {}, validateTerms(terms), pins)
+}
+
+export function PackageDialog(props: { source: boolean }) {
+  const [packages, setPackages] = createSignal<SD[]>([])
+  const [selected, select] = createSignal('')
+  const [profiles, setProfiles] = createSignal<SD[]>([])
+  const [query, filter] = createSignal('')
+  const [data, preview] = createSignal<Resolution | undefined>(
+    props.source
+      ? {
+          profiles: untrack(() => lineage(sd(), all()).slice(0, -1)),
+          dependencies: untrack(() => work().dependencies!),
+          terminology: [],
+          warnings: [],
+        }
+      : undefined
+  )
+  const [warnings, warn] = createSignal<string[]>([])
+  const [busy, setBusy] = createSignal('')
+  const [error, fail] = createSignal('')
+  const [name, rename] = createSignal('')
+  const [url, setUrl] = createSignal('')
+  let request = 0
+  async function run(action: string, p?: SD, choice = selected()) {
+    const token = ++request
+    fail('')
+    preview(undefined)
+    setBusy(
+      action === 'list'
+        ? 'Reading local packages…'
+        : action === 'search'
+        ? 'Reading profiles…'
+        : 'Resolving inheritance…'
+    )
+    if (action !== 'resolve') {
+      warn([])
+      setProfiles([])
+      filter('')
+    }
+    const pkg = packages().find((x) => key(x) === choice)
+    try {
+      const result = await api('packages', {
+        action,
+        fhirVersion,
+        name: pkg?.name,
+        version: pkg?.version,
+        url: p ? ref(p) : undefined,
+      })
+      if (token !== request) return
+      if (action === 'list') setPackages(result.packages)
+      else if (action === 'search') {
+        setProfiles(result.profiles)
+        warn(result.warnings ?? [])
+      } else {
+        preview(result)
+        rename('')
+        setUrl('')
+      }
+    } catch (e: any) {
+      if (token === request) fail(e.message)
+    } finally {
+      if (token === request) setBusy('')
+    }
+  }
+  if (!props.source) queueMicrotask(() => void run('list'))
+  const hits = () =>
+    profiles().filter((p) =>
+      [p.name, p.title, p.type, p.url].join(' ').toLowerCase().includes(query().trim().toLowerCase())
+    )
+  const close = () => show('')
+  return (
+    <div
+      class="overlay"
+      onPointerDown={(e) => {
+        if (e.target === e.currentTarget) close()
+      }}
+    >
+      <form
+        class="modal package-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Packages"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (data() && !props.source)
+            try {
+              derive(data()!, name().trim(), url().trim() || canonical + slug(name().trim()))
+            } catch (err: any) {
+              fail(err.message)
+            }
+        }}
+      >
+        <div class="modalhead">
+          <strong>
+            {props.source ? 'Package source' : 'Derive from a package'} · {release}
+          </strong>
+          <button type="button" aria-label="Close" onClick={close}>
+            <I n="X" />
+          </button>
+        </div>
+        <div class="modalbody scroll">
+          <Show when={!props.source}>
+            <label>
+              Installed package
+              <select
+                value={selected()}
+                onChange={(e) => {
+                  select(e.currentTarget.value)
+                  void run('search', undefined, e.currentTarget.value)
+                }}
+              >
+                <option value="" disabled>
+                  Choose package and version
+                </option>
+                <For each={packages()}>{(p) => <option value={key(p)}>{key(p)}</option>}</For>
+              </select>
+            </label>
+            <Show when={!busy() && !selected()}>
+              <p>
+                Reads the local FHIR and Canonical Manager caches. Install a compatible guide, then reopen
+                this window.
+              </p>
+            </Show>
+            <Show when={!data() && warnings().length}>
+              <details class="source-rules">
+                <summary>{warnings().length} package index warnings</summary>
+                <For each={warnings()}>{(w) => <p>{w}</p>}</For>
+              </details>
+            </Show>
+            <Show when={profiles().length > 0 && !data()}>
+              <label>
+                Find a base profile
+                <input
+                  type="search"
+                  placeholder="Name, type or canonical URL"
+                  value={query()}
+                  onInput={(e) => filter(e.currentTarget.value)}
+                />
+              </label>
+              <div class="package-list scroll">
+                <For each={hits()}>
+                  {(p) => (
+                    <button
+                      type="button"
+                      class="lineitem"
+                      title={ref(p)}
+                      onClick={() => void run('resolve', p)}
+                    >
+                      <I n="GitBranch" s={14} />
+                      {p.name}
+                      <small>{p.type}</small>
+                    </button>
+                  )}
+                </For>
+              </div>
+            </Show>
+            <Show when={selected() && !busy() && !hits().length && !error()}>
+              <p>No matching resource profiles or extensions.</p>
+            </Show>
+          </Show>
+          <Show when={busy()}>
+            <p>{busy()}</p>
+          </Show>
+          <Show when={data()}>
+            <Show when={!props.source}>
+              <button
+                type="button"
+                class="link"
+                onClick={() => {
+                  preview(undefined)
+                  fail('')
+                }}
+              >
+                ← Choose another profile
+              </button>
+            </Show>
+            <For each={data()!.profiles}>
+              {(p) => (
+                <details class="source-rules" open={props.source}>
+                  <summary>
+                    {p.name} · {entries(p).length} differential elements
+                  </summary>
+                  <p>
+                    {key(data()!.dependencies[p.url])} · {ref(p)}
+                  </p>
+                  <For each={entries(p)}>
+                    {(rule) => (
+                      <details>
+                        <summary>
+                          {rule.id} {rule.min ?? '–'}..{rule.max ?? '–'} {rule.mustSupport ? 'MS' : ''}
+                        </summary>
+                        <pre>{JSON.stringify(rule, null, 2)}</pre>
+                      </details>
+                    )}
+                  </For>
+                </details>
+              )}
+            </For>
+            <Show when={!props.source}>
+              <small>Read-only parents · {data()!.terminology.length} linked terminology resources</small>
+              <Show when={data()!.warnings.length}>
+                <details class="source-rules">
+                  <summary>{data()!.warnings.length} package warnings · validation may be incomplete</summary>
+                  <For each={data()!.warnings}>{(w) => <p>{w}</p>}</For>
+                </details>
+              </Show>
+              <label>
+                Child profile name
+                <input
+                  required
+                  placeholder="ClinicPatient"
+                  value={name()}
+                  onInput={(e) => rename(e.currentTarget.value)}
+                />
+              </label>
+              <label>
+                Canonical URL
+                <input
+                  placeholder={canonical + slug(name())}
+                  value={url()}
+                  onInput={(e) => setUrl(e.currentTarget.value)}
+                />
+              </label>
+            </Show>
+          </Show>
+          <Show when={error()}>
+            <div class="errorline" role="alert">
+              {error()}
+            </div>
+          </Show>
+        </div>
+        <div class="actions">
+          <button type="button" onClick={close}>
+            {props.source ? 'Close' : 'Cancel'}
+          </button>
+          <Show when={!props.source}>
+            <button class="primary" disabled={!data() || !name().trim()} type="submit">
+              Create child
+            </button>
+          </Show>
+        </div>
+      </form>
+    </div>
+  )
+}

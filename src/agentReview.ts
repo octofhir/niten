@@ -7,6 +7,7 @@ export const agentWorkspace = () => ({
   profiles: work().profiles,
   samples: {},
   terminology: work().terminology,
+  ...(work().dependencies && { dependencies: work().dependencies }),
 })
 
 // Mirror the CLI's parsed-JSON revision. A revision detects changes, not authorship.
@@ -34,6 +35,7 @@ export async function reviewAgentEdit(reply: SD) {
     throw Error('Import the full applied edit response with a changed rule.')
   if ((await revision(input)) !== reply.revision) throw Error(stale)
   const next = structuredClone(input)
+  if (next.dependencies?.[reply.url]) throw Error('Package profiles are read-only.')
   const target = next.profiles.find((p) => p.url === reply.url)
   const id = reply.id
   const open: string[] = []

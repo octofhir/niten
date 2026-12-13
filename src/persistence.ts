@@ -1,12 +1,19 @@
+import { release, fhirVersion } from './activeRelease'
 import { createSignal } from 'solid-js'
 import { starter, type SD } from './model'
 
-export type Workspace = { profiles: SD[]; samples: Record<string, any[]>; terminology: SD[] }
+export type Dependencies = Record<string, { name: string; version: string; core: boolean }>
+export type Workspace = {
+  dependencies?: Dependencies
+  profiles: SD[]
+  samples: Record<string, any[]>
+  terminology: SD[]
+}
 type Snapshot = { revision: number; updatedAt: number; workspace: Workspace | null }
 type Draft = { baseRevision: number; workspace: Workspace; time: number }
 export type Version = { revision: number; updatedAt: number; profiles: number; bytes: number }
 type Status = 'ready' | 'saving' | 'saved' | 'conflict' | 'offline' | 'unsaved'
-export const storage = 'niten.workspace.v1'
+export const storage = 'niten.workspace.v1' + (release === 'R4' ? '' : '.' + release)
 const prefix = storage + '.draft.'
 const sessionKey = storage + '.pending'
 const [status, setStatus] = createSignal<Status>('ready')
@@ -29,7 +36,12 @@ function parse<T>(key: string): T | undefined {
   }
 }
 function normalize(w: Workspace): Workspace {
-  return { profiles: w.profiles, samples: w.samples ?? {}, terminology: w.terminology ?? [] }
+  return {
+    profiles: w.profiles,
+    samples: w.samples ?? {},
+    terminology: w.terminology ?? [],
+    ...(w.dependencies && { dependencies: w.dependencies }),
+  }
 }
 function mark(snapshot: Snapshot) {
   base = snapshot.revision
@@ -71,7 +83,7 @@ async function call<T>(op: string, data: object = {}): Promise<T> {
   const res = await fetch('/api/workspace/' + op, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
+    body: JSON.stringify({ ...data, fhirVersion }),
     signal: AbortSignal.timeout(6000),
   })
   const json = await res.json()
@@ -104,7 +116,8 @@ export async function openWorkspace(): Promise<Workspace> {
       if (draft) draftKey = key
     }
   } catch {}
-  const fallback = draft?.workspace || local || { profiles: starter(), samples: {}, terminology: [] }
+  const fallback = draft?.workspace ||
+    local || { profiles: starter(fhirVersion), samples: {}, terminology: [] }
   try {
     const remote = await call<Snapshot>('read')
     mark(remote)

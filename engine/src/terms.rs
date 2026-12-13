@@ -51,11 +51,12 @@ fn expanded(
     Some(found)
 }
 impl Catalog {
-    pub fn new(resources: Vec<Value>, server: &str) -> Result<Self, String> {
+    pub fn new(embedded: &str, resources: Vec<Value>, server: &str) -> Result<Self, String> {
         let mut sets = HashMap::new();
         let mut systems = HashMap::new();
-        let core: Vec<Value> = serde_json::from_str(include_str!("r4-terms.json")).unwrap();
-        // A workspace may provide a full replacement for a compact R4 projection.
+        let core: Vec<Value> = serde_json::from_str(embedded)
+            .map_err(|e| format!("Invalid embedded terminology catalog: {e}"))?;
+        // A workspace may provide a full replacement for a compact core projection.
         let mut seen = BTreeSet::new();
         let core_len = core.len();
         for (index, r) in core.into_iter().chain(resources).enumerate() {

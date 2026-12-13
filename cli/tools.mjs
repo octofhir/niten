@@ -1,11 +1,32 @@
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
+import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
-import core from '../src/core.json' with { type: 'json' }
 import { entries, lineage, model, ordered, parent, problems, rule, setRule } from '../src/model.ts'
 import { toFSH } from '../src/fsh.ts'
 import { checkChanges, fields } from '../src/agentFields.ts'
+import { releaseOf, releases } from '../src/releases.ts'
+import { validDependencies } from '../src/dependencies.mjs'
+
+// Load only the selected bundled catalogue. The CLI and MCP share the
+// module cache, while the selected release belongs to each request.
+const require = createRequire(import.meta.url)
+const catalogues = {
+  '4.0.1': () => require('../src/core.json'),
+  '5.0.0': () => require('../src/core-r5.json'),
+  '6.0.0-ballot5': () => require('../src/core-r6.json'),
+}
+
+function catalogue(profiles) {
+  let fhirVersion
+  try {
+    fhirVersion = releaseOf(profiles)
+  } catch (error) {
+    check(false, error.message)
+  }
+  return { fhirVersion, core: catalogues[fhirVersion]() }
+}
 
 export const inputLimit = 8 * 1024 * 1024
 const projectLimits = { profiles: 50, examples: 250, timeoutMs: 30000, workerTimeoutMs: 12000 }
@@ -17,13 +38,27 @@ const enginePath = fileURLToPath(
 )
 const workspace = {
   type: 'object',
-  description: 'Inline Niten v1 workspace. Supply all parent profiles.',
+  description:
+    'Inline Niten v1 workspace. Include all parents and use one FHIR release. Missing fhirVersion means R4.',
   required: ['niten', 'profiles', 'samples'],
   properties: {
     niten: { const: 1 },
     profiles: { type: 'array', items: { type: 'object' }, minItems: 1 },
     samples: { type: 'object', description: 'Map of canonical URLs to example arrays.' },
     terminology: { type: 'array', items: { type: 'object' } },
+    dependencies: {
+      type: 'object',
+      description: 'Read-only profiles keyed by their canonical URLs. Include these definitions in profiles.',
+      additionalProperties: {
+        type: 'object',
+        required: ['name', 'version', 'core'],
+        properties: {
+          name: { type: 'string', minLength: 1 },
+          version: { type: 'string', minLength: 1 },
+          core: { type: 'boolean' },
+        },
+      },
+    },
   },
 }
 const target = { workspace, url: { type: 'string', description: 'Unversioned canonical profile URL.' } }
@@ -106,7 +141,6 @@ function check(ok, message, code = 'invalid_input') {
 }
 const object = (x) => x !== null && typeof x === 'object' && !Array.isArray(x)
 const canonical = (url) => typeof url === 'string' && /^https?:\/\/[^\s|#]+$/.test(url)
-const coreUrls = new Set(Object.values(core).map((sd) => sd.url))
 const examplesOK = (xs) => Array.isArray(xs) && xs.length <= 50 && xs.every(object)
 const validId = (sd, id) =>
   typeof id === 'string' &&
@@ -140,6 +174,12 @@ function readWorkspace(w) {
     'Expected a Niten v1 workspace with profiles and samples.'
   )
   check(w.terminology === undefined || Array.isArray(w.terminology), 'terminology must be an array.')
+  check(
+    validDependencies(w.profiles, w.dependencies),
+    'Invalid package dependencies. Put a local profile first and supply each pinned profile, package name, version and core flag.'
+  )
+  const { core, fhirVersion } = catalogue(w.profiles)
+  const coreUrls = new Set(Object.values(core).map((sd) => sd.url))
   const terms = new Set()
   for (const t of w.terminology ?? []) {
     check(
@@ -156,18 +196,17 @@ function readWorkspace(w) {
     check(
       p?.resourceType === 'StructureDefinition' &&
         p.derivation === 'constraint' &&
-        (!p.fhirVersion || /^4\.0\./.test(p.fhirVersion)) &&
         typeof p.type === 'string' &&
         Object.hasOwn(core, p.type) &&
         (core[p.type].kind === 'resource' || p.type === 'Extension') &&
         typeof p.baseDefinition === 'string' &&
         canonical(p.url) &&
         typeof p.name === 'string' &&
-        /^[A-Z][a-zA-Z0-9_]{0,253}$/.test(p.name) &&
+        (w.dependencies?.[p.url] ? p.name.trim() : /^[A-Z][a-zA-Z0-9_]{0,253}$/.test(p.name)) &&
         p.id &&
         p.status &&
         Array.isArray(p.differential?.element),
-      'Expected an R4 resource or extension constraint with a differential.'
+      'Expected a FHIR ' + fhirVersion + ' resource or extension constraint with a differential.'
     )
     check(
       !profiles.has(p.url) && !names.has(p.name) && !coreUrls.has(p.url),
@@ -196,7 +235,7 @@ function readWorkspace(w) {
       check(!chain.has(p.url), 'Circular profile inheritance.')
       chain.add(p.url)
       const [base, version] = p.baseDefinition.split('|')
-      if (base === core[p.type].url && (!version || version === '4.0.1')) break
+      if (base === core[p.type].url && (!version || version === fhirVersion)) break
       const q = profiles.get(base)
       check(
         q?.type === p.type && (!version || q.version === version),
@@ -206,7 +245,7 @@ function readWorkspace(w) {
     }
     for (const url of chain) verified.add(url)
   }
-  return w
+  return { w, core, fhirVersion }
 }
 
 function selected(w, url) {
@@ -215,7 +254,14 @@ function selected(w, url) {
   return p
 }
 
-function inspect(w, sd, id) {
+function packageInfo(w, url) {
+  const dependency = w.dependencies?.[url]
+  if (!dependency) return {}
+  const { name, version, core } = dependency
+  return { readOnly: true, dependency: { name, version, core } }
+}
+
+function inspect(w, sd, id, core) {
   const open = []
   check(validId(sd, id), 'Expected a qualified element ID for the selected profile.')
   for (let k = id; k && k !== sd.type; k = parent(k)) open.push(k)
@@ -232,7 +278,7 @@ function inspect(w, sd, id) {
   }
 }
 
-function diff(w, sd, other) {
+function diff(w, sd, other, core) {
   if (other === undefined) {
     const m = model(sd, w.profiles, core, [])
     const changes = entries(sd).map((e) => {
@@ -244,7 +290,9 @@ function diff(w, sd, other) {
     })
     return { comparison: 'inherited', changes }
   }
-  const next = selected(readWorkspace(other), sd.url)
+  const comparison = readWorkspace(other)
+  check(comparison.fhirVersion === releaseOf(w.profiles), 'Compare workspaces from the same FHIR release.')
+  const next = selected(comparison.w, sd.url)
   const before = new Map(entries(sd).map((e) => [e.id, e]))
   const after = new Map(entries(next).map((e) => [e.id, e]))
   const ids = new Set([...before.keys(), ...after.keys()])
@@ -257,7 +305,8 @@ function diff(w, sd, other) {
   }
 }
 
-function edit(w, sd, source, { id, changes, apply = false, expectedRevision }) {
+function edit(w, sd, source, { id, changes, apply = false, expectedRevision }, core) {
+  check(!w.dependencies?.[sd.url], 'Package profiles are read-only. Edit a local child profile.', 'read_only')
   check(typeof apply === 'boolean', 'apply must be a boolean.')
   check(!apply || expectedRevision !== undefined, 'An expectedRevision from preview is required to apply.')
   check(
@@ -266,7 +315,7 @@ function edit(w, sd, source, { id, changes, apply = false, expectedRevision }) {
     'revision_conflict'
   )
   checkChanges(changes, sd.url)
-  const before = inspect(w, sd, id)
+  const before = inspect(w, sd, id, core)
   const next = structuredClone(w)
   const target = selected(next, sd.url)
   setRule(target, id, structuredClone(changes))
@@ -275,6 +324,7 @@ function edit(w, sd, source, { id, changes, apply = false, expectedRevision }) {
   const issues = []
   const droppedSnapshots = []
   for (const p of next.profiles) {
+    if (next.dependencies?.[p.url]) continue
     if (!lineage(p, next.profiles).includes(target)) continue
     if (changed && selected(w, p.url).snapshot) {
       delete p.snapshot
@@ -306,7 +356,14 @@ function edit(w, sd, source, { id, changes, apply = false, expectedRevision }) {
 // Keep browser-only settings (particularly txServer) out of the engine request.
 export function engineRequest(w, url, examples) {
   check(examplesOK(examples), 'Expected up to 50 example objects.')
-  const profiles = w.profiles.map((p) => ordered(p, w.profiles, core))
+  const { core, fhirVersion } = catalogue(w.profiles)
+  const profiles = w.profiles
+    .filter((p) => w.dependencies?.[p.url]?.core !== true)
+    .map((p) => {
+      const sd = ordered(p, w.profiles, core)
+      sd.fhirVersion ??= fhirVersion
+      return sd
+    })
   return { profiles, url, examples, terminology: w.terminology ?? [] }
 }
 
@@ -358,10 +415,11 @@ function projectStatus(counts) {
   if (counts.errors || counts.failed) return 'errors'
   if (counts.incomplete) return 'incomplete'
   if (counts.unchecked) return 'unchecked'
+  if (counts.examples === 0) return 'dependency'
   return counts.warnings ? 'warnings' : 'passed'
 }
 
-function checkProject(w, source, deadline) {
+function checkProject(w, source, deadline, core) {
   const urls = new Set(w.profiles.map((p) => p.url))
   let count = 0
   for (const [url, samples] of Object.entries(w.samples)) {
@@ -384,13 +442,14 @@ function checkProject(w, source, deadline) {
   const profiles = w.profiles.map((p) => {
     remaining(deadline)
     const examples = w.samples[p.url] ?? []
-    const issues = problems(p, model(p, w.profiles, core, [])).length
+    const dependency = w.dependencies?.[p.url]
+    const issues = dependency ? 0 : problems(p, model(p, w.profiles, core, [])).length
     const counts = {
       examples: examples.length,
       passed: 0,
       failed: 0,
       incomplete: 0,
-      unchecked: Number(!examples.length),
+      unchecked: Number(!examples.length && !dependency),
       errors: issues,
       warnings: 0,
       issues,
@@ -418,7 +477,14 @@ function checkProject(w, source, deadline) {
       return { index, status: projectStatus({ failed, incomplete, warnings }), errors, warnings, incomplete }
     })
     for (const key of Object.keys(totals)) totals[key] += counts[key]
-    return { name: p.name, url: p.url, status: projectStatus(counts), ...counts, results }
+    return {
+      name: p.name,
+      url: p.url,
+      ...packageInfo(w, p.url),
+      status: projectStatus(counts),
+      ...counts,
+      results,
+    }
   })
   remaining(deadline)
   const status = projectStatus(totals)
@@ -444,6 +510,7 @@ export function run(command, args) {
   if (command === 'describe')
     return {
       fhirVersion: '4.0.1',
+      fhirVersions: Object.keys(releases),
       transport: 'stdio',
       offline: true,
       writes: false,
@@ -458,15 +525,17 @@ export function run(command, args) {
       'Too many project profiles. See describe.',
       'project_limit'
     )
-  const w = readWorkspace(args.workspace)
+  const { w, core, fhirVersion } = readWorkspace(args.workspace)
   const source = revision(w)
-  if (command === 'check-project') return checkProject(w, source, deadline)
+  if (command === 'check-project') return { fhirVersion, ...checkProject(w, source, deadline, core) }
   if (command === 'list')
     return {
       revision: source,
+      fhirVersion,
       profiles: w.profiles.map((p) => ({
         name: p.name,
         url: p.url,
+        ...packageInfo(w, p.url),
         type: p.type,
         baseDefinition: p.baseDefinition,
         rules: entries(p).length,
@@ -475,10 +544,11 @@ export function run(command, args) {
       terminologyCount: w.terminology?.length ?? 0,
     }
   const sd = selected(w, args.url)
-  const meta = { revision: source, url: sd.url }
-  if (command === 'inspect') return { ...meta, ...inspect(w, sd, args.id === undefined ? sd.type : args.id) }
-  if (command === 'diff') return { ...meta, ...diff(w, sd, args.other) }
-  if (command === 'edit') return { ...meta, ...edit(w, sd, source, args) }
+  const meta = { revision: source, url: sd.url, fhirVersion, ...packageInfo(w, sd.url) }
+  if (command === 'inspect')
+    return { ...meta, ...inspect(w, sd, args.id === undefined ? sd.type : args.id, core) }
+  if (command === 'diff') return { ...meta, ...diff(w, sd, args.other, core) }
+  if (command === 'edit') return { ...meta, ...edit(w, sd, source, args, core) }
   if (command === 'validate') {
     const examples = args.examples === undefined ? w.samples[sd.url] ?? [] : args.examples
     return { ...meta, ...engine(w, sd.url, examples) }
@@ -487,6 +557,10 @@ export function run(command, args) {
   check(properties.format.enum.includes(format), 'Choose sd, fsh or fhirschema.')
   const profile = ordered(sd, w.profiles, core)
   const content =
-    format === 'sd' ? profile : format === 'fsh' ? toFSH(profile, w.profiles) : engine(w, sd.url, []).schema
+    format === 'sd'
+      ? profile
+      : format === 'fsh'
+      ? toFSH(profile, w.profiles, w.dependencies)
+      : engine(w, sd.url, []).schema
   return { ...meta, format, content }
 }

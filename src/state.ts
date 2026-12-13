@@ -1,6 +1,8 @@
-import { openWorkspace, queue, type Workspace } from './persistence'
+import { openWorkspace, queue, type Workspace, type Dependencies } from './persistence'
 import { createSignal, createMemo, createEffect } from 'solid-js'
-import coreData from './core.json'
+import { fhirVersion, release } from './activeRelease'
+import { validDependencies } from './dependencies.mjs'
+import { releaseOf } from './releases'
 import {
   model,
   problems,
@@ -16,7 +18,14 @@ import {
   HL7,
   type SD,
 } from './model'
-export const core: any = coreData
+// Only fetch the selected catalogue. Each workspace has one immutable model.
+export const core: any = (
+  await (release === 'R4'
+    ? import('./core.json')
+    : release === 'R5'
+    ? import('./core-r5.json')
+    : import('./core-r6.json'))
+).default
 export const kinds = Object.keys(core)
   .filter((k) => core[k].kind === 'resource' && !['Resource', 'DomainResource'].includes(k))
   .sort()
@@ -26,9 +35,14 @@ export const types = Object.keys(core)
 const start = await openWorkspace()
 export const [work, setWork] = createSignal<Workspace>(start)
 export const all = () => work().profiles
+export const authored = () => all().filter((p) => !work().dependencies?.[p.url])
 export const [url, setUrl] = createSignal<string>(start.profiles[0].url)
 export const sd = () => all().find((p) => p.url === url()) || all()[0]
-export const [tabs, setTabs] = createSignal<string[]>(start.profiles.slice(0, 2).map((p) => p.url))
+export const [tabs, setTabs] = createSignal<string[]>(
+  authored()
+    .slice(0, 2)
+    .map((p) => p.url)
+)
 export const [key, setKey] = createSignal<string>(
   start.profiles[0].type === 'Patient' ? 'Patient.name' : start.profiles[0].type
 )
@@ -99,6 +113,7 @@ export function historyEdit(redo = false) {
   show('')
 }
 export function focusProfile(p: SD, id = p.type) {
+  if (current.dependencies?.[p.url]) return
   setUrl(p.url)
   setTabs((t) => (t.includes(p.url) ? t : [...t, p.url]))
   setOnly(false)
@@ -170,7 +185,10 @@ export function validation() {
       return {
         token: input(),
         payload: {
-          profiles: all().map((p) => ordered(p, all(), core)),
+          fhirVersion,
+          profiles: all()
+            .filter((p) => !work().dependencies?.[p.url]?.core)
+            .map((p) => ordered(p, all(), core)),
           url: sd().url,
           terminology: work().terminology,
           txServer: txServer(),
@@ -209,7 +227,13 @@ export function checkName(n: string) {
 export function checkUrl(v: string) {
   if (!/^https?:\/\/[^\s|#]+$/.test(v)) throw Error('Enter an absolute canonical URL.')
 }
-export function load(ps: SD[], replace = false, examples: any = {}, terminology: SD[] = []) {
+export function load(
+  ps: SD[],
+  replace = false,
+  examples: any = {},
+  terminology: SD[] = [],
+  pins?: Dependencies
+) {
   if (
     !Array.isArray(ps) ||
     !examples ||
@@ -220,6 +244,12 @@ export function load(ps: SD[], replace = false, examples: any = {}, terminology:
   const next = replace ? ps : [...all(), ...ps]
   if (!next.length || !Array.isArray(terminology)) throw Error('Invalid project resources.')
   if (!ps.length && !terminology.length) throw Error('No profiles or terminology found.')
+  if (!validDependencies(ps, pins)) throw Error('Invalid package dependencies.')
+  const dependencies = replace ? pins : { ...work().dependencies, ...pins }
+  if (releaseOf(next) !== fhirVersion)
+    throw Error(
+      'This project targets a different FHIR release. Open its workspace from the release selector before importing.'
+    )
   const terms = replace ? terminology : [...work().terminology, ...terminology]
   const identities = new Set<string>()
   for (const t of terms) {
@@ -238,14 +268,14 @@ export function load(ps: SD[], replace = false, examples: any = {}, terminology:
       !Object.hasOwn(core, p.type) ||
       !p.differential ||
       !Array.isArray(p.differential.element) ||
-      p.derivation !== 'constraint' ||
-      (p.fhirVersion && !p.fhirVersion.startsWith('4.0.'))
+      p.derivation !== 'constraint'
     )
-      throw Error('Use an R4 constraint profile with a differential.')
+      throw Error('Use a constraint profile with a differential.')
     if (p.type !== 'Extension' && core[p.type].kind !== 'resource')
       throw Error('Only resource profiles and extensions are supported.')
     if (!p.name || !p.url || !p.id || !p.status) throw Error('Missing required name, URL, ID or status.')
-    checkName(p.name)
+    if (typeof p.name !== 'string' || !p.name.trim()) throw Error('Invalid profile name.')
+    if (!dependencies?.[p.url]) checkName(p.name)
     checkUrl(p.url)
     if (
       seen.has(p.url) ||
@@ -256,7 +286,10 @@ export function load(ps: SD[], replace = false, examples: any = {}, terminology:
     seen.add(p.url)
     const [baseUrl, baseVersion] = String(p.baseDefinition).split('|')
     const parentSD = next.find((s) => s.url === baseUrl && (!baseVersion || baseVersion === s.version))
-    if (!(baseUrl === HL7 + p.type && (!baseVersion || baseVersion === '4.0.1')) && parentSD?.type !== p.type)
+    if (
+      !(baseUrl === HL7 + p.type && (!baseVersion || baseVersion === fhirVersion)) &&
+      parentSD?.type !== p.type
+    )
       throw Error('Load a matching parent first: ' + p.baseDefinition)
     if (
       entries(p).some(
@@ -291,6 +324,8 @@ export function load(ps: SD[], replace = false, examples: any = {}, terminology:
     problems(p, m)
   }
   commit((w) => {
+    if (dependencies && Object.keys(dependencies).length) w.dependencies = dependencies
+    else delete w.dependencies
     w.profiles = next
     w.terminology = terms
     if (replace) w.samples = examples

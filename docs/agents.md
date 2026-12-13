@@ -8,6 +8,38 @@ cargo build --locked --manifest-path engine/Cargo.toml -j2
 node --test tests/agent*.test.ts
 ```
 
+## Choose a release
+
+The CLI and MCP select a catalogue for each request from `workspace.profiles[].fhirVersion`. Every profile in the workspace must use the same release, including parents and extensions. A profile without `fhirVersion` defaults to R4. The separate `version` field identifies a published version of that profile.
+
+| FHIR release | `fhirVersion` | Example element to inspect |
+| --- | --- | --- |
+| R4 | `4.0.1` | `MedicationRequest.reported[x]` |
+| R5 | `5.0.0` | `MedicationRequest.reported` |
+| R6 ballot 5 | `6.0.0-ballot5` | `MedicationRequest.isRecordOfRequest` |
+
+`describe` lists the supported versions in `fhirVersions` and the default in `fhirVersion`. Workspace commands return the selected `fhirVersion`. A single MCP connection can handle consecutive requests for different releases. The `diff` command compares two workspaces targeting the same release.
+
+## Use a packaged parent
+
+Keep a local profile first in `profiles`. Include the parent StructureDefinitions in that array and record their canonical URLs under the optional `workspace.dependencies` map. Each entry identifies the package and its version. For example, a local Observation profile can use `http://hl7.org/fhir/StructureDefinition/vitalsigns` as its `baseDefinition` and include the corresponding R4 definition in the workspace.
+
+```json
+{
+  "dependencies": {
+    "http://hl7.org/fhir/StructureDefinition/vitalsigns": {
+      "name": "hl7.fhir.r4.core",
+      "version": "4.0.1",
+      "core": true
+    }
+  }
+}
+```
+
+`list` and `inspect` mark imported definitions with `readOnly: true` and include their package metadata. Both preview and apply reject direct changes with `read_only`. Edit a local child to narrow inherited rules. Only package definitions may use names outside the editor's local naming convention.
+
+Set `core` to true only for a constraint already supplied by the selected release's built-in package. Those definitions participate in editor inheritance and the worker resolves them from its own catalogue. Set `core` to false for implementation guide profiles so the validation worker receives their definitions. The CLI uses the supplied data and never fetches packages. FSH exports reference external definitions by canonical URL.
+
 ## Preview an edit
 
 Send a JSON object containing the workspace exported from Niten. Include the profile's canonical URL and the full ElementDefinition ID. Here is a complete request using a synthetic profile.
@@ -108,7 +140,7 @@ Run `node cli/niten.mjs COMMAND` with one UTF-8 JSON request on stdin. The CLI r
 | `export` | `workspace`, `url`, `format` | `content` as `sd` JSON, `fsh` text or `fhirschema` JSON. Review unsupported FSH rules in comments |
 | `validate` | `workspace`, `url`, optional `examples` array | Rust engine response including `schema`, `results` and immediate-parent `baseValidity` in input order |
 
-Validation defaults to `workspace.samples[url]` or an empty array. Empty results indicate no examples were checked. Supply up to 50 objects per profile. An optional `workspace.terminology` array carries local R4 ValueSet and CodeSystem resources. The CLI omits browser settings such as `txServer` from the engine request. A successful command may contain invalid examples. Check each result's `errors`, `warnings` and `incomplete`. With `incomplete: true`, `valid` covers only completed checks. The Rust subprocess has a 12-second timeout and a 12 MiB output limit.
+Validation defaults to `workspace.samples[url]` or an empty array. Empty results indicate no examples were checked. Supply up to 50 objects per profile. An optional `workspace.terminology` array carries local ValueSet and CodeSystem resources for the selected release. The CLI omits browser settings such as `txServer` from the engine request. A successful command may contain invalid examples. Check each result's `errors`, `warnings` and `incomplete`. With `incomplete: true`, `valid` covers only completed checks. The Rust subprocess has a 12-second timeout and a 12 MiB output limit.
 
 ## Check a complete workspace
 
@@ -126,11 +158,11 @@ The report includes `revision`, `ok`, `status`, `totals` and `profiles` in works
 | --- | --- |
 | `errors` | At least one editor issue or failed example |
 | `incomplete` | Some checks could not finish, for example because a required value set was unavailable |
-| `unchecked` | At least one profile has no examples |
+| `unchecked` | At least one local profile has no examples |
 | `warnings` | All examples passed with complete checks and at least one warning |
 | `passed` | Every profile had examples and all checks passed without warnings |
 
-`passed` counts fully checked, valid examples including those with warnings. `failed` counts invalid examples. `incomplete` counts partially checked examples and can overlap with `failed`. `unchecked` counts profiles without examples. `errors` includes editor `issues` and individual validation errors. `warnings` counts individual warnings. Editor checks also run on profiles without examples.
+`passed` counts fully checked, valid examples including those with warnings. `failed` counts invalid examples. `incomplete` counts partially checked examples and can overlap with `failed`. `unchecked` counts local profiles without examples. `errors` includes editor `issues` and individual validation errors. `warnings` counts individual warnings. Editor checks apply to every local profile. A read-only profile without examples gets the profile-only status `dependency` and leaves the overall status unchanged. If it has examples, the worker checks them as usual.
 
 For automation, the CLI exits **0** when `ok` is true (`passed` or `warnings`), **2** for a completed report with `ok: false`, and **1** on a tool error. In MCP a completed report has `isError: false` even when `ok` is false. Always inspect `ok`.
 

@@ -1,9 +1,13 @@
+import { fhirVersion, release } from './activeRelease'
+import { releases } from './releases'
+import { status as saveStatus } from './persistence'
 import { For, Show, createSignal, untrack } from 'solid-js'
 import { I } from './icons'
 import { agentWorkspace, reviewAgentEdit } from './agentReview'
 import {
   sd,
   all,
+  authored,
   dialog,
   show,
   tree,
@@ -33,6 +37,7 @@ import { projectFSH } from './fsh'
 import { saveAs } from './panels'
 import { AuthorDialog } from './author'
 import { addTerms, checkCanonical, isTerm, resources, terms, validateTerms } from './authorTerms'
+import { PackageDialog } from './packages'
 export function Dialogs() {
   return (
     <Show when={dialog()} keyed>
@@ -41,6 +46,59 @@ export function Dialogs() {
   )
 }
 function Form(d: string) {
+  if (d === 'Packages' || d === 'Package source') return <PackageDialog source={d === 'Package source'} />
+  if (d === 'FHIR release')
+    return (
+      <div
+        class="overlay"
+        onPointerDown={(e) => {
+          if (e.target === e.currentTarget) show('')
+        }}
+      >
+        <section role="dialog" aria-modal="true" aria-label="FHIR release" class="modal">
+          <div class="modalhead">
+            <h2>FHIR release</h2>
+            <button aria-label="Close" onClick={() => show('')}>
+              <I n="X" />
+            </button>
+          </div>
+          <div class="modalbody scroll">
+            <p>
+              Each release has its own profiles, terminology and version history. Switching opens that
+              workspace and keeps the current one.
+            </p>
+            <For each={Object.entries(releases)}>
+              {([version, tag]) => (
+                <button
+                  class="lineitem"
+                  disabled={saveStatus() === 'saving'}
+                  onClick={() => {
+                    if (version === fhirVersion) {
+                      show('')
+                      return
+                    }
+                    if (!['saved', 'ready'].includes(saveStatus())) {
+                      show('Version history')
+                      return
+                    }
+                    const to = new URL(location.href)
+                    to.searchParams.set('release', tag)
+                    location.assign(to)
+                  }}
+                >
+                  <I n="Package" />
+                  <b>{tag}</b>
+                  <code>{version}</code>
+                  <div class="spacer" />
+                  {version === fhirVersion ? <span class="green">Current</span> : <I n="ArrowRight" />}
+                </button>
+              )}
+            </For>
+            <p>R6 uses the ballot 5 package. Check your target implementation guide before publishing.</p>
+          </div>
+        </section>
+      </div>
+    )
   if (['Add invariant', 'Edit invariant', 'Value set binding', 'Terminology'].includes(d))
     return <AuthorDialog title={d} />
   const [error, fail] = createSignal(''),
@@ -74,7 +132,7 @@ function Form(d: string) {
   const fixedValue = fixed && local[fixed]
   const [mode, setMode] = createSignal(fixed?.startsWith('pattern') ? 'pattern' : 'fixed')
   const [targetsText, setTargetsText] = createSignal<string>(
-    el.type?.find((t) => t.code === 'Reference')?.targetProfile?.join('\n') || ''
+    el.type?.find((t) => ['Reference', 'CodeableReference'].includes(t.code))?.targetProfile?.join('\n') || ''
   )
   const exList = () => all().filter((p) => p.type === 'Extension' && p.url !== sd().url)
   const exChoice = () => exList().find((e) => e.url === ex())
@@ -92,7 +150,7 @@ function Form(d: string) {
     ]
     if (contexts.some((c) => !/^[A-Za-z][A-Za-z0-9]*(?:\.[A-Za-z][A-Za-z0-9]*(?:\[x\])?)*$/.test(c)))
       throw Error('Use element paths separated by commas, such as Patient, Observation.code.')
-    const definition = extension(sourceName(), extType(), contexts[0], uri())
+    const definition = extension(sourceName(), extType(), contexts[0], uri(), fhirVersion)
     definition.context = contexts.map((expression) => ({ type: 'element', expression }))
     return definition
   }
@@ -115,7 +173,9 @@ function Form(d: string) {
         if (!raw) throw Error('Choose a file or paste a profile.')
         if (!raw.startsWith('{') && !raw.startsWith('[')) {
           wait(true)
-          load((await api('fsh', { source: raw })).profiles)
+          const result = await api('fsh', { source: raw, fhirVersion })
+          load(result.profiles)
+          if (result.warnings?.length) toast('SUSHI · ' + result.warnings[0])
         } else {
           const json = JSON.parse(raw)
           if (json.workspace && 'applied' in json) {
@@ -127,7 +187,13 @@ function Form(d: string) {
           if (json.niten === 1) {
             if (!confirm('Replace this workspace with the imported project? You can undo this action.'))
               return
-            load(json.profiles, true, json.samples || {}, validateTerms(json.terminology ?? []))
+            load(
+              json.profiles,
+              true,
+              json.samples || {},
+              validateTerms(json.terminology ?? []),
+              json.dependencies
+            )
           } else {
             const items = resources(json)
             const definitions = items.filter((item) => !isTerm(item))
@@ -143,7 +209,15 @@ function Form(d: string) {
         checkName(sourceName())
         checkUrl(uri())
         const p = all().find((p) => p.url === type())
-        load([profile(sourceName(), p?.type || type(), p?.url, uri())])
+        load([
+          profile(
+            sourceName(),
+            p?.type || type(),
+            p && work().dependencies?.[p.url] && p.version ? p.url + '|' + p.version : p?.url,
+            uri(),
+            fhirVersion
+          ),
+        ])
       } else if (d === 'Add extension') {
         const template = exChoice()
         if (!template) throw Error('Select an extension definition.')
@@ -182,7 +256,7 @@ function Form(d: string) {
           .flatMap((t) => {
             const localTypes = local.type?.filter((candidate) => candidate.code === t.code)
             const source = localTypes?.length ? localTypes : [t]
-            if (t.code !== 'Reference') return source
+            if (!['Reference', 'CodeableReference'].includes(t.code)) return source
             return source.map((ref) => {
               const next = { ...ref }
               if (targets.length) next.targetProfile = targets
@@ -329,9 +403,11 @@ function Form(d: string) {
             <For
               each={[
                 'New profile',
+                'Packages',
                 'New child profile',
                 'New extension',
                 'Terminology',
+                'FHIR release',
                 'Version history',
                 'Import',
                 'Export',
@@ -341,7 +417,9 @@ function Form(d: string) {
                 <button class="lineitem" type="button" onClick={() => show(x)}>
                   <I
                     n={
-                      x === 'Terminology' || x === 'Version history'
+                      x === 'FHIR release'
+                        ? 'Package'
+                        : x === 'Terminology' || x === 'Version history'
                         ? 'Database'
                         : x === 'Import'
                         ? 'Upload'
@@ -355,8 +433,8 @@ function Form(d: string) {
               )}
             </For>
             <p>
-              Local project · R4 · {all().length} definitions · {terms().length} terminology resources. Use
-              Export → Workspace to back up the current workspace.
+              Local project · {release} · {all().length} definitions · {terms().length} terminology resources.
+              Use Export → Workspace to back up the current workspace.
             </p>
           </Show>
           <Show when={d === 'Export'}>
@@ -381,7 +459,14 @@ function Form(d: string) {
             <button
               type="button"
               class="lineitem"
-              onClick={() => download('clinical-core.json', { niten: 1, ...work() })}
+              onClick={() =>
+                download(
+                  release === 'R4'
+                    ? 'clinical-core.json'
+                    : 'clinical-core-' + release.toLowerCase() + '.json',
+                  { niten: 1, ...work() }
+                )
+              }
             >
               <I n="Folder" />
               Workspace · JSON with examples
@@ -407,7 +492,13 @@ function Form(d: string) {
               type="button"
               class="lineitem"
               onClick={() =>
-                download('clinical-core.fsh', projectFSH(all().map((p) => ordered(p, all(), core))))
+                download(
+                  'clinical-core.fsh',
+                  projectFSH(
+                    all().map((p) => ordered(p, all(), core)),
+                    work().dependencies
+                  )
+                )
               }
             >
               <I n="FileCode2" />
@@ -420,7 +511,7 @@ function Form(d: string) {
                 download('definitions.json', {
                   resourceType: 'Bundle',
                   type: 'collection',
-                  entry: all().map((p) => ({ fullUrl: p.url, resource: ordered(p, all(), core) })),
+                  entry: authored().map((p) => ({ fullUrl: p.url, resource: ordered(p, all(), core) })),
                 })
               }
             >
@@ -454,8 +545,8 @@ function Form(d: string) {
             </Show>
             <Show when={!review()}>
               <p>
-                R4 StructureDefinition, ValueSet, CodeSystem, Bundle, workspace JSON, applied agent edit or
-                FHIR Shorthand. FSH is compiled locally with SUSHI.
+                {release} StructureDefinition, ValueSet, CodeSystem, Bundle, workspace JSON, applied agent
+                edit or FHIR Shorthand. FSH is compiled locally with SUSHI.
               </p>
               <input
                 type="file"
@@ -568,7 +659,7 @@ function Form(d: string) {
                 )}
               </For>
             </div>
-            <Show when={selected().includes('Reference')}>
+            <Show when={selected().some((c) => ['Reference', 'CodeableReference'].includes(c))}>
               <label>
                 Target profile URLs · one per line
                 <textarea
@@ -627,7 +718,10 @@ function Form(d: string) {
             </label>
           </Show>
           <Show when={d === 'Edit examples'}>
-            <p>Up to 50 synthetic resources. Examples are stored in this browser. Do not use patient data.</p>
+            <p>
+              Up to 50 synthetic resources. Examples are saved to the local workspace. Do not use patient
+              data.
+            </p>
             <textarea rows={14} name="docs" value={JSON.stringify(samples(), null, 2)} required />
           </Show>
           <Show when={error()}>

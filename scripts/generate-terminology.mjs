@@ -1,14 +1,18 @@
-// Compact, offline subset of HL7 FHIR R4 core (CC0-1.0). Keep finite required bindings.
+// Compact, offline subset of HL7 FHIR core (CC0-1.0). Keep finite required bindings.
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 const [dir, mode] = process.argv.slice(2)
 const load = (file) => JSON.parse(readFileSync(join(dir, file), 'utf8'))
 const pkg = load('package.json')
-assert.equal(pkg.name, 'hl7.fhir.r4.core')
-assert.equal(pkg.version, '4.0.1')
+const release = pkg.name.split('.')[2]
+assert(['r4', 'r5', 'r6'].includes(release))
+assert.equal(pkg.name, 'hl7.fhir.' + release + '.core')
+assert.equal(pkg.version, { r4: '4.0.1', r5: '5.0.0', r6: '6.0.0-ballot5' }[release])
 assert.equal(pkg.license, 'CC0-1.0')
-const core = JSON.parse(readFileSync(new URL('../src/core.json', import.meta.url)))
+const core = JSON.parse(
+  readFileSync(new URL('../src/core' + (release === 'r4' ? '' : '-' + release) + '.json', import.meta.url))
+)
 const required = new Set(
   Object.values(core).flatMap((s) =>
     s.elements.filter((e) => e.binding?.strength === 'required').map((e) => e.binding.valueSet?.split('|')[0])
@@ -41,7 +45,7 @@ for (const file of files.filter((x) => /^CodeSystem-.*\.json$/.test(x))) {
   const item = { resourceType, url, version, caseSensitive, content, concept: compact(concept) }
   if (JSON.stringify(item).length <= 60000) resources.push(item)
 }
-const out = new URL('../engine/src/r4-terms.json', import.meta.url)
+const out = new URL('../engine/src/' + release + '-terms.json', import.meta.url)
 const data = JSON.stringify(resources) + '\n'
 if (mode === '--check') assert.equal(readFileSync(out, 'utf8'), data)
 else writeFileSync(out, data)

@@ -1,3 +1,4 @@
+import { validDependencies } from './src/dependencies.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { closeSync, chmodSync, lstatSync, mkdirSync, openSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -74,9 +75,12 @@ function validWorkspace(value) {
   return (
     object(value) &&
     value.niten === 1 &&
-    Object.keys(value).every((k) => ['niten', 'profiles', 'samples', 'terminology'].includes(k)) &&
+    Object.keys(value).every((k) =>
+      ['niten', 'profiles', 'samples', 'terminology', 'dependencies'].includes(k)
+    ) &&
     Array.isArray(value.profiles) &&
     value.profiles.length > 0 &&
+    validDependencies(value.profiles, value.dependencies) &&
     value.profiles.every((p) => p?.resourceType === 'StructureDefinition') &&
     object(value.samples) &&
     Object.values(value.samples).every(Array.isArray) &&

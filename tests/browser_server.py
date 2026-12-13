@@ -45,5 +45,9 @@ class BrowserServer:
 
     def close(self):
         self.stop()
-        for suffix in ("", "-shm", "-wal", "-journal"):
+        for suffix in (
+            release + sidecar
+            for release in ("", ".r5.sqlite", ".r6.sqlite")
+            for sidecar in ("", "-shm", "-wal", "-journal")
+        ):
             Path(str(self.db) + suffix).unlink(missing_ok=True)

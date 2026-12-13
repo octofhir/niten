@@ -1,4 +1,5 @@
 import { label, parent as parentId, resolveProfile } from './model.ts'
+import { releaseOf, type Release } from './releases.ts'
 
 // Export only differential rules. Keep unsupported input visible in single-line
 // comments so an editor can show exactly what still needs manual translation.
@@ -40,22 +41,33 @@ function pathOf(id: string) {
   )
 }
 
-export function toFSH(sd: any, profiles: any[]): string {
-  return serialize([sd], profiles)
+export function toFSH(sd: any, profiles: any[], dependencies: Obj = {}): string {
+  return serialize([sd], profiles, dependencies)
 }
 
-export function projectFSH(profiles: Obj[]): string {
-  return serialize(profiles, profiles)
+export function projectFSH(profiles: Obj[], dependencies: Obj = {}): string {
+  return serialize(
+    profiles.filter((p) => !Object.hasOwn(dependencies, p.url)),
+    profiles,
+    dependencies
+  )
 }
 
 // Invariant declarations share a namespace across the whole FSH input.
-function serialize(selected: Obj[], profiles: Obj[]) {
+function serialize(selected: Obj[], profiles: Obj[], dependencies: Obj) {
+  const release = releaseOf([...selected, ...profiles])
   const invariants = new Map<string, string>()
-  const definitions = selected.map((sd) => definition(sd, profiles, invariants))
+  const definitions = selected.map((sd) => definition(sd, profiles, invariants, release, dependencies))
   return [...definitions, ...invariants.values()].join('\n\n') + '\n'
 }
 
-function definition(sd: Obj, profiles: Obj[], invariants: Map<string, string>) {
+function definition(
+  sd: Obj,
+  profiles: Obj[],
+  invariants: Map<string, string>,
+  release: Release,
+  dependencies: Obj
+) {
   const lines: string[] = []
   const emit = (line: string) => lines.push(line)
   const unsupported = (key: string, value: unknown) =>
@@ -71,7 +83,11 @@ function definition(sd: Obj, profiles: Obj[], invariants: Map<string, string>) {
   }
   function ref(url: string) {
     const known = local(url)
-    return known ? nameOf(known) : core.exec(url.replace(/\|4\.0\.1$/, ''))?.[1] ?? url
+    // Retain the imported definition for inherited slice lookup, but refer
+    // to package resources by their original canonical URL in FSH.
+    if (known && Object.hasOwn(dependencies, known.url)) return known.url
+    const canonical = url.endsWith('|' + release) ? url.split('|')[0] : url
+    return known ? nameOf(known) : core.exec(canonical)?.[1] ?? url
   }
 
   const extension = sd.type === 'Extension'
@@ -98,6 +114,7 @@ function definition(sd: Obj, profiles: Obj[], invariants: Map<string, string>) {
     }
     if (contexts.length) emit('Context: ' + contexts.join(', '))
   }
+  if (release !== '4.0.1') emit('* ^fhirVersion = #' + release)
   if (token(parent) && parent.includes('|') && ref(parent) !== parent)
     emit('* ^baseDefinition = ' + quote(parent))
   const metadata = [
@@ -116,6 +133,23 @@ function definition(sd: Obj, profiles: Obj[], invariants: Map<string, string>) {
     const value = literal(sd[key], key === 'status')
     if (value != null) emit('* ^' + key + ' = ' + value)
     else unsupported(key, sd[key])
+  }
+  // R5 and R6 extension profiles carry type characteristics on the SD itself.
+  // Preserve simple code-valued metadata through an explicit caret assignment.
+  if (
+    release !== '4.0.1' &&
+    Array.isArray(sd.extension) &&
+    sd.extension.length &&
+    sd.extension.every(
+      (item) =>
+        typeof item?.url === 'string' && typeof item.valueCode === 'string' && Object.keys(item).length === 2
+    )
+  ) {
+    sd.extension.forEach((item, index) => {
+      emit('* ^extension[' + index + '].url = ' + quote(item.url))
+      emit('* ^extension[' + index + '].valueCode = ' + code(item.valueCode))
+    })
+    metadata.push('extension')
   }
   extras(
     sd,
@@ -138,7 +172,6 @@ function definition(sd: Obj, profiles: Obj[], invariants: Map<string, string>) {
     'StructureDefinition'
   )
   if (sd.derivation && sd.derivation !== 'constraint') unsupported('derivation', sd.derivation)
-  if (sd.fhirVersion && sd.fhirVersion !== '4.0.1') unsupported('fhirVersion', sd.fhirVersion)
   if (sd.differential) extras(sd.differential, ['element'], 'differential')
   if (!sd.differential?.element)
     emit('// No differential elements supplied. Snapshot rules are not exported.')
@@ -220,7 +253,7 @@ function definition(sd: Obj, profiles: Obj[], invariants: Map<string, string>) {
       }
       if (!token(t.code) || ![...profiles, ...targets].every(token)) {
         unsupported(id + '.type', t)
-      } else if (targets.length && ['Reference', 'canonical'].includes(t.code)) {
+      } else if (targets.length && ['Reference', 'canonical', 'CodeableReference'].includes(t.code)) {
         options.push(t.code + '(' + targets.map(ref).join(' or ') + ')')
         if (profiles.length) unsupported(id + '.type.profile', profiles)
       } else if (targets.length) unsupported(id + '.type', t)
@@ -322,7 +355,9 @@ function definition(sd: Obj, profiles: Obj[], invariants: Map<string, string>) {
         const choice = path.endsWith('[x]')
         if (choice) rule('^' + key + ' = ' + simple)
         else rule('= ' + simple + (key.startsWith('fixed') ? ' (exactly)' : ''))
-      } else if (/^(fixed|pattern)(Coding|CodeableConcept|Quantity|Identifier|Reference)$/.test(key)) {
+      } else if (
+        /^(fixed|pattern)(Coding|CodeableConcept|CodeableReference|Quantity|Identifier|Reference)$/.test(key)
+      ) {
         const rules = complexValue(key, value)
         if (rules) rules.forEach(rule)
         else unsupported(id + '.' + key, value)

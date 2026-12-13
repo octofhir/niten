@@ -1,9 +1,11 @@
+import { fhirVersion, release, packageName } from './activeRelease'
 import { createSignal, createMemo, For, Show } from 'solid-js'
 import { render } from '@solidjs/web'
 import { I } from './icons'
 import {
   sd,
   all,
+  authored,
   url,
   tabs,
   setTabs,
@@ -82,7 +84,10 @@ function Header() {
         Clinical Core
         <I n="ChevronDown" s={13} />
       </button>
-      <span class="version">R4</span>
+      <button class="version" title="Switch FHIR release" onClick={() => show('FHIR release')}>
+        {release}
+        <I n="ChevronDown" s={11} />
+      </button>
       <div class="spacer" />
       <SaveButton />
       <div class="history">
@@ -193,6 +198,9 @@ function Explorer() {
           Explorer
         </button>
         <div class="spacer" />
+        <button title="Browse packages" onClick={() => show('Packages')}>
+          <I n="Package" s={15} />
+        </button>
         <button title="Import" onClick={() => show('Import')}>
           <I n="Upload" s={15} />
         </button>
@@ -202,7 +210,7 @@ function Explorer() {
       </div>
       <Show when={project()}>
         <div class="files">
-          <For each={all()} keyed={(p) => p.url}>
+          <For each={authored()} keyed={(p) => p.url}>
             {(p) => (
               <button class={sd().url === p().url ? 'file chosen' : 'file'} onClick={() => focusProfile(p())}>
                 <span class={p().type === 'Extension' ? 'gold' : 'violet'}>
@@ -409,7 +417,7 @@ function App() {
         </span>
         <span>
           <I n="Package" s={13} />
-          hl7.fhir.r4.core · 4.0.1
+          {packageName} · {fhirVersion}
         </span>
         <div class="spacer" />
         <span>{entries(active()).length} overrides</span>

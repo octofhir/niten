@@ -1,4 +1,14 @@
-# Authoring R4 rules in Niten
+# Authoring rules in Niten
+
+## Installed packages
+
+1. Install a compatible implementation guide with [Canonical Manager](https://github.com/octofhir/canonical-manager) or populate the standard FHIR cache. For example, use `octofhir-fcm install hl7.fhir.us.core@7.0.0` for R4. The local browser reads unpacked packages in the FHIR and Canonical Manager caches. It never fetches a URL from a profile.
+2. Choose the release in the header and open **Explorer → Browse packages**. Select the package version, search for `USCorePatientProfile` and expand the differential to inspect the rules. Review warnings about unavailable dependencies or terminology.
+3. Enter a child name such as `RegionalPatient` and a canonical URL under your own domain. Choose **Create child**. Select `Patient.name` to see the inherited minimum. Set a stricter rule on `Patient.birthDate` and validate a synthetic example.
+4. Open **Profile → View source** to inspect pinned parents. **Export → Workspace** preserves the read-only differentials, package versions and linked terminology. The definitions bundle and project FSH contain only authored profiles. When distributing these, supply the external dependencies separately.
+
+The browser supports resource constraints and extensions with differentials. It follows the parent chain, with one definition per canonical URL. Resolve conflicting versions before merging projects. Missing parents block creation. Other referenced profiles and external terminology may require separate imports. The linked terminology budget is 1 MiB. A successful local check does not establish full IG conformance.
+
 
 Use synthetic examples. The local SQLite database stores your [workspace and revision history](storage.md). Back it up with **Export → Workspace**. Importing that JSON replaces the definitions, examples and terminology together. Undo restores the previous workspace.
 
@@ -19,17 +29,17 @@ node cli/niten.mjs inspect < niten-input.json
    home | Home visit
    ```
 
-4. Choose **Create**. Niten adds an R4 ValueSet with explicit codes to the workspace and selects it in the binding editor. Choose the strength and apply the binding. Cancelling the binding keeps the new ValueSet.
+4. Choose **Create**. Niten adds a ValueSet with explicit codes to the workspace and selects it in the binding editor. Choose the strength and apply the binding. Cancelling the binding keeps the new ValueSet.
 
 You can also choose an existing workspace ValueSet or enter a canonical URL with an optional `|version`. A derived binding cannot weaken the inherited strength.
 
 ## Import and inspect terminology
 
-Open **Workspace → Terminology → Import JSON**. Paste or select an R4 CodeSystem with concepts, a ValueSet with an expansion or composition, or a Bundle of those resources. Use the general **Import** dialog for mixed bundles containing profiles. The workspace stores one resource per type and canonical URL.
+Open **Workspace → Terminology → Import JSON**. Paste or select a CodeSystem with concepts, a ValueSet with an expansion or composition, or a Bundle of those resources. Use the general **Import** dialog for mixed bundles containing profiles. The workspace stores one resource per type and canonical URL.
 
 Expand a resource to preview its first five explicit codes or download the original JSON. The preview includes nested concepts and expansion entries. It does not calculate membership. References, filters and exclusions depend on the validation engine, complete code systems and locally available referenced sets. Removing a resource leaves canonical references in place.
 
-**Terminology server** starts in local-only mode. The public R4 preset and custom servers require **Apply**. For sets unavailable locally, validation can send the code, system, ValueSet URL and version to that server. Use HTTPS for remote hosts. HTTP is available on localhost, 127.0.0.1 and [::1]. Omit credentials, query parameters and fragments. Reload to return to local-only mode. Server selection stays out of workspace backups.
+**Terminology server** starts in local-only mode. The public R4 and R5 presets and custom servers require **Apply**. For sets unavailable locally, validation can send the code, system, ValueSet URL and version to that server. Use HTTPS for remote hosts. HTTP is available on localhost, 127.0.0.1 and [::1]. Omit credentials, query parameters and fragments. Reload to return to local-only mode. Server selection stays out of workspace backups.
 
 ## Edit a constraint
 

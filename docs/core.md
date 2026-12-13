@@ -1,4 +1,14 @@
-# FHIR R4 base definitions
+# FHIR base definitions
+
+| Release | HL7 package | Definitions | Snapshot elements |
+| --- | --- | ---: | ---: |
+| R4 | `hl7.fhir.r4.core#4.0.1` | 209 | 7,675 |
+| R5 | `hl7.fhir.r5.core#5.0.0` | 231 | 9,555 |
+| R6 preview | `hl7.fhir.r6.core#6.0.0-ballot5` | 203 | 8,250 |
+
+The browser loads only the selected projection. Both generation scripts below accept the corresponding unpacked package path. R5 and R6 use `src/core-r5.json` and `src/core-r6.json`, with matching terminology in the Rust worker. The preliminary R6 package includes seven definitions still marked ballot4. See the explicit allowlist in the generator.
+
+## R4 catalogue
 
 Niten builds [the catalogue](../src/core.json) from the local
 [`hl7.fhir.r4.core` package, version 4.0.1](https://hl7.org/fhir/R4/).

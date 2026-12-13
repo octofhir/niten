@@ -3,14 +3,20 @@ export type Element = Record<string, any>
 export const HL7 = 'http://hl7.org/fhir/StructureDefinition/'
 export const canonical = 'https://example.org/fhir/StructureDefinition/'
 export const slug = (s: string) => s.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase()
-export function profile(name: string, type: string, base = HL7 + type, url = canonical + slug(name)): SD {
+export function profile(
+  name: string,
+  type: string,
+  base = HL7 + type,
+  url = canonical + slug(name),
+  fhirVersion = '4.0.1'
+): SD {
   return {
     resourceType: 'StructureDefinition',
     id: slug(name),
     url,
     name,
     status: 'draft',
-    fhirVersion: '4.0.1',
+    fhirVersion,
     kind: type === 'Extension' ? 'complex-type' : 'resource',
     abstract: false,
     type,
@@ -36,8 +42,8 @@ export function setRule(sd: SD, id: string, delta: Element) {
   } else if (!previous) entries(sd).push(el)
   delete sd.snapshot
 }
-export function extension(name: string, code: string, context: string, url?: string) {
-  const ex = profile(name, 'Extension', undefined, url)
+export function extension(name: string, code: string, context: string, url?: string, fhirVersion = '4.0.1') {
+  const ex = profile(name, 'Extension', undefined, url, fhirVersion)
   ex.context = [{ type: 'element', expression: context }]
   setRule(ex, 'Extension.extension', { max: '0' })
   setRule(ex, 'Extension.url', { fixedUri: ex.url })
@@ -74,22 +80,22 @@ export function slice(
   })
   return key
 }
-export function starter() {
-  const p = profile('CorePatient', 'Patient')
+export function starter(fhirVersion = '4.0.1') {
+  const p = profile('CorePatient', 'Patient', undefined, undefined, fhirVersion)
   p.title = 'Core Patient'
   p.description = 'Core demographics for clinical exchange.'
   setRule(p, 'Patient.identifier', { min: 1, mustSupport: true })
   setRule(p, 'Patient.name', { min: 1, mustSupport: true, short: 'Patient’s legal or preferred name' })
   setRule(p, 'Patient.birthDate', { mustSupport: true })
   setRule(p, 'Patient.gender', { mustSupport: true })
-  const o = profile('VitalSigns', 'Observation')
+  const o = profile('VitalSigns', 'Observation', undefined, undefined, fhirVersion)
   setRule(o, 'Observation.subject', {
     min: 1,
     mustSupport: true,
     type: [{ code: 'Reference', targetProfile: [p.url] }],
   })
   setRule(o, 'Observation.effective[x]', { min: 1, type: [{ code: 'dateTime' }] })
-  return [p, o, extension('PatientAlias', 'string', 'Patient')]
+  return [p, o, extension('PatientAlias', 'string', 'Patient', undefined, fhirVersion)]
 }
 export function defaults(type: string) {
   const sample =
@@ -310,7 +316,7 @@ function targetAllowed(target: string, allowed: string[], profiles: SD[]) {
   if (matches(target)) return true
   const known = resolveProfile(target, profiles)
   // An external canonical may narrow an allowed type. Only report conflicts
-  // we can establish from the loaded profiles and R4 resource names.
+  // we can establish from the loaded profiles and resource names.
   if (!known) return !target.startsWith(HL7)
   return lineage(known, profiles).some((p) => matches(p.url) || matches(p.baseDefinition))
 }
@@ -319,7 +325,7 @@ export function problems(sd: SD, m: ReturnType<typeof model>) {
   const issues: { id: string; message: string }[] = []
   const report = (id: string, message: string) => issues.push({ id, message })
   const root = m.chain[0]
-  if (![HL7 + sd.type, HL7 + sd.type + '|4.0.1'].includes(root.baseDefinition))
+  if (![HL7 + sd.type, HL7 + sd.type + '|' + (root.fhirVersion ?? '4.0.1')].includes(root.baseDefinition))
     report(sd.type, 'Missing parent profile or version: ' + root.baseDefinition)
   if (m.chain.some((p) => p.type !== sd.type))
     report(sd.type, 'Parent profile has a different resource type.')
@@ -359,7 +365,9 @@ export function problems(sd: SD, m: ReturnType<typeof model>) {
     if (
       e.binding &&
       !full.type?.some((t) =>
-        ['code', 'Coding', 'CodeableConcept', 'Quantity', 'string', 'uri'].includes(t.code)
+        ['code', 'Coding', 'CodeableConcept', 'CodeableReference', 'Quantity', 'string', 'uri'].includes(
+          t.code
+        )
       )
     )
       issue('Select a coded element for the value set binding.')

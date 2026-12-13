@@ -40,3 +40,5 @@ jobs:
           python tests/persistence.py
           python tests/agent_review.py
           python tests/validation.py
+          python tests/releases.py
+          python tests/packages.py

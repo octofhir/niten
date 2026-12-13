@@ -3,15 +3,26 @@ name = "niten-engine"
 version = "0.1.0"
 edition = "2024"
 publish = false
+default-run = "niten-engine"
+
+[features]
+default = ["packages"]
+packages = ["dep:octofhir-canonical-core"]
+
+[[bin]]
+name = "niten-packages"
+path = "src/bin/niten-packages.rs"
+required-features = ["packages"]
 
 [dependencies]
+octofhir-canonical-core = { version = "=0.2.15", default-features = false, optional = true }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
 tokio = { version = "1", features = ["rt", "time", "net"] }
 octofhir-fhirpath = { version = "=0.5.12", default-features = false }
 async-trait = "0.1"
 octofhir-fhir-model = { version = "=0.1.19", default-features = false }
 term-squid-core = { git = "https://github.com/octofhir/term-squid.git", rev = "00f491a96af688a63f86d633d37d06cfaea5042f" }
-octofhir-fhirschema = { git = "https://github.com/octofhir/fhirschema-rs.git", rev = "888393ec5648323e3046dca57902776605903a0f", default-features = false }
+octofhir-fhirschema = { git = "https://github.com/octofhir/fhirschema-rs.git", rev = "d7063fade53d72beac50a1907dac83e4b89aadfa", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 

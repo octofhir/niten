@@ -1,8 +1,10 @@
+import { release } from './activeRelease'
 import { createMemo, For, Show } from 'solid-js'
 import { I } from './icons'
 import {
   sd,
   all,
+  work,
   tree,
   base,
   element,
@@ -37,7 +39,7 @@ const card = (e: any) => (e?.min ?? 0) + '..' + (e?.max ?? '*')
 const typeNames = (e: any) => (e?.type || []).map((t) => t.code)
 export const textFor = (f: string) =>
   f === 'FSH'
-    ? toFSH(active(), all())
+    ? toFSH(active(), all(), work().dependencies)
     : JSON.stringify(f === 'SD JSON' ? active() : results()?.schema, null, 2) ||
       results()?.error ||
       'Compiling schema…'
@@ -157,6 +159,34 @@ export function Preview() {
   )
 }
 const changed = (k: string) => Object.hasOwn(own(), k)
+function RuleSources() {
+  const layers = createMemo(() =>
+    tree().chain.flatMap((p) => {
+      const rule = entries(p).find((e) => e.id === key())
+      if (!rule) return []
+      const { id, path, ...values } = rule
+      if (!Object.keys(values).length) return []
+      const pin = work().dependencies?.[p.url]
+      return [{ profile: p.name, source: pin ? pin.name + '#' + pin.version : p.url, values }]
+    })
+  )
+  return (
+    <Show when={layers().length}>
+      <details class="source-rules trace">
+        <summary>Rule sources · {layers().length}</summary>
+        <For each={layers()}>
+          {(row) => (
+            <section>
+              <strong>{row.profile}</strong>
+              <p>{row.source}</p>
+              <pre>{JSON.stringify(row.values, null, 2)}</pre>
+            </section>
+          )}
+        </For>
+      </details>
+    </Show>
+  )
+}
 function Rules() {
   const limit = (n: string, v: string, el: HTMLInputElement) => {
     const max = v === '*' ? Infinity : Number(v)
@@ -179,6 +209,7 @@ function Rules() {
           <I n="GitBranch" s={13} /> Extends {tree().chain.at(-2)?.name} · {card(base())}{' '}
           {base().mustSupport ? ' · Must Support' : ''}
         </div>
+        <RuleSources />
       </Show>
       <div class="subheading">
         <I n="SlidersHorizontal" s={15} />
@@ -234,7 +265,12 @@ function Rules() {
       <div class="subheading">
         <I n="Layers" s={15} />
         Data type <span class="spacer" />
-        <Show when={typeNames(base()).length > 1 || typeNames(element()).includes('Reference')}>
+        <Show
+          when={
+            typeNames(base()).length > 1 ||
+            typeNames(element()).some((t) => ['Reference', 'CodeableReference'].includes(t))
+          }
+        >
           <button class="link" onClick={() => show('Restrict types')}>
             Restrict types
           </button>
@@ -295,6 +331,7 @@ function Rules() {
   )
 }
 function Metadata() {
+  const source = () => work().dependencies?.[sd().baseDefinition.split('|')[0]]
   return (
     <>
       <div class="subheading">
@@ -349,6 +386,11 @@ function Metadata() {
         Extends
         <input readonly value={sd().baseDefinition} />
       </label>
+      <Show when={source()}>
+        <button class="link" onClick={() => show('Package source')}>
+          <I n="Package" s={14} /> {source()?.name}#{source()?.version} · View source
+        </button>
+      </Show>
     </>
   )
 }
@@ -375,7 +417,9 @@ function Special() {
         </Show>
         <Show
           when={typeNames(element()).some((t) =>
-            ['code', 'Coding', 'CodeableConcept', 'Quantity', 'string', 'uri'].includes(t)
+            ['code', 'Coding', 'CodeableConcept', 'CodeableReference', 'Quantity', 'string', 'uri'].includes(
+              t
+            )
           )}
           fallback={<p class="empty">Select a coded element to add a binding.</p>}
         >
@@ -636,7 +680,9 @@ export function Bottom() {
           </Show>
           <div class="note">
             {results()?.error ||
-              (!results() ? 'Running Rust validator…' : 'R4 structure · FHIRPath · Required bindings')}
+              (!results()
+                ? 'Running Rust validator…'
+                : release + ' structure · FHIRPath · Required bindings')}
           </div>
           <button class="link" onClick={() => show('Terminology')}>
             {txServer() ? 'Local + ' + txServer() : 'Local terminology'}

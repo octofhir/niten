@@ -23,6 +23,10 @@ python3 tests/author.py
 python3 tests/validation.py
 python3 tests/agent_review.py
 python3 tests/persistence.py
+python3 tests/releases.py
+python3 tests/packages.py
+# Optional with hl7.fhir.us.core#7.0.0 installed
+NITEN_US_CORE=1 python3 tests/packages.py
 ```
 
 Browser suites start isolated loopback servers with disposable SQLite files under `.evidence`. Install Python Playwright with Chromium. The editor suite also needs the optional FSH importer.

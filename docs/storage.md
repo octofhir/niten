@@ -29,4 +29,4 @@ Set `NITEN_DB` before starting the server to choose another database. Use a diff
 PORT=4640 NITEN_DB="$HOME/.niten/sandbox.sqlite" npm start
 ```
 
-The default file is `~/.niten/workspace.sqlite`. Keep it outside served directories. Use JSON export to move a live project. Copying just the main file while SQLite is open can miss recent writes still in its WAL. The CLI and MCP operate on the JSON supplied by the caller and never read this database.
+The default R4 file is `~/.niten/workspace.sqlite`. R5 and R6 append `.r5.sqlite` and `.r6.sqlite` to this path or to the configured database path. Each has its own history and browser recovery keys. Keep it outside served directories. Use JSON export to move a live project. Copying just the main file while SQLite is open can miss recent writes still in its WAL. The CLI and MCP operate on the JSON supplied by the caller and never read this database.

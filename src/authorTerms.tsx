@@ -100,7 +100,7 @@ export function validateTerms(input: SD[], existing: SD[] = []) {
   if (!Array.isArray(input)) throw Error('Expected a list of terminology resources.')
   const seen = new Set(existing.map((t) => t.resourceType + '|' + t.url))
   for (const r of input) {
-    if (!isTerm(r)) throw Error('Use R4 ValueSet and CodeSystem resources.')
+    if (!isTerm(r)) throw Error('Use FHIR ValueSet and CodeSystem resources.')
     if (['url', 'title', 'id', 'name', 'version'].some((f) => r[f] != null && typeof r[f] !== 'string'))
       throw Error('Invalid terminology metadata.')
     checkUrl(r.url)

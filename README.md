@@ -2,7 +2,7 @@
   <img src="public/apple-touch-icon.png" width="76" alt="">
 </p>
 <h1 align="center">Niten</h1>
-<p align="center"><strong>A local FHIR R4 profile editor for people and agents</strong></p>
+<p align="center"><strong>A local FHIR profile editor for people and agents</strong></p>
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
   <a href="#try-the-demo">Demo</a> ·
@@ -29,9 +29,15 @@ Open [127.0.0.1:4638](http://127.0.0.1:4638/). The Solid 2 editor talks to a Rus
 
 **Use synthetic data.** Niten saves committed edits to a local SQLite database at `~/.niten/workspace.sqlite`. The first launch after an upgrade can import your existing browser workspace. Click **Saved in SQLite** or **Clinical Core → Version history** to restore a revision. [Saving, conflicts and recovery](docs/storage.md)
 
+## Start from a published profile
+
+Choose **R4**, **R5** or **R6** in the header. Each release has its own project, revision history and offline terminology. R6 targets the preliminary **6.0.0-ballot5** package. Switching releases leaves existing projects in place.
+
+Open **Explorer → Browse packages**, choose an installed implementation guide and search by name, resource type or canonical URL. Inspect inherited rules, then create a child with its own canonical URL. The workspace keeps the source differentials and package versions so you can reopen it offline. [Package workflow and limits](docs/authoring.md#installed-packages)
+
 ## Try the demo
 
-Save a copy with **Export → Workspace** first. All tabs connected to this server share the same database. Choose **Clinical Core → Import** and open [device-reading.json](examples/device-reading.json). A workspace import replaces the current project. Choose **Validate**, then click a diagnostic path to open the corresponding rule.
+Select R4. Save a copy with **Export → Workspace** first. All tabs connected to this server share the same database. Choose **Clinical Core → Import** and open [device-reading.json](examples/device-reading.json). A workspace import replaces the current project. Choose **Validate**, then click a diagnostic path to open the corresponding rule.
 
 | Example | Expected result | What to try |
 | --- | --- | --- |
@@ -51,9 +57,9 @@ The project includes its own CodeSystem and ValueSet. All four checks run offlin
 | Edit a FHIRPath invariant or bind a local ValueSet | [Rules and terminology](docs/authoring.md#bind-a-local-list-of-codes) |
 | Compile FSH, edit the differential and export related definitions | [FSH round trip](docs/roundtrip.md) |
 
-Preview **FSH**, **StructureDefinition JSON** or **FHIRSchema** as you work. Keep workspace JSON for examples and terminology. Store parent schemas and the matching R4 catalogue alongside exported FHIRSchema files.
+Preview **FSH**, **StructureDefinition JSON** or **FHIRSchema** as you work. Keep workspace JSON for examples and terminology. Store parent schemas and the matching release catalogue alongside exported FHIRSchema files.
 
-For optional FSH import, install `fsh-sushi@3.16.5` locally or globally with pnpm and cache `hl7.fhir.r4.core#4.0.1` in `~/.fhir/packages`. Include custom parents and referenced extensions together. Import terminology separately as FHIR JSON.
+For optional FSH import, install `fsh-sushi@3.16.5` locally or globally with pnpm and cache the matching [core package](docs/core.md) in `~/.fhir/packages`. Include custom parents and referenced extensions together. Import terminology separately as FHIR JSON.
 
 ## Work with an agent
 
@@ -69,11 +75,11 @@ Run `node cli/niten.mjs check-project` with a JSON object containing `workspace`
 ## Validation
 
 - **OctoFHIR FHIRSchema** checks structure and required bindings. **OctoFHIR FHIRPath** evaluates invariants against examples. Warning rules remain visible without failing an example.
-- **TermSquid Core** evaluates local compositions. Required bindings and `memberOf()` share the [R4 catalogue](docs/core.md#terminology-projection) and workspace terminology. An unavailable set gives an incomplete check. Other binding strengths are preserved for export.
-- **Terminology → Terminology server** enables an optional R4 fallback at `https://tx.fhir.org/r4` or a custom base URL. Automatic checks can send a code, system, ValueSet URL and version via `ValueSet/$validate-code`. Expressions can derive codes from arbitrary example text. Use trusted profiles only. Reloading restores local-only mode. CLI validation stays offline.
+- **TermSquid Core** evaluates local compositions. Required bindings and `memberOf()` share the [release catalogue](docs/core.md#terminology-projection) and workspace terminology. An unavailable set gives an incomplete check. Other binding strengths are preserved for export.
+- **Terminology → Terminology server** enables an optional fallback at `https://tx.fhir.org/r4` or `https://tx.fhir.org/r5` for the matching release or a custom base URL. Automatic checks can send a code, system, ValueSet URL and version via `ValueSet/$validate-code`. Expressions can derive codes from arbitrary example text. Use trusted profiles only. Reloading restores local-only mode. CLI validation stays offline.
 
 ## Current limits
 
-Niten edits R4 resource differentials and simple extensions. The slice wizard supports one discriminator. Keep the original SD and FSH source for unsupported constructs, comments and macros. Niten does not generate snapshots, publish implementation guides or resolve external references.
+Niten edits resource differentials and simple extensions. The slice wizard supports one discriminator. Keep the original SD and FSH source for unsupported constructs, comments and macros. Niten does not generate snapshots, publish implementation guides or resolve external references.
 
 The Rust worker pins the FHIRSchema and TermSquid revisions in Cargo.lock. See [development](docs/development.md) for local overrides and regression checks. Use an independent conformance check before publishing profiles. This development server has no multi-user authentication or clinical data controls.

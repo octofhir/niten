@@ -4,26 +4,45 @@ import { fileURLToPath } from 'node:url'
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { releases, releaseOf } from './src/releases.ts'
 import { openStore } from './storage.mjs'
 process.chdir(fileURLToPath(new URL('.', import.meta.url)))
 const port = Number(process.env.PORT || 4638)
 const host = '127.0.0.1'
 const dbPath = process.env.NITEN_DB || join(homedir(), '.niten', 'workspace.sqlite')
-let database
-function store() {
-  if (!database) database = openStore(dbPath)
-  return database
+const databases = new Map()
+function store(payload) {
+  const version = payload?.fhirVersion ?? '4.0.1'
+  if (typeof version !== 'string' || !Object.hasOwn(releases, version))
+    throw Object.assign(Error('Unknown release'), { code: 'invalid' })
+  const tag = releases[version]
+  if (!databases.has(tag))
+    databases.set(tag, openStore(tag === 'R4' ? dbPath : dbPath + '.' + tag.toLowerCase() + '.sqlite'))
+  return databases.get(tag)
 }
 const actions = new Map([
-  ['/api/workspace/read', () => store().read()],
-  ['/api/workspace/save', (payload) => store().save(payload)],
-  ['/api/workspace/history', () => store().history()],
-  ['/api/workspace/restore', (payload) => store().restore(payload)],
+  ['/api/workspace/read', (p) => store(p).read()],
+  [
+    '/api/workspace/save',
+    (p) => {
+      if (
+        !Array.isArray(p?.workspace?.profiles) ||
+        releaseOf(p.workspace.profiles) !== (p.fhirVersion ?? '4.0.1')
+      )
+        throw Object.assign(Error('Workspace release mismatch.'), { code: 'invalid' })
+      return store(p).save(p)
+    },
+  ],
+  ['/api/workspace/history', (p) => store(p).history()],
+  ['/api/workspace/restore', (p) => store(p).restore(p)],
 ])
-const importer = `let s='';process.stdin.setEncoding('utf8');process.stdin.on('data',c=>s+=c);process.stdin.on('end',async()=>{ const send=x=>process.stdout.write(JSON.stringify(x));console.log=console.warn=console.info=()=>{};try{send({profiles:await require('./import-fsh.cjs')(JSON.parse(s).source)})}catch(e){send({error:e.message})}})`
+const importer = `let s='';process.stdin.setEncoding('utf8');process.stdin.on('data',c=>s+=c);process.stdin.on('end',async()=>{ const send=x=>process.stdout.write(JSON.stringify(x));console.log=console.warn=console.info=()=>{};try{const {source,fhirVersion}=JSON.parse(s);const warnings=[];send({profiles:await require('./import-fsh.cjs')(source,w=>warnings.push(w),fhirVersion),warnings})}catch(e){send({error:e.message})}})`
 function run(route, input) {
   const importing = route === '/api/fsh'
-  const bin = process.env.NITEN_ENGINE || 'engine/target/debug/niten-engine'
+  const bin =
+    route === '/api/packages'
+      ? process.env.NITEN_PACKAGES || 'engine/target/debug/niten-packages'
+      : process.env.NITEN_ENGINE || 'engine/target/debug/niten-engine'
   if (!importing && !existsSync(bin))
     throw Error('Build the Rust engine with cargo build --locked --manifest-path engine/Cargo.toml')
   return new Promise((ok, bad) => {
@@ -67,7 +86,7 @@ const server = await createServer({
       configureServer(vite) {
         vite.middlewares.use(async (req, res, next) => {
           const action = actions.get(req.url)
-          if (!action && !['/api/check', '/api/fsh'].includes(req.url)) return next()
+          if (!action && !['/api/check', '/api/fsh', '/api/packages'].includes(req.url)) return next()
           res.setHeader('content-type', 'application/json')
           res.setHeader('cache-control', 'no-store')
           try {
@@ -107,6 +126,6 @@ const server = await createServer({
     },
   ],
 })
-server.httpServer?.once('close', () => database?.close())
+server.httpServer?.once('close', () => databases.forEach((db) => db.close()))
 await server.listen()
 server.printUrls()

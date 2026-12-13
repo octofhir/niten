@@ -1014,7 +1014,6 @@ footer button {
   .check {
     padding-right: 5px;
   }
-  .version,
   .save {
     display: none;
   }
@@ -1262,3 +1261,26 @@ footer button {
 @media (max-width:1150px) {
   header .save.attention {display:flex;position:fixed;right:8px;bottom:3px;z-index:5;background:var(--panel);}
 }
+
+header .version { gap: 3px; color: var(--violet); }
+@media(max-width:620px){
+  header .version svg,header .workspace svg {display:none}
+  header .version{padding:3px 5px}
+  header{gap:4px}
+}
+@media(max-width:390px){
+  header .workspace { max-width:82px; overflow:hidden;}
+  header .border svg:not(.tx-switch svg) {display:none}
+}
+
+.modal.package-dialog {width:min(620px,94vw)}
+.package-list {max-height:38dvh}
+.package-list .lineitem {text-align:left;overflow-wrap:anywhere}
+.package-list small {margin-left:auto}
+.source-rules {border:1px solid var(--line);border-radius:7px;padding:10px;overflow-wrap:anywhere}
+.source-rules summary {cursor:pointer;font-weight:500}
+.source-rules details {font:12px/1.9 var(--mono)}
+.source-rules pre {white-space:pre-wrap;max-height:220px;overflow:auto}
+.trace {margin:10px 0;color:#c1c1d3;font-size:12px}
+.trace section {display:block;margin-top:12px}
+.trace pre {font:11px/1.65 var(--mono);background:#17181f;padding:8px;border-radius:4px}

@@ -1,3 +1,4 @@
+import { release } from './activeRelease'
 import { createMemo, createSignal, For, Show, untrack } from 'solid-js'
 import { I } from './icons'
 import { type SD, entries, slug } from './model'
@@ -25,7 +26,7 @@ const library = 'Terminology'
 const create = 'New value set'
 const upload = 'Import terminology'
 const server = 'Terminology server'
-const preset = 'https://tx.fhir.org/r4'
+const preset = release === 'R6' ? '' : 'https://tx.fhir.org/' + release.toLowerCase()
 const serverMode = () => (!txServer() ? 'local' : txServer() === preset ? 'preset' : 'custom')
 
 function serverUrl(form: FormData) {
@@ -49,8 +50,10 @@ function ServerFields() {
         Validation mode
         <select name="mode" value={mode()} onChange={(e) => change(e.currentTarget.value)}>
           <option value="local">Local only</option>
-          <option value="preset">Local + https://tx.fhir.org/r4</option>
-          <option value="custom">Local + custom R4 server</option>
+          <Show when={preset}>
+            <option value="preset">Local + {preset}</option>
+          </Show>
+          <option value="custom">Local + custom {release} server</option>
         </select>
       </label>
       <Show when={mode() === 'custom'}>
@@ -426,7 +429,9 @@ export function AuthorDialog(props: { title: string }) {
             <ServerFields />
           </Show>
           <Show when={page() === library}>
-            <p>Local R4 ValueSets and CodeSystems. Import codes or an expansion to use them offline.</p>
+            <p>
+              Local {release} ValueSets and CodeSystems. Import codes or an expansion to use them offline.
+            </p>
             <button class="lineitem" type="button" aria-label="Terminology server" onClick={() => go(server)}>
               <I n="Settings2" /> Terminology server
               <span class="spacer" />
@@ -480,7 +485,7 @@ export function AuthorDialog(props: { title: string }) {
                 onInput={(e) => source(e.currentTarget.value)}
                 rows={10}
                 spellcheck={false}
-                placeholder="Paste R4 JSON"
+                placeholder={'Paste ' + release + ' JSON'}
                 required
               />
             </label>
