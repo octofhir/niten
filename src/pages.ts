@@ -94,3 +94,16 @@ export function pageBlocks(body: string) {
     })
     .filter((b) => b.text.trim())
 }
+
+// Only page slugs and known canonicals can become links. Never use authored text as an href.
+export function inlineParts(text: string) {
+  const parts: { text: string; target?: string }[] = []
+  let offset = 0
+  for (const match of text.matchAll(/\[\[((?:page|resource):[^\]\r\n]*)\]\]/g)) {
+    if (match.index > offset) parts.push({ text: text.slice(offset, match.index) })
+    parts.push({ text: match[0], target: match[1] })
+    offset = match.index + match[0].length
+  }
+  if (offset < text.length) parts.push({ text: text.slice(offset) })
+  return parts
+}

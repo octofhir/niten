@@ -1,10 +1,15 @@
 import { createSignal, For, Show } from 'solid-js'
-import { afterBranch, movePage, pageBlocks, type GuidePage } from './pages'
+import { afterBranch, movePage, pageBlocks, inlineParts, type GuidePage } from './pages'
 import { I } from './icons'
 
-export function PageEditor(props: { pages: GuidePage[]; change: (pages: GuidePage[]) => void }) {
+export function PageEditor(props: {
+  resources: Record<string, any>[]
+  pages: GuidePage[]
+  change: (pages: GuidePage[]) => void
+}) {
   const [index, setIndex] = createSignal(0)
   function select(i: number) {
+    inspect(null)
     setIndex(i)
     requestAnimationFrame(() =>
       document.querySelector('.ig-tree [aria-current=page]')?.scrollIntoView({ block: 'nearest' })
@@ -24,6 +29,34 @@ export function PageEditor(props: { pages: GuidePage[]; change: (pages: GuidePag
     update({ body: text.slice(0, from) + line + text.slice(end) })
     editor.focus()
     requestAnimationFrame(() => editor.setSelectionRange(from + line.length, from + line.length))
+  }
+  function insert(target: string) {
+    const start = editor.selectionStart
+    const link = '[[' + target + ']]'
+    update({ body: editor.value.slice(0, start) + link + editor.value.slice(editor.selectionEnd) })
+    editor.focus()
+    requestAnimationFrame(() => editor.setSelectionRange(start + link.length, start + link.length))
+  }
+  const [artifact, inspect] = createSignal<Record<string, any> | null>(null)
+  function reference(target: string) {
+    if (target.startsWith('page:')) {
+      const n = rows().findIndex((p) => 'page:' + p.slug === target)
+      if (n >= 0)
+        return (
+          <button type="button" class="ig-jump" onClick={() => select(n)}>
+            {rows()[n].title}
+          </button>
+        )
+    } else {
+      const resource = props.resources.find((r) => 'resource:' + r.url === target)
+      if (resource)
+        return (
+          <button type="button" class="ig-jump" onClick={() => inspect(resource)} title={resource.url}>
+            {resource.title || resource.name || resource.id || resource.url}
+          </button>
+        )
+    }
+    return <strong class="ig-broken">Missing · {target}</strong>
   }
   const [preview, read] = createSignal(false)
   const rows = () => props.pages
@@ -142,7 +175,10 @@ export function PageEditor(props: { pages: GuidePage[]; change: (pages: GuidePag
             <button
               type="button"
               aria-pressed={preview() ? 'true' : 'false'}
-              onClick={() => read(!preview())}
+              onClick={() => {
+                inspect(null)
+                read(!preview())
+              }}
             >
               {preview() ? 'Edit page' : 'Preview page'}
             </button>
@@ -152,7 +188,29 @@ export function PageEditor(props: { pages: GuidePage[]; change: (pages: GuidePag
             fallback={
               <article class="ig-preview scroll">
                 <h2>{page().title}</h2>
-                <For each={pageBlocks(page().body)}>{(b) => <div class={'ig-' + b.tag}>{b.text}</div>}</For>
+                <Show when={artifact()} keyed>
+                  {(r) => (
+                    <section class="ig-inspect">
+                      <strong>
+                        {r.resourceType} · {r.title || r.name || r.id}
+                      </strong>
+                      <code>{r.url}</code>
+                      <div>{r.description}</div>
+                      <button type="button" class="ig-jump" onClick={() => inspect(null)}>
+                        Close details
+                      </button>
+                    </section>
+                  )}
+                </Show>
+                <For each={pageBlocks(page().body)}>
+                  {(b) => (
+                    <div class={'ig-' + b.tag}>
+                      <For each={inlineParts(b.text)}>
+                        {(part) => <span>{part.target ? reference(part.target) : part.text}</span>}
+                      </For>
+                    </div>
+                  )}
+                </For>
               </article>
             }
           >
@@ -188,15 +246,45 @@ export function PageEditor(props: { pages: GuidePage[]; change: (pages: GuidePag
                 • List
               </button>
             </div>
+            <select
+              aria-label="Insert guide link"
+              onChange={(e) => {
+                const target = e.currentTarget.value
+                e.currentTarget.value = ''
+                if (target) insert(target)
+              }}
+            >
+              <option value="">Insert link to a page or artifact…</option>
+              <optgroup label="Pages">
+                <For each={rows()}>
+                  {(p) => (
+                    <option value={'page:' + p.slug}>
+                      {p.title} · {p.slug}
+                    </option>
+                  )}
+                </For>
+              </optgroup>
+              <optgroup label="Packaged artifacts">
+                <For each={props.resources}>
+                  {(r) => (
+                    <option value={'resource:' + r.url}>
+                      {r.resourceType} · {r.title || r.name || r.id || r.url}
+                    </option>
+                  )}
+                </For>
+              </optgroup>
+            </select>
             <textarea
               id="ig-content"
               ref={editor}
-              rows={10}
+              rows={8}
               value={page().body}
               placeholder="Describe how to implement this guide…"
               onInput={(e) => update({ body: e.currentTarget.value })}
             />
-            <small>Use #, ## or ### for headings and - for bullets. Each line starts a new block.</small>
+            <small>
+              Select terminology in Package settings to link it. Check package verifies all targets.
+            </small>
           </Show>
         </section>
       </Show>

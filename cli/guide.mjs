@@ -1,4 +1,5 @@
-import { pageTree } from './pages.mjs'
+import { guideSite } from './guideSite.mjs'
+import { pageTree, linkTargets } from './pages.mjs'
 import { terminologyWarnings } from './guideTerminology.mjs'
 import { guideHtml } from './guideHtml.mjs'
 import { spawnSync } from 'node:child_process'
@@ -17,7 +18,7 @@ const packer =
     )
   )
 export function buildGuide(w, core, fhirVersion, guide, format = 'tgz', examples = []) {
-  if (!['html', 'tgz', 'check'].includes(format)) throw Error('Choose html, check or tgz.')
+  if (!['html', 'site', 'tgz', 'check'].includes(format)) throw Error('Choose html, site, check or tgz.')
   const dependencies = resolvePackages(w, fhirVersion, guide)
   const { packageId, version, title, publisher, canonical, terminology = [], description } = guide
   const base = canonical.replace(/\/+$/, '')
@@ -75,7 +76,9 @@ export function buildGuide(w, core, fhirVersion, guide, format = 'tgz', examples
     })
   }
   if (examples.length) files['example/.index.json'] = { 'index-version': 1, files: exampleIndex }
-  const { page, contained } = pageTree(guide.pages, fhirVersion === '4.0.1')
+  const items = index.map((i) => files[i.filename])
+  const targets = linkTargets(guide.pages, items)
+  const { page, contained } = pageTree(guide.pages, fhirVersion === '4.0.1', targets)
   add({
     ...(contained && { contained }),
     resourceType: 'ImplementationGuide',
@@ -146,11 +149,16 @@ export function buildGuide(w, core, fhirVersion, guide, format = 'tgz', examples
     if (result.status !== 0) throw Error(result.stderr.toString().slice(0, 500) || 'Package build failed.')
     return result.stdout
   }
-  const bytes = format === 'html' ? Buffer.from(guideHtml(files, index, examples, guide.pages)) : archive()
+  const bytes =
+    format === 'site'
+      ? guideSite(files, items, examples, guide.pages, targets)
+      : format === 'html'
+      ? Buffer.from(guideHtml(files, index, examples, guide.pages))
+      : archive()
   if (bytes.length > 64 * 1024 * 1024) throw Error('Guide output exceeds 64 MiB.')
   return {
     ...summary,
-    filename: packageId + '-' + version + '.' + format,
+    filename: packageId + '-' + version + (format === 'site' ? '.site.zip' : '.' + format),
     sha256: createHash('sha256').update(bytes).digest('hex'),
     contentBase64: bytes.toString('base64'),
   }

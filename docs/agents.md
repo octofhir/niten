@@ -212,6 +212,18 @@ The optional `guide.pages` array uses preorder. Omit it or send an empty array f
 
 Each line is a paragraph, heading (`#` through `###`) or bullet (`- `). The renderer escapes HTML. R4 pages reference contained HTML Binary resources via `nameReference`. R5 and R6 pages carry `name` and HTML in `sourceString`. The response reports `pageCount` separately from package resources.
 
+### Link and publish a static site
+
+Use `[[page:setup]]` and `[[resource:https://example.org/StructureDefinition/my-profile]]` inline. Targets must be existing page slugs or exact canonical URLs of packaged artifacts. Include referenced terminology in `guide.terminology`. Check and export fail on unresolved links. The single HTML document uses fragment links. The site and embedded guide content use relative filenames.
+
+Pass `format: "site"` to `package` or `niten_package`. The response includes the ZIP filename, SHA-256 and Base64 content. The uncompressed site is limited to 64 MiB and 4096 files. Extract into an empty directory and open `index.html`.
+
+```bash
+jq '{workspace: ., format: "site"}' workspace.json | node cli/niten.mjs package > site.json
+node -e "process.stdout.write(Buffer.from(require('./site.json').contentBase64, 'base64'))" > site.zip
+unzip site.zip -d site
+```
+
 ### Reuse guide settings
 
 A saved workspace can include `workspace.guide`. Pass only `workspace` to reuse it. A top-level `guide` replaces the saved settings for that invocation. Optional fields include `description` and `packages`, a map of package IDs to exact versions. For example, `{"hl7.fhir.us.core":"7.0.0"}` declares a manifest dependency. Conflicts with the core release or a pinned parent stop the build. This command never installs packages.

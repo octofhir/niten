@@ -1309,7 +1309,7 @@ header .version { gap: 3px; color: var(--violet); }
 }
 .modalbody label.guide-term {display:flex;flex-direction:row;align-items:center;overflow-wrap:anywhere}
 .modalbody label.guide-term input {width:auto; flex:none}
-.modal.guide-modal {width:min(640px,94vw)}
+.modal.guide-modal {width:min(740px,94vw)}
 .guide-modal .actions {flex-wrap:wrap;gap:8px}
 header .workspace span {max-width:18ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .guide-examples {border-top:1px solid var(--line);padding-top:16px}
@@ -1352,3 +1352,10 @@ header .workspace span {max-width:18ch;overflow:hidden;text-overflow:ellipsis;wh
 .ig-format {display:flex;align-items:center;gap:3px;margin-bottom:-9px;flex-wrap:wrap}
 .ig-format label {flex:1}
 .ig-format button {color:var(--violet);padding:3px 6px}
+
+.ig-preview .ig-jump {display:inline;color:#5438b8;text-decoration:underline;padding:0;white-space:normal}
+.ig-preview .ig-jump:hover:not(:disabled){color:#281b64;background:#eeeaff}
+.ig-broken {color:#ad2741}
+.ig-inspect {padding:14px;border-radius:8px;margin:12px 0;background:#eeeaff}
+.ig-inspect .ig-jump {align-self:start}
+.ig-inspect code {color:#453780}

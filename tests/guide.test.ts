@@ -291,3 +291,59 @@ for (const release of ['4.0.1', '5.0.0', '6.0.0-ballot5']) {
     assert.doesNotMatch(html, /<script>/)
   })
 }
+
+import { unzipSync, strFromU8 } from 'fflate'
+for (const release of ['4.0.1', '5.0.0', '6.0.0-ballot5']) {
+  test('site links are local, complete and reproducible ' + release, () => {
+    const workspace = data(release)
+    const term = workspace.terminology[0].url
+    const url = workspace.profiles[0].url
+    const linked = [
+      { ...pages[0], body: 'See [[page:start]] and [[resource:' + url + ']]' },
+      { ...pages[1], title: 'Usage <safe>', body: '- [[resource:' + term + ']]' },
+    ]
+    const args = { workspace, guide: { ...guide, pages: linked, terminology: [term] }, format: 'site' }
+    const r = run('package', args)
+    assert.equal(run('package', args).sha256, r.sha256)
+    const files = unzipSync(Buffer.from(r.contentBase64, 'base64'))
+    const html = strFromU8(files['index.html'])
+    assert.match(html, /<a href="start.html">Usage &lt;safe&gt;<\/a>/)
+    assert.match(html, /href="StructureDefinition-local-patient.html"/)
+    assert.match(strFromU8(files['start.html']), /href="ValueSet-local.html"/)
+    assert.equal(JSON.parse(strFromU8(files['ValueSet-local.json'])).url, term)
+    for (const [path, bytes] of Object.entries(files)) {
+      assert.match(path, /^[A-Za-z0-9.-]+$/)
+      const body = strFromU8(bytes)
+      assert.doesNotMatch(body, /patient-secret|<safe>/)
+      if (path.endsWith('.html'))
+        for (const [, href] of body.matchAll(/href="([^"]+)"/g))
+          assert.ok(Object.hasOwn(files, href), path + ' to ' + href)
+    }
+    const single = Buffer.from(run('package', { ...args, format: 'html' }).contentBase64, 'base64').toString()
+    assert.match(single, /href="#r0">LocalPatient/)
+    assert.match(single, /href="#page-start">Usage &lt;safe&gt;/)
+    for (const format of ['check', 'tgz', 'site', 'html']) {
+      assert.throws(
+        () => run('package', { ...args, format, guide: { ...guide, pages: linked } }),
+        /Unresolved link on page start/
+      )
+      assert.throws(
+        () => run('package', { ...args, format, guide: { ...guide, pages: linked.slice(0, 1) } }),
+        /Unresolved link on page index/
+      )
+    }
+  })
+}
+test(
+  'site without chapters still has a landing page and only explicitly selected examples',
+  { skip: !existsSync(worker) },
+  () => {
+    const workspace = data()
+    const url = workspace.profiles[0].url
+    const result = run('package', { workspace, guide, format: 'site', examples: [{ url, index: 0 }] })
+    const files = unzipSync(Buffer.from(result.contentBase64, 'base64'))
+    assert.ok(files['index.html'])
+    assert.match(strFromU8(files['example.1.html']), /href="StructureDefinition-local-patient.html"/)
+    assert.equal(JSON.parse(strFromU8(files['example.1.json'])).id, 'patient-secret')
+  }
+)

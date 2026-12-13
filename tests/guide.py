@@ -1,9 +1,11 @@
 """Author, download, inspect and reinstall a guide in a private cache."""
 
 import json
+import re
 import os
 import shutil
 import tarfile
+import zipfile
 from pathlib import Path
 from uuid import uuid4
 from browser_server import BrowserServer
@@ -61,7 +63,22 @@ with sync_playwright() as pw:
         click("Indent")
         click("Outdent")
         click("Move up")
-        click("Using contacts")
+        click("Overview")
+        content.fill("Read ")
+        links = page.get_by_label("Insert guide link")
+        links.select_option("page:contacts")
+        expect(content).to_have_value("Read [[page:contacts]]")
+        links.select_option(label="StructureDefinition · EmergencyContact")
+        expect(content).to_have_value(
+            re.compile(r"Read \[\[page:contacts\]\]\[\[resource:.*")
+        )
+        click("Preview page")
+        page.locator(".ig-preview button").last.click()
+        expect(page.locator(".ig-inspect")).to_contain_text("EmergencyContact")
+        click("Close details")
+        page.locator(".ig-preview button").first.click()
+        expect(page.locator(".ig-preview h2")).to_have_text("Using contacts")
+        click("Edit page")
         click("Preview page")
         expect(page.locator(".ig-preview")).to_contain_text("Contact <name> & city")
         page.once("dialog", lambda dialog: dialog.dismiss())
@@ -81,6 +98,22 @@ with sync_playwright() as pw:
         expect(page.get_by_label("Additional dependencies")).to_have_value(
             "org.example.terms#1.2.3"
         )
+        with page.expect_download() as site:
+            click("Download site")
+        assert site.value.suggested_filename.endswith(".site.zip")
+        with zipfile.ZipFile(site.value.path()) as archive:
+            archive.extractall(home / "site")
+        view = browser.new_page()
+        view.goto((home / "site" / "index.html").as_uri())
+        view.locator("article a").first.click()
+        expect(view.locator("h1")).to_have_text("Using contacts")
+        view.go_back()
+        view.locator("article a").last.click()
+        expect(view.locator("h1")).to_have_text("EmergencyContact")
+        expect(view.locator("table")).to_contain_text("address.extension:city")
+        view.close()
+        click("Export")
+        click("Build IG package")
         with page.expect_download() as doc:
             click("Download HTML")
         file = home / doc.value.suggested_filename
@@ -92,7 +125,7 @@ with sync_playwright() as pw:
             "Extension.extension:address.extension:city"
         )
         expect(viewer.locator("body")).to_contain_text("org.example.terms#1.2.3")
-        viewer.get_by_role("link", name="Using contacts").click()
+        viewer.locator("#page-index").get_by_role("link", name="Using contacts").click()
         expect(viewer.locator("#page-contacts li")).to_have_text(
             "Contact <name> & city"
         )

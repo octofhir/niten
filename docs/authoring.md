@@ -108,9 +108,17 @@ Open the workspace menu → **Edit guide pages** or switch to **Pages** in the p
 
 1. Choose **Create home page**. Give it a title and keep the reserved slug `index`.
 2. Select a page and use **Add child** or **Add sibling**. The arrows move the selected branch up, down, out or in. Indenting nests it under the preceding sibling. Outdenting places it after its old parent. Deletion asks before removing the entire branch.
-3. Select lines and apply a heading or list from the toolbar. **Preview page** shows the result. Each line starts a block. Only heading prefixes (`#`, `##`, `###`) and bullets (`-`) are interpreted. HTML and other markup are literal text.
+3. Select lines and apply a heading or list from the toolbar. **Preview page** shows the result. Each line starts a block. Use heading prefixes (`#`, `##`, `###`), bullets (`-`) and internal links. HTML and other markup are literal text.
 4. Complete **Package settings**, then choose **Save settings** and wait for **Saved in SQLite**. An asterisk marks unsaved page changes. Downloading does not save them. Save before reloading the browser.
 5. **Check package** reports the page count. **Download HTML** produces a single offline document with linked contents. **Download .tgz** embeds the tree and content in the ImplementationGuide. This does not run the IG Publisher.
+
+### Link pages and export a site
+
+Place the cursor in the body and choose **Insert link to a page or artifact**. Select a page, local profile or extension. To link a ValueSet or CodeSystem, first include it in **Package settings**. Preview a page to follow links and inspect artifact details.
+
+References use a page slug or an exact canonical URL. Changing a title updates link text. After changing a slug or canonical, update references with the picker. **Check package** blocks broken references and identifies the source page. You can still save unfinished drafts.
+
+Choose **Download site** and extract the ZIP. Open `index.html` locally, or serve the entire extracted folder from any static host. Keep filenames together. No network, JavaScript or server runtime is required. The site includes an artifact catalog, separate FHIR JSON files and only the examples selected for this download. Review all content before sharing. The ZIP is a standalone publication, separate from the installable FHIR package.
 
 ## Build IG package
 
@@ -133,7 +141,7 @@ Choose **Build IG package** in the workspace menu. Add a description and any add
 1. Save synthetic examples on a local resource profile. Open **Build IG package** and expand **Review JSON** to inspect the exact source. Niten does not remove identifying information.
 2. Select only the examples you want in this download. The selection starts empty each time you open the dialog and stays out of saved guide settings.
 3. Click **Check package**. Niten rebuilds snapshots and runs selected examples against their local profiles offline. The report lists artifacts, verdicts and diagnostic counts. Editing the form clears the report. Errors or incomplete checks block export. Warnings appear in the report and allow export.
-4. Download HTML or a .tgz. Each download repeats validation. The HTML includes selected examples as JSON. The archive keeps them under `package/example/` with a separate index. Niten adds stable IDs to copies of resources that have none. The originals remain unchanged.
+4. Download HTML, a site ZIP or a .tgz. Each download repeats validation. The HTML includes selected examples as JSON. The archive keeps them under `package/example/` with a separate index. Niten adds stable IDs to copies of resources that have none. The originals remain unchanged.
 
 Try this with [DeviceReading](../examples/device-reading.json) in a test workspace. Select all four examples and run the check. The first passes, the second and third fail, and the fourth has a warning. Deselect the two failures and check again. Package checks use local workspace terminology, including resources not selected for distribution. Verify dependencies separately in the target environment.
 

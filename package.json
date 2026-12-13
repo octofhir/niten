@@ -15,6 +15,7 @@
     "@babel/core": "^7.29.19",
     "@solidjs/vite-plugin": "^3.0.1",
     "@solidjs/web": "^2.0.5",
+    "fflate": "0.8.4",
     "lucide": "^1.91.0",
     "solid-js": "^2.0.5",
     "typescript": "5.9",

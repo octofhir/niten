@@ -35,6 +35,7 @@ export function GuideDialog(props: { editing: boolean }) {
   const [error, setError] = createSignal('')
   const original = untrack(work)
   const saved = original.guide
+  const [included, setIncluded] = createSignal(saved?.terminology ?? [])
   const [editing, edit] = createSignal(props.editing)
   const [pages, setPages] = createSignal(saved?.pages ?? [])
   const changed = () => JSON.stringify(saved?.pages ?? []) !== JSON.stringify(pages())
@@ -141,7 +142,9 @@ export function GuideDialog(props: { editing: boolean }) {
       const bytes = Uint8Array.from(atob(result.contentBase64), (c) => c.charCodeAt(0))
       const link = document.createElement('a')
       link.href = URL.createObjectURL(
-        new Blob([bytes], { type: mode === 'html' ? 'text/html' : 'application/gzip' })
+        new Blob([bytes], {
+          type: mode === 'html' ? 'text/html' : mode === 'site' ? 'application/zip' : 'application/gzip',
+        })
       )
       link.download = result.filename
       link.click()
@@ -252,6 +255,12 @@ export function GuideDialog(props: { editing: boolean }) {
                     <input
                       type="checkbox"
                       name="terminology"
+                      onChange={(e) => {
+                        const selected = e.currentTarget.checked
+                        setIncluded((prev) =>
+                          selected ? [...prev, t.url] : prev.filter((url) => url !== t.url)
+                        )
+                      }}
                       defaultChecked={saved?.terminology?.includes(t.url) ?? false}
                       value={t.url}
                     />
@@ -296,6 +305,7 @@ export function GuideDialog(props: { editing: boolean }) {
           </div>
           <div hidden={!editing()}>
             <PageEditor
+              resources={[...authored(), ...original.terminology.filter((t) => included().includes(t.url))]}
               pages={pages()}
               change={(next) => {
                 invalidate()
@@ -362,6 +372,9 @@ export function GuideDialog(props: { editing: boolean }) {
           </button>
           <button type="submit" value="html" disabled={busy()}>
             Download HTML
+          </button>
+          <button type="submit" value="site" disabled={busy()}>
+            Download site
           </button>
           <button type="submit" value="tgz" class="primary" disabled={busy()}>
             {busy() ? 'Building…' : 'Download .tgz'}

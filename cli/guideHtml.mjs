@@ -1,12 +1,12 @@
-import { renderBody } from './pages.mjs'
+import { renderBody, linkTargets } from './pages.mjs'
 // Keep the guide portable. Only the renderer supplies markup or href attributes.
-const esc = (value) =>
+export const esc = (value) =>
   String(value ?? '')
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
-function rules(sd) {
+export function rules(sd) {
   const effective = new Map(sd.snapshot.element.map((e) => [e.id, e]))
   return sd.differential.element
     .map((delta) => {
@@ -30,6 +30,7 @@ function rules(sd) {
 export function guideHtml(files, index, examples = [], pages = []) {
   const m = files['package.json']
   const items = index.map((i) => files[i.filename]).filter((r) => r.resourceType !== 'ImplementationGuide')
+  const targets = linkTargets(pages, items, true)
   const section = (r, i) => {
     const rows = r.resourceType === 'StructureDefinition' ? rules(r) : ''
     return `<article id="r${i}"><small>${esc(r.resourceType)} · ${esc(r.version)}</small>
@@ -83,7 +84,7 @@ export function guideHtml(files, index, examples = [], pages = []) {
        '"><h2>' +
        esc(p.title) +
        '</h2>' +
-       renderBody(p.body) +
+       renderBody(p.body, targets, p.slug) +
        '<a href="#top">Back to contents ↑</a></article>'
    )
    .join('')}

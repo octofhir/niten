@@ -110,7 +110,7 @@ function tool(name, description, properties, required = Object.keys(properties))
 export const tools = [
   tool(
     'package',
-    'Build an offline IG archive with snapshots and explicitly selected terminology. Use workspace.guide or pass guide. Use check for a dry run with resource counts and example verdicts. tgz and html return contentBase64 and sha256.',
+    'Build an offline IG archive with snapshots and explicitly selected terminology. Use workspace.guide or pass guide. Use check for a dry run with resource counts and example verdicts. Use [[page:slug]] or [[resource:canonical]] in page bodies. site (static ZIP), tgz and html return contentBase64 and sha256.',
     {
       workspace,
       guide: guideSchema,
@@ -125,7 +125,7 @@ export const tools = [
           properties: { url: { type: 'string' }, index: { type: 'integer', minimum: 0 } },
         },
       },
-      format: { type: 'string', enum: ['tgz', 'html', 'check'] },
+      format: { type: 'string', enum: ['tgz', 'html', 'site', 'check'] },
     },
     ['workspace']
   ),
