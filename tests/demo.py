@@ -5,7 +5,6 @@ import re
 import shutil
 import subprocess
 import tempfile
-from datetime import UTC, datetime
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -39,14 +38,8 @@ def review(page, base, cases, tmp):
     assert page.locator(".brand img").evaluate("img => img.naturalWidth > 0")
     page.get_by_role("link", name="Run locally").click()
     expect(page.locator("h1")).to_have_text("Run Niten on your computer")
-    preview_path = DEMO / "preview.json"
-    preview = json.loads(preview_path.read_text()) if preview_path.exists() else None
-
-    def available(name):
-        return preview and datetime.fromisoformat(
-            preview["files"][name]["expires"]
-        ) > datetime.now(UTC)
-
+    release = json.loads((DEMO / "release.json").read_text())
+    path = f"https://github.com/octofhir/niten/releases/download/v{release['version']}/"
     for system, name, width in [
         ("Windows", "niten.exe", 1280),
         ("Linux", "Niten-Linux-amd64.deb", 375),
@@ -58,20 +51,14 @@ def review(page, base, cases, tmp):
         expect(button(system)).to_have_attribute("aria-pressed", "true")
         expect(page.locator(".package")).to_contain_text(name)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-        if available(name):
-            path = f"https://github.com/octofhir/niten/actions/runs/{preview['run']}/artifacts/"
-            expect(
-                page.get_by_role("link", name=f"Download for {system}")
-            ).to_have_attribute("href", path + str(preview["files"][name]["id"]))
-            if system == "Linux" and available("niten-linux-x64.tar.gz"):
-                page.get_by_text("Prefer a portable file?").click()
-                expect(
-                    page.get_by_role("link", name="Download .tar.gz")
-                ).to_have_attribute(
-                    "href", path + str(preview["files"]["niten-linux-x64.tar.gz"]["id"])
-                )
-        else:
-            expect(page.get_by_role("link", name="Find a test build")).to_be_visible()
+        expect(
+            page.get_by_role("link", name=f"Download for {system}")
+        ).to_have_attribute("href", path + name)
+        if system == "Linux":
+            page.get_by_text("Prefer a portable file?").click()
+            expect(page.get_by_role("link", name="Download .tar.gz")).to_have_attribute(
+                "href", path + "niten-linux-x64.tar.gz"
+            )
     page.set_viewport_size({"width": 1280, "height": 800})
     page.get_by_role("link", name="Back to demo").click()
     button("How it works").click()

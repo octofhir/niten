@@ -19,7 +19,7 @@ Edit a rule, see its FHIR Shorthand and check which examples it changes. Niten c
 
 ## Quick start
 
-**[Choose your computer and get Niten](https://octofhir.github.io/niten/#start)**. These are temporary test builds. Sign in to GitHub to download. You can try the starter exercise offline with no developer tools, Node.js, Java or FHIR package download.
+**[Choose your computer and get Niten](https://octofhir.github.io/niten/#start)**. [Download the first release](https://github.com/octofhir/niten/releases/tag/v0.0.1) without a GitHub account. You can try the starter exercise offline with no developer tools, Node.js, Java or FHIR package download.
 
 | Computer | Open | Reopen or quit |
 | --- | --- | --- |
@@ -27,7 +27,9 @@ Edit a rule, see its FHIR Shorthand and check which examples it changes. Niten c
 | [Windows x64](https://octofhir.github.io/niten/#start/windows) | Save **niten.exe** and double-click it. | Minimize the Niten window while working. Choose **Open Niten** or **Quit Niten** there. |
 | [Ubuntu 24.04 x64](https://octofhir.github.io/niten/#start/linux) | Open the **.deb** in the software installer, then choose **Niten** from Applications. | Keep the Niten window open until you choose **Quit Niten**. A portable archive is also available. |
 
-Your browser opens a local address, usually [127.0.0.1:4638](http://127.0.0.1:4638/). If that address is busy, use the one shown by Niten. Closing the browser tab leaves the editor running. The Mac preview lacks notarization and the Windows preview lacks a publisher signature. If your system blocks these builds, follow [startup help](docs/start.md#opening-a-preview) or [try the browser demo](https://octofhir.github.io/niten/).
+Your browser opens a local address, usually [127.0.0.1:4638](http://127.0.0.1:4638/). If that address is busy, use the one shown by Niten. Closing the browser tab leaves the editor running. The Mac app lacks notarization and the Windows executable lacks a publisher signature. If your system blocks these builds, follow [startup help](docs/start.md#opening-niten) or [try the browser demo](https://octofhir.github.io/niten/).
+
+**[Tell us how it went](https://github.com/octofhir/niten/issues/new)**. Share your operating system, FHIR version and what you expected. Please use synthetic examples and leave out sensitive information.
 
 **First time here?** Choose **Try a rule** to change a synthetic Patient, inspect the FSH and see which example fails. Nothing in practice is saved. Choose **Create a profile** on the welcome strip to start without sample definitions, or **Open a guide** to review an existing IG. The book icon opens [Getting started](docs/start.md#your-first-session) at any time.
 

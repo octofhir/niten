@@ -1,8 +1,8 @@
 # Start Niten locally
 
-[Choose macOS, Windows or Linux](https://octofhir.github.io/niten/#start) and sign in to GitHub to download a temporary build. If a link has expired, check [successful builds](https://github.com/octofhir/niten/actions/workflows/binary.yml?query=branch%3Amain+is%3Asuccess) for newer files under **Artifacts**. You can also [try the browser demo](https://octofhir.github.io/niten/) without signing in.
+[Choose macOS, Windows or Linux](https://octofhir.github.io/niten/#start) to download Niten. No account is required. [Release notes, checksums and third-party notices](https://github.com/octofhir/niten/releases/tag/v0.0.1) are available on GitHub. You can also [try the synthetic demo](https://octofhir.github.io/niten/) in your browser.
 
-## Opening a preview
+## Opening Niten
 
 Use the file for your computer. Niten contains the editor, Rust API, SQLite and OctoFHIR Maki. Your usual browser displays the editor. The first exercise needs no network access or FHIR registry account.
 
@@ -10,7 +10,7 @@ Use the file for your computer. Niten contains the editor, Rust API, SQLite and 
 - **Windows x64**. Save **niten.exe** somewhere you can keep it, then double-click it. Minimize the small Niten window to keep working. Use **Open Niten** to return or **Copy address** to paste the address into another browser. Closing the launch window stops the editor.
 - **Ubuntu 24.04 x64**. Install **Niten-Linux-amd64.deb** using the software installer. It sets up the Niten menu entry, Zenity window and browser opener. Start Niten from Applications. Leave its window open while you work. For a portable copy on a compatible Linux machine, extract **niten-linux-x64.tar.gz** and [run the executable](#run-the-executable). The portable binary needs glibc 2.39 or newer, libgcc and libdbus-1. Use the displayed address if the desktop has no default browser.
 
-The Mac preview is ad hoc signed without Developer ID or notarization. The Windows preview has no publisher signature. A device policy may block either. Use only a build you trust and check with your administrator if blocked. Leave device protections enabled.
+The Mac app is ad hoc signed without Developer ID or notarization. The Windows executable has no publisher signature. A device policy may block either. Use only a build you trust and check with your administrator if blocked. Leave device protections enabled.
 
 **No browser tab?** Choose **Open Niten** or open the address shown by the app. It starts with `http://127.0.0.1:` and works only on this computer. Check an existing Niten window before starting another copy. If the usual address is busy, Niten selects a free port. The address can change on restart, so use the app to reopen your project. Browser preferences and unsaved recovery drafts are specific to the address.
 

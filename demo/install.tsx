@@ -1,24 +1,23 @@
 import { createSignal, For, onCleanup, Show } from 'solid-js'
 import logo from '../public/favicon.svg?url'
 import { I } from '../src/icons'
+import release from './release.json'
 import './install.css'
 
-type Artifact = { id: number; size: number; expires: string }
-declare const __NITEN_PREVIEW__: { run: number; files: Record<string, Artifact> } | null
 const repo = 'https://github.com/octofhir/niten'
-const run = __NITEN_PREVIEW__
-const builds = repo + '/actions/workflows/binary.yml?query=branch%3Amain+is%3Asuccess'
-const source = run ? repo + '/actions/runs/' + run.run : builds
+const source = repo + '/releases/tag/v' + release.version
+const downloads = repo + '/releases/download/v' + release.version + '/'
+const size = (file: keyof typeof release.files) => Math.ceil(release.files[file] / 1_000_000) + ' MB'
 const guide = repo + '/blob/main/docs/start.md'
 const platforms = [
   {
     id: 'mac',
     name: 'macOS',
-    target: 'Apple silicon · M series',
+    target: 'Apple silicon · macOS 11 or later',
     file: 'Niten-macOS-Apple-Silicon.zip',
     open: 'Open the ZIP and drag Niten to Applications. Double-click Niten to open the editor in your browser.',
     keep: 'Use the Niten icon in the menu bar to reopen the editor, copy its address or quit.',
-    note: 'This preview has no Apple notarization. Check About This Mac for an Apple chip. Intel Macs need a separate build.',
+    note: 'This build has no Apple notarization. Check About This Mac for an Apple chip. Intel Macs need a separate build.',
   },
   {
     id: 'windows',
@@ -27,7 +26,7 @@ const platforms = [
     file: 'niten.exe',
     open: 'Move niten.exe to a folder you can keep. Double-click it to open the editor in your browser.',
     keep: 'Minimize the Niten window while you work. Open Niten reopens the tab. Quit Niten stops the editor.',
-    note: 'This preview has no publisher signature. It runs under your own account without an installer.',
+    note: 'This build has no publisher signature. It runs under your own account without an installer.',
   },
   {
     id: 'linux',
@@ -38,7 +37,7 @@ const platforms = [
     keep: 'Keep the Niten window open while you work. Choose Open Niten to reopen the tab or Quit Niten to stop.',
     note: 'The installer also sets up the desktop controls. Installing a system package may require administrator approval.',
   },
-]
+] as const
 export const isStart = (hash: string) => hash === '#start' || hash.startsWith('#start/')
 function currentPlatform() {
   const requested = location.hash.split('/')[1]
@@ -47,27 +46,12 @@ function currentPlatform() {
   return platforms.find((p) => p.id === requested) ?? platforms.find((p) => p.id === detected)!
 }
 
-function artifact(file: string) {
-  const item = run?.files[file]
-  if (!item || !(Date.parse(item.expires) > Date.now())) return
-  return {
-    url: source + '/artifacts/' + item.id,
-    size: Math.ceil(item.size / 1_000_000) + ' MB',
-    expiry: new Date(item.expires).toLocaleDateString('en-GB', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-    }),
-  }
-}
-
 export function Install(props: { back: string }) {
   const [os, select] = createSignal(currentPlatform())
   const sync = () => select(currentPlatform())
   window.addEventListener('hashchange', sync)
   onCleanup(() => window.removeEventListener('hashchange', sync))
-  const build = () => artifact(os().file)
-  const portable = artifact('niten-linux-x64.tar.gz')
+  const portable = 'niten-linux-x64.tar.gz'
   return (
     <>
       <header>
@@ -76,9 +60,7 @@ export function Install(props: { back: string }) {
             <img src={logo} width="35" height="35" alt="" />
             Niten
           </div>
-          <span class="demo-tag">
-            <span class="wide">Desktop </span>preview
-          </span>
+          <span class="demo-tag">v{release.version}</span>
           <div class="space" />
           <a class="link" href={props.back}>
             <I n="ArrowLeft" />
@@ -114,40 +96,23 @@ export function Install(props: { back: string }) {
               Niten for {os().name}
             </span>
             <p>{os().target}</p>
-            <Show
-              when={build()}
-              fallback={
-                <>
-                  <a class="primary" href={builds} rel="noopener noreferrer" target="_blank">
-                    Find a test build <I n="ArrowUpRight" />
-                  </a>
-                  <p>
-                    There is no current download on this page. Look for <b>{os().file}</b> under Artifacts in
-                    a successful build.
-                  </p>
-                </>
-              }
-            >
-              <a class="primary" href={build()?.url} rel="noopener noreferrer" target="_blank">
-                <I n="Download" />
-                Download for {os().name}
-              </a>
-              <div class="file-name">
-                {os().file} · {build()?.size}
-              </div>
-              <small>Temporary download · expires {build()?.expiry}</small>
-            </Show>
-            <p class="login">
-              <a href="https://github.com/login" target="_blank" rel="noopener noreferrer">
-                Sign in to GitHub
-              </a>{' '}
-              before downloading. You can use Niten offline after that.
+            <a class="primary" href={downloads + os().file} rel="noreferrer">
+              <I n="Download" />
+              Download for {os().name}
+            </a>
+            <div class="file-name">
+              {os().file} · {size(os().file)}
+            </div>
+            <small>Niten {release.version} · No account needed</small>
+            <p class="offline">
+              The editor and sample Patient work offline. You can download FHIR definitions later for FSH
+              imports.
             </p>
-            <Show when={os().id === 'linux' && portable}>
+            <Show when={os().id === 'linux'}>
               <details>
                 <summary>Prefer a portable file?</summary>
-                <a href={portable?.url} rel="noopener noreferrer" target="_blank">
-                  Download .tar.gz · {portable?.size}
+                <a href={downloads + portable} rel="noreferrer">
+                  Download .tar.gz · {size(portable)}
                 </a>
                 <p>
                   Extract the archive and run <code>./niten</code> in that folder. Keep the terminal open.
@@ -189,8 +154,11 @@ export function Install(props: { back: string }) {
             <I n="BookOpen" s={15} />
             Startup help
           </a>
+          <a href={repo + '/issues/new'} target="_blank" rel="noopener noreferrer">
+            Give feedback <I n="ExternalLink" s={14} />
+          </a>
           <a href={source} target="_blank" rel="noopener noreferrer">
-            Build details <I n="ExternalLink" s={14} />
+            Release notes <I n="ExternalLink" s={14} />
           </a>
         </footer>
       </main>
