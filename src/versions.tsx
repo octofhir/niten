@@ -1,6 +1,7 @@
 import { createSignal, For, Show } from 'solid-js'
 import { versions, revision, status, recover, drafts, problem, type Version } from './persistence'
 import { download, work, show, installSnapshot, toast } from './state'
+import { Comparison } from './comparison'
 import { I } from './icons'
 
 const labels = {
@@ -30,6 +31,7 @@ export function Versions() {
   const [loading, setLoading] = createSignal(true)
   const [error, setError] = createSignal('')
   const [busy, setBusy] = createSignal(false)
+  const [comparison, compare] = createSignal(0)
   const backups = drafts()
   const close = () => {
     if (!busy()) show('')
@@ -81,93 +83,116 @@ export function Versions() {
         if (e.target === e.currentTarget) close()
       }}
     >
-      <section class="modal versions" role="dialog" aria-modal="true" aria-label="Version history">
-        <div class="modalhead">
-          <h2>Version history</h2>
-          <button aria-label="Close" disabled={busy()} onClick={close}>
-            <I n="X" />
-          </button>
-        </div>
-        <div class="modalbody scroll">
-          <Show when={problem()}>
-            <div class="gold" role="alert">
-              {problem()}
-            </div>
-          </Show>
-          <Show when={error()}>
-            <div class="errorline">{error()}</div>
-          </Show>
-          <Show when={status() === 'offline' || status() === 'unsaved'}>
-            <button class="border" disabled={busy()} onClick={() => run('retry')}>
-              Retry save
+      <Show when={comparison()} keyed>
+        {(from) => (
+          <Comparison items={items()} from={from} back={() => compare(0)} close={close} />
+        )}
+      </Show>
+      <Show when={!comparison()}>
+        <section class="modal versions" role="dialog" aria-modal="true" aria-label="Version history">
+          <div class="modalhead">
+            <h2>Version history</h2>
+            <button aria-label="Close" disabled={busy()} onClick={close}>
+              <I n="X" />
             </button>
-          </Show>
-          <Show when={status() === 'conflict' || latest() > revision()}>
-            <button class="border" disabled={busy() || status() === 'saving'} onClick={() => run('latest')}>
-              Open latest saved version
+          </div>
+          <div class="modalbody scroll">
+            <Show when={problem()}>
+              <div class="gold" role="alert">
+                {problem()}
+              </div>
+            </Show>
+            <Show when={error()}>
+              <div class="errorline">{error()}</div>
+            </Show>
+            <Show when={status() === 'offline' || status() === 'unsaved'}>
+              <button class="border" disabled={busy()} onClick={() => run('retry')}>
+                Retry save
+              </button>
+            </Show>
+            <Show when={status() === 'conflict' || latest() > revision()}>
+              <button class="border" disabled={busy() || status() === 'saving'} onClick={() => run('latest')}>
+                Open latest saved version
+              </button>
+            </Show>
+            <Show when={status() === 'conflict' && latest() > 0}>
+              <button class="primary" disabled={busy()} onClick={() => run('keep', latest())}>
+                Save this tab as a new version
+              </button>
+            </Show>
+            <button class="link" onClick={() => download('niten-backup.json', { niten: 1, ...work() })}>
+              <I n="Download" s={14} />
+              Export this tab as JSON
             </button>
-          </Show>
-          <Show when={status() === 'conflict' && latest() > 0}>
-            <button class="primary" disabled={busy()} onClick={() => run('keep', latest())}>
-              Save this tab as a new version
-            </button>
-          </Show>
-          <button class="link" onClick={() => download('niten-backup.json', { niten: 1, ...work() })}>
-            <I n="Download" s={14} />
-            Export this tab as JSON
-          </button>
-          <Show when={backups.length}>
-            <div class="subheading">Browser drafts</div>
-            <For each={backups}>
-              {(item) => (
-                <button
-                  class="lineitem"
-                  onClick={() =>
-                    download('draft-' + item.draft.time + '.json', { niten: 1, ...item.draft.workspace })
-                  }
-                >
-                  <I n="Download" />
-                  {date(item.draft.time)} · {item.draft.workspace.profiles.length} definitions
+            <Show when={backups.length}>
+              <div class="subheading">Browser drafts</div>
+              <For each={backups}>
+                {(item) => (
+                  <button
+                    class="lineitem"
+                    onClick={() =>
+                      download('draft-' + item.draft.time + '.json', { niten: 1, ...item.draft.workspace })
+                    }
+                  >
+                    <I n="Download" />
+                    {date(item.draft.time)} · {item.draft.workspace.profiles.length} definitions
+                  </button>
+                )}
+              </For>
+            </Show>
+            <div class="history-heading">
+              <div class="subheading">Local SQLite history</div>
+              <Show when={items().length > 1}>
+                <button class="border" disabled={busy()} onClick={() => compare(items()[1].revision)}>
+                  <I n="GitCompareArrows" s={15} /> Compare revisions
                 </button>
+              </Show>
+            </div>
+            <p>
+              Up to 50 versions or 32 MiB on this computer. Restoring creates a new revision. Keep a separate
+              backup for long-term storage.
+            </p>
+            <For
+              each={items()}
+              fallback={<p>{loading() ? 'Loading…' : 'Your first edit creates a saved version.'}</p>}
+            >
+              {(item) => (
+                <div class="revision-row">
+                  <I n="Database" s={15} />
+                  <div>
+                    <strong>Revision {item.revision}</strong> · {date(item.updatedAt)}
+                    <small>
+                      <Show when={item.beforeUpdate}>
+                        <span class="gold">Before {item.beforeUpdate?.join(', ')} · </span>
+                      </Show>
+                      {item.profiles} definitions · {Math.ceil(item.bytes / 1024)} KiB
+                    </small>
+                  </div>
+                  <div class="spacer" />
+                  <Show when={item.revision !== latest()}>
+                    <button
+                      title={'Compare revision ' + item.revision + ' with latest'}
+                      disabled={busy()}
+                      onClick={() => compare(item.revision)}
+                    >
+                      <I n="GitCompareArrows" s={15} />
+                    </button>
+                  </Show>
+                  <Show when={item.revision !== revision()} fallback={<span class="green">Current</span>}>
+                    <button
+                      class="border"
+                      disabled={busy() || status() !== 'saved' || latest() !== revision()}
+                      onClick={() => run('restore', item.revision)}
+                    >
+                      Restore
+                    </button>
+                  </Show>
+                </div>
               )}
             </For>
-          </Show>
-          <div class="subheading">Local SQLite history</div>
-          <p>
-            Up to 50 versions or 32 MiB on this computer. Restoring creates a new revision. Keep a separate
-            backup for long-term storage.
-          </p>
-          <For
-            each={items()}
-            fallback={<p>{loading() ? 'Loading…' : 'Your first edit creates a saved version.'}</p>}
-          >
-            {(item) => (
-              <div class="revision-row">
-                <I n="Database" s={15} />
-                <div>
-                  <strong>Revision {item.revision}</strong> · {date(item.updatedAt)}
-                  <small>
-                    <Show when={item.beforeUpdate}>
-                      <span class="gold">Before {item.beforeUpdate?.join(', ')} · </span>
-                    </Show>
-                    {item.profiles} definitions · {Math.ceil(item.bytes / 1024)} KiB
-                  </small>
-                </div>
-                <div class="spacer" />
-                <Show when={item.revision !== revision()} fallback={<span class="green">Current</span>}>
-                  <button
-                    class="border"
-                    disabled={busy() || status() !== 'saved' || latest() !== revision()}
-                    onClick={() => run('restore', item.revision)}
-                  >
-                    Restore
-                  </button>
-                </Show>
-              </div>
-            )}
-          </For>
-        </div>
-      </section>
+          </div>
+        </section>
+      </Show>
     </div>
   )
 }

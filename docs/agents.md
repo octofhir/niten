@@ -1,6 +1,6 @@
 # Niten for agents
 
-Run these commands in the Niten directory with Node 24. The CLI and MCP server use the same tools. They process JSON in memory over stdin and stdout. They do not access browser state, accept file paths, write files or call a network service. Validation, project checks with examples and FHIRSchema export require the local Rust executable.
+Run these commands in the Niten directory with Node 24. The CLI and MCP server use the same tools. They process JSON in memory over stdin and stdout. They do not access browser state, accept file paths, write files or call a network service. Revision comparison, validation, project checks with examples and FHIRSchema export require the local Rust executable.
 
 ```sh
 node cli/niten.mjs describe
@@ -135,6 +135,7 @@ Run `node cli/niten.mjs COMMAND` with one UTF-8 JSON request on stdin. The CLI r
 | `list` | `workspace` | Revision, profile URLs, bases and counts |
 | `check-project` | `workspace` | Project status, profile and example counts, ordered results and source revision |
 | `inspect` | `workspace`, `url`, optional `id` | Inherited, local and effective element, children, lineage and editor issues. Defaults to the profile root |
+| `compare` | `workspace`, `other`, `url`, optional `examplesFrom` | [Effective rules and offline example impact](comparison.md#compare-two-files-offline) for one canonical across two workspaces |
 | `diff` | `workspace`, `url`, optional `other` workspace | Local fields beside inherited values, or changes in differential rules keyed by ID from the first workspace to the second |
 | `edit` | See preview above | Preview or checked replacement workspace |
 | `export` | `workspace`, `url`, `format` | `content` as `sd` JSON, `snapshot` JSON with inherited elements, `fsh` text or `fhirschema` JSON. Review unsupported FSH rules in comments |

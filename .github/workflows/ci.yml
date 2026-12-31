@@ -38,6 +38,10 @@ jobs:
           python -m pip install playwright
           python -m playwright install --with-deps chromium
           python tests/persistence.py
+          python tests/explorer.py
+          python tests/impact.py
+          python tests/comparison.py
+          python tests/import_race.py
           python tests/agent_review.py
           python tests/validation.py
           python tests/releases.py

@@ -11,13 +11,13 @@
   <a href="docs/development.md">Development</a>
 </p>
 
-Edit a rule, see its FHIR Shorthand and check which examples it changes. Niten compares each example against both your profile and its immediate parent, so you can tell whether the new restriction caused the failure.
+Edit a rule, see its FHIR Shorthand and check which examples it changes. Niten compares each example with the profile and its immediate parent. After a local rule edit, it can also distinguish a new failure from one that was already there.
 
 [![Niten showing the DeviceReading profile, FHIRPath invariants, live FSH output and example checks](docs/editor.png)](examples/device-reading.json)
 
 ## Quick start
 
-Use Node.js 24, npm and stable Rust with Edition 2024 support. Run these commands in the repository root.
+Use Node.js 24, npm and Rust 1.98 or newer. Run these commands in the repository root.
 
 ```sh
 npm ci
@@ -28,6 +28,14 @@ npm start
 Open [127.0.0.1:4638](http://127.0.0.1:4638/). The Solid 2 editor talks to a Rust worker through the local development server. Keep the server running for validation and FSH import. No database or terminology server is required.
 
 **Use synthetic data.** Niten saves committed edits to a local SQLite database at `~/.niten/workspace.sqlite`. The first launch after an upgrade can import your existing browser workspace. Click **Saved in SQLite** or **Clinical Core → Version history** to restore a revision. [Saving, conflicts and recovery](docs/storage.md)
+
+### Try a rule in the starter project
+
+1. Open **CorePatient → Validate**. Wait for example 1 to pass and example 2 to fail.
+2. Press **/**, type `identifier.use` and press **Enter**. Set **Minimum** to `1` and leave the field.
+3. In **Checks**, compare **New failure** with **Already failing**. Click `Patient.identifier[0].use` to inspect the rule. **Undo** restores the original differential.
+
+This comparison uses the previous completed local check. After two saves, open **Saved in SQLite → Compare revisions** to [review effective rules, parent edits and example results](docs/comparison.md) with FHIR Diff. [Scope and navigation shortcuts](docs/authoring.md#review-a-rule-change)
 
 ## Start from a published profile
 
@@ -88,6 +96,8 @@ Run `node cli/niten.mjs check-project` with a JSON object containing `workspace`
 
 ## Current limits
 
-Niten edits resource differentials and simple or nested extensions. The slice wizard supports compound discriminators, ordered groups and reslicing. Keep the original SD and FSH source for unsupported constructs, comments and macros. IG export builds a local resource package. Website generation, registry publication and external reference resolution are outside its scope.
+Niten edits resource differentials and simple or nested extensions. The slice wizard supports compound discriminators, ordered groups and reslicing. Keep the original SD and FSH source for unsupported constructs, comments and macros. IG export builds a local resource package, an HTML reference or a standalone static site. Registry publication and external reference resolution are outside its scope.
 
-The Rust worker pins the FHIRSchema and TermSquid revisions in Cargo.lock. See [development](docs/development.md) for local overrides and regression checks. Use an independent conformance check before publishing profiles. This development server has no multi-user authentication or clinical data controls.
+The Rust worker uses published OctoFHIR crates and a pinned Term Squid Git revision. See [development](docs/development.md) for local overrides and regression checks. Use an independent conformance check before publishing profiles. This development server has no multi-user authentication or clinical data controls.
+
+See the [roadmap](docs/roadmap.md) and [authoring tool research](docs/market.md) for planned work.

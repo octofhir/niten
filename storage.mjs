@@ -168,6 +168,13 @@ function commands(db) {
   }
   return {
     read,
+    readRevision(revision) {
+      if (!Number.isSafeInteger(revision) || revision < 1)
+        throw problem('invalid', 'Expected a positive revision number.')
+      const row = byRevision.get(revision)
+      if (!row) throw problem('not_found', 'Revision ' + revision + ' is no longer available. Reopen history.')
+      return decode(row)
+    },
     save: (input) => write(input, false),
     history: () =>
       summaries.all().map(({ pins, ...row }, i, rows) => {

@@ -1,3 +1,4 @@
+import { Worker } from 'node:worker_threads'
 import { run as runTool } from './cli/tools.mjs'
 import { createServer } from 'vite'
 import { spawn } from 'node:child_process'
@@ -24,7 +25,25 @@ function store(payload) {
     databases.set(tag, openStore(tag === 'R4' ? dbPath : dbPath + '.' + tag.toLowerCase() + '.sqlite'))
   return databases.get(tag)
 }
+function compareRevisions(p) {
+  if (p?.from === p?.to) throw Object.assign(Error('Choose two different revisions.'), { code: 'invalid' })
+  const db = store(p)
+  const workerData = {
+    before: db.readRevision(p.from),
+    after: db.readRevision(p.to),
+    preferred: p.url,
+    fhirVersion: p.fhirVersion ?? '4.0.1',
+    examplesFrom: p.examplesFrom,
+  }
+  return new Promise((resolve, reject) => {
+    const job = new Worker(new URL('./cli/compare-worker.mjs', import.meta.url), { workerData })
+    job.once('message', resolve)
+    job.once('error', reject)
+    job.once('exit', () => reject(Error('Comparison stopped.')))
+  })
+}
 const actions = new Map([
+  ['/api/workspace/compare', compareRevisions],
   ['/api/workspace/read', (p) => store(p).read()],
   [
     '/api/workspace/save',
@@ -144,7 +163,7 @@ const server = await createServer({
             if (installing) return res.end(JSON.stringify(await install(cache, data, run)))
             if (req.url === '/api/fsh' && (typeof data.source !== 'string' || data.source.length > 500000))
               throw Error('Invalid FSH input')
-            res.end(JSON.stringify(action ? action(data) : await run(req.url, input)))
+            res.end(JSON.stringify(action ? await action(data) : await run(req.url, input)))
           } catch (err) {
             res.statusCode = err.code === 'conflict' ? 409 : 400
             res.end(

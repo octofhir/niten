@@ -169,7 +169,8 @@ test(
     assert.equal(init.result.protocolVersion, '2025-06-18')
     write({ method: 'notifications/initialized' })
     const list = await call('tools/list')
-    assert.equal(list.result.tools.length, 11)
+    assert.equal(list.result.tools.length, 12)
+    assert.ok(list.result.tools.some((t) => t.name === 'niten_compare'))
     assert.ok(list.result.tools.some((t) => t.name === 'niten_expand'))
     assert.ok(
       list.result.tools.every(
@@ -193,6 +194,9 @@ test(
     const preview = await tool('edit', args)
     const applied = await tool('edit', { ...args, apply: true, expectedRevision: preview.revision })
     assert.equal(applied.workspace.profiles[1].differential.element[0].min, 1)
+    const report = await tool('compare', { ...src, other: applied.workspace })
+    assert.equal(report.impact.counts.regression, 1)
+    assert.equal(report.semantic.changes[0].rule, 'min-increased')
     assert.equal((await tool('inspect', { ...src, id: args.id })).local, null)
     const done = once(server, 'close')
     server.stdin.end()

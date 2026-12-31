@@ -13,6 +13,10 @@ Apply a dialog or finish editing a field. Niten immediately attempts a browser c
 
 On first load with an empty database, Niten copies the existing browser workspace into SQLite. Return to the same browser, address and port used before the upgrade to access that browser's old data. If the database already has a different project, review the conflict before choosing a copy.
 
+## Compare revisions
+
+With at least two saved versions, choose [Compare revisions](comparison.md) in history to review a profile and replay examples without restoring either version.
+
 ## Recover a revision
 
 Open **Clinical Core → Version history** or click the save indicator. Choose **Restore** next to a revision. This creates a new current revision. Older revisions are pruned once the history would exceed 50 snapshots or 32 MiB of UTF-8 workspace JSON. SQLite pages and journal files add overhead. Undo and redo work within one tab until the page reloads.

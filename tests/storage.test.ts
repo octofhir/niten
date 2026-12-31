@@ -283,3 +283,18 @@ test('guide metadata, extra pins and terminology selection survive reopening and
   store.save({ baseRevision: 1, workspace: example() })
   assert.deepEqual(store.restore({ baseRevision: 2, revision: 1 }).workspace.guide, guide)
 })
+
+test('reading a historical revision is isolated, immutable and does not advance the head', (t) => {
+  const store = setup(t).open()
+  const a = store.save({ baseRevision: 0, workspace: example('Before') })
+  const b = store.save({ baseRevision: 1, workspace: example('After') })
+  const history = store.history()
+  const copy = store.readRevision(1)
+  copy.workspace.profiles[0].title = 'temporary'
+  assert.deepEqual(store.readRevision(1), a)
+  for (const invalid of [0, -1, 0.5, '1', null])
+    assert.throws(() => store.readRevision(invalid), { code: 'invalid' })
+  assert.throws(() => store.readRevision(3), { code: 'not_found' })
+  assert.deepEqual(store.read(), b)
+  assert.deepEqual(store.history(), history)
+})

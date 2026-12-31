@@ -1,3 +1,4 @@
+import { compare } from './compare.mjs'
 import { validateMap, translateMap } from '../src/conceptMap.ts'
 import { buildGuide } from './guide.mjs'
 import { snapshot } from './snapshot.mjs'
@@ -162,6 +163,12 @@ export const tools = [
     'Inspect a profile or one element, including inherited and local rules.',
     { ...target, id },
     ['workspace', 'url']
+  ),
+  tool(
+    'compare',
+    'Compare effective rules and declarations for one canonical URL from workspace to other. Recheck identical examples offline on both sides. Diagnostics may contain sensitive text.',
+    { ...target, other: workspace, examplesFrom: { type: 'string', enum: ['both', 'before', 'after'] } },
+    ['workspace', 'other', 'url']
   ),
   tool(
     'diff',
@@ -737,6 +744,18 @@ export function run(command, args) {
       })),
       terminologyCount: w.terminology?.length ?? 0,
     }
+  if (command === 'compare') {
+    const other = readWorkspace(args.other)
+    check(other.fhirVersion === fhirVersion, 'Compare workspaces from the same FHIR release.')
+    check(canonical(args.url), 'Select an unversioned profile URL.')
+    const validate = (workspace, url, examples) =>
+      runEngine(engineRequest(workspace, url, examples), deadline)
+    return {
+      revision: source,
+      otherRevision: revision(other.w),
+      ...compare(args, core, fhirVersion, revision, validate, () => remaining(deadline)),
+    }
+  }
   const sd = selected(w, args.url)
   const meta = { revision: source, url: sd.url, fhirVersion, ...packageInfo(w, sd.url) }
   if (command === 'inspect')
