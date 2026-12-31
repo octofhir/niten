@@ -1,0 +1,17 @@
+.dock .scroll.change-list {
+  padding: 0;
+  overflow-anchor: none;
+}
+.change-list .diff {
+  display: flex;
+}
+.change-list .diff[aria-current='true'] {
+  background: #29253c;
+}
+.change-list .diff code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  direction: rtl;
+  text-align: left;
+  max-width: 70%;
+}

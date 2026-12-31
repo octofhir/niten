@@ -1,0 +1,71 @@
+.preview .panelhead {
+  gap: 5px;
+  padding: 0 14px;
+}
+.live {
+  font-size: 11px;
+  gap: 6px;
+  margin-right: 7px;
+}
+.live i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--mint);
+  box-shadow: 0 0 7px #52deb54d;
+}
+.modes {
+  display: flex;
+  background: #1c1d26;
+  padding: 3px;
+  margin: 3px 15px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+.modes button {
+  flex: 1;
+  font-size: 12px;
+  padding: 5px 8px;
+}
+.modes button.on {
+  color: #d4c7ff;
+  background: #37304f;
+  border-color: #50456e;
+  border-radius: 5px;
+}
+.fileline {
+  padding: 7px 18px 13px;
+  gap: 7px;
+  font: 11.5px var(--mono);
+  color: #a7abc1;
+  border-bottom: 1px solid #272835;
+}
+.listing {
+  flex: 1;
+  padding: 15px 0;
+}
+pre {
+  font-size: 12.5px;
+  line-height: 1.85;
+}
+.line {
+  display: flex;
+  padding-right: 13px;
+}
+.line:hover {
+  background: #21222b;
+}
+em {
+  flex-shrink: 0;
+  width: 44px;
+  text-align: right;
+  user-select: none;
+  color: #646981;
+  font: 12px/23px var(--mono);
+  padding-right: 14px;
+}
+.line code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: #dedff0;
+}

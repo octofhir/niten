@@ -38,7 +38,7 @@ def review(page, base, cases, tmp):
     assert page.locator(".brand img").evaluate("img => img.naturalWidth > 0")
     page.get_by_role("link", name="Run locally").click()
     expect(page.locator("h1")).to_have_text("Run Niten on your computer")
-    release = json.loads((DEMO / "release.json").read_text())
+    release = json.loads((DEMO.parent / "src/pages/demo/config/release.json").read_text())
     path = f"https://github.com/octofhir/niten/releases/download/v{release['version']}/"
     for system, name, width in [
         ("Windows", "niten.exe", 1280),

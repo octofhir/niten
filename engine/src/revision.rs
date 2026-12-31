@@ -1,4 +1,4 @@
-//! Match the parsed JSON revision in src/agentReview.ts, including JavaScript's
+//! Match the parsed JSON revision in src/entities/workspace/model/agentReview.ts, including JavaScript's
 //! numeric object keys, UTF-16 key order and shortest decimal representation.
 use serde_json::Value;
 use sha2::{Digest, Sha256};

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { test } from 'node:test'
 import { cli, run } from './native.ts'
-import { profile, setRule } from '../src/model.ts'
+import { profile, setRule } from '../src/entities/profile/index.ts'
 
 function fixture() {
   const profiles = ['One', 'Two', 'Three', 'Four', 'Five'].map((name) => profile(name, 'Patient'))

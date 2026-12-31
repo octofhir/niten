@@ -1,0 +1,17 @@
+.modal.package-dialog {width:min(620px,94vw)}
+.package-list {max-height:38dvh}
+.package-list .lineitem {text-align:left;overflow-wrap:anywhere}
+.package-list small {margin-left:auto}
+.install-box {display:grid;gap:12px;padding:14px;margin:10px 0 0;border:1px solid var(--line);border-radius:8px;background:#181922}
+.install-box small {line-height:1.55}
+.package-input {display:flex;gap:8px;align-items:center}
+.package-input button {flex-shrink:0}
+.package-input input,.package-input select,.install-box label {min-width:0}
+.install-box input[type=file] {height:auto;padding:8px}
+.missing-packages {margin-top:12px;overflow-wrap:anywhere}
+.impact {display:grid;gap:10px;overflow-wrap:anywhere}
+.impact article {margin-top:12px;font-size:12px}
+.delta {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.delta pre {background:#352631;color:#f3bfc6;padding:8px;border-radius:5px;font-size:11px}
+.delta pre+pre {background:#1c3532;color:#a6e2cf}
+.impact-child {padding:9px 0;border-top:1px solid var(--line)}

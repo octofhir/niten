@@ -11,7 +11,7 @@ assert.equal(pkg.name, 'hl7.fhir.' + release + '.core')
 assert.equal(pkg.version, { r4: '4.0.1', r5: '5.0.0', r6: '6.0.0-ballot5' }[release])
 assert.equal(pkg.license, 'CC0-1.0')
 const core = JSON.parse(
-  readFileSync(new URL('../src/core' + (release === 'r4' ? '' : '-' + release) + '.json', import.meta.url))
+  readFileSync(new URL('../src/entities/workspace/config/core' + (release === 'r4' ? '' : '-' + release) + '.json', import.meta.url))
 )
 const required = new Set(
   Object.values(core).flatMap((s) =>

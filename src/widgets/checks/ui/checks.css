@@ -1,0 +1,68 @@
+.dock {
+  height: var(--bottom);
+  max-height: 50%;
+  border-top: 1px solid var(--line);
+  background: #171820;
+  flex-shrink: 0;
+}
+.dock nav {
+  gap: 18px;
+  height: 41px;
+}
+.dock nav b {
+  font-size: 10px;
+  line-height: 17px;
+  min-width: 17px;
+  border-radius: 5px;
+  background: #2b2c39;
+}
+.dock .active b {
+  background: #3c3359;
+}
+.dock .scroll {
+  padding: 5px 0 10px;
+}
+.diff {
+  width: 100%;
+  text-align: left;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 6px 24px;
+  font-size: 12px;
+  border-radius: 0;
+}
+.diff svg {
+  color: #b6a3ff;
+}
+.diff code {
+  color: #d9daeb;
+  min-width: 39%;
+}
+.diff span {
+  font-size: 11.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.note,
+.test,
+.dock .link {
+  padding: 6px 24px;
+  overflow-wrap: anywhere;
+}
+.test code {
+  font-size: 11px;
+  color: var(--sub);
+}
+.test span {
+  margin-right: 8px;
+}
+.test .diagnostic-path {
+  display: inline;
+  padding: 0;
+  color: inherit;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  font: 12px var(--mono);
+}
+.test .diagnostic-path:hover { text-decoration-style: solid; }
+.save.attention, .save.attention svg { color: #efbe75; }

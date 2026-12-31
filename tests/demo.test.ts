@@ -9,7 +9,7 @@ import {
   views,
   workspace,
   type Case,
-} from '../demo/review.ts'
+} from '../src/entities/scenario/index.ts'
 
 const profile = {
   resourceType: 'StructureDefinition',

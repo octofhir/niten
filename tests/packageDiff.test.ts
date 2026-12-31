@@ -1,10 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { profile, setRule, slice } from '../src/model.ts'
-import { migration, packageImpact, ruleChanges } from '../src/packageDiff.ts'
+import { profile, setRule, slice } from '../src/entities/profile/index.ts'
+import { migration, packageImpact, ruleChanges } from '../src/entities/package/index.ts'
 
-const core = JSON.parse(readFileSync(new URL('../src/core.json', import.meta.url), 'utf8'))
+const core = JSON.parse(readFileSync(new URL('../src/entities/workspace/config/core.json', import.meta.url), 'utf8'))
 
 test('package comparison detects reordered siblings in ordered slices and reslices', () => {
   for (const ordered of [true, false]) {

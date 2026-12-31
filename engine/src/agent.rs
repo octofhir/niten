@@ -73,7 +73,10 @@ fn package_info(w: &Value, sd: &Value) -> Value {
 // The editor also consumes the same nullable field definitions when it reviews an edit.
 static TOOLS: LazyLock<Vec<rmcp::model::Tool>> = LazyLock::new(|| {
     let workspace: Value = serde_json::from_str(include_str!("agent/workspace.json")).unwrap();
-    let edits: Value = serde_json::from_str(include_str!("../../src/agentFields.json")).unwrap();
+    let edits: Value = serde_json::from_str(include_str!(
+        "../../src/entities/workspace/model/agentFields.json"
+    ))
+    .unwrap();
     let specs: serde_json::Map<String, Value> =
         serde_json::from_str(include_str!("agent/tools.json")).unwrap();
     specs

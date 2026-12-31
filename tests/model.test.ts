@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import core from '../src/core.json' with { type: 'json' }
+import core from '../src/entities/workspace/config/core.json' with { type: 'json' }
 import {
   entries,
   extension,
-  HL7,
   lineage,
   model,
   ordered,
@@ -15,7 +14,8 @@ import {
   rule,
   setRule,
   slice,
-} from '../src/model.ts'
+} from '../src/entities/profile/index.ts'
+import { HL7 } from '../src/shared/fhir/index.ts'
 
 test('a child sees the effective versioned parent and resetting a rule reveals inherited restrictions', () => {
   const base = profile('Base', 'Patient')

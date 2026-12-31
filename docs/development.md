@@ -14,7 +14,30 @@ The executable also supports [12 offline JSON commands](agents.md#commands). Run
 
 Run [Build standalone binaries](../.github/workflows/binary.yml) manually on main. Each native job prepares its final download, opens it outside the checkout, and runs [the first session twice](../tests/clean_start.py) in Chromium with a fresh home, empty PATH, default SQLite location and no package cache. [Port tests](../tests/port.py) exercise fallback and explicit bindings. macOS verifies the extracted app signature. Windows verifies the native controls and shutdown. Ubuntu installs the Debian package, validates its desktop entry and exercises the launch window in Xvfb. These are hosted runners with isolated application environments. They do not test consumer download quarantine, publisher trust or managed device policies.
 
-Test builds use a Debian preview suffix. For a release, enable **Use the exact binary version** when dispatching the workflow. The jobs check the version and upload temporary artifacts. Publishing a tag and release is a separate maintainer action. After publishing, update [the download manifest](../demo/release.json) with the version and byte sizes from the release assets. CI checks the [download page](https://octofhir.github.io/niten/#start) before deploying it to Pages. Downloads come directly from the public release.
+Test builds use a Debian preview suffix. For a release, enable **Use the exact binary version** when dispatching the workflow. The jobs check the version and upload temporary artifacts. Publishing a tag and release is a separate maintainer action. After publishing, update [the download manifest](../src/pages/demo/config/release.json) with the version and byte sizes from the release assets. CI checks the [download page](https://octofhir.github.io/niten/#start) before deploying it to Pages. Downloads come directly from the public release.
+
+## Frontend architecture
+
+The editor and the static demo use Feature-Sliced Design. Start with the [editor page](../src/pages/editor/ui/EditorPage.tsx) to see how the panels fit together, or the [dialog router](../src/widgets/editor-dialogs/ui/Dialogs.tsx) to find the action behind a menu item.
+
+| Layer | What belongs here | Examples |
+| --- | --- | --- |
+| [app](../src/app) | Startup, global styles and responsive layout | Mount the editor |
+| [pages](../src/pages) | Screen composition and page lifecycle | Editor shortcuts, demo scenario selection |
+| [widgets](../src/widgets) | Independent sections that combine actions and data | Explorer, inspector, checks, preview |
+| [features](../src/features) | A task a user performs | Add a slice, review versions, exchange FSH, sync a folder |
+| [entities](../src/entities) | Domain models and their operations | Profile inheritance, terminology, workspace history |
+| [shared](../src/shared) | Reusable primitives with no editor state | HTTP transport, FHIR release constants, icons, downloads |
+
+A slice groups one responsibility. Put its components and styles in `ui/`, state and rules in `model/`, transport in `api/` and local helpers in `lib/` as needed. Add only the segments the slice uses.
+
+- Import down the table through the target's `index.ts`. Keep public exports explicit. Inside a slice, import the implementation directly. Use relative paths with file extensions so Node tests can load the same domain code as Vite.
+- Compose sibling features in a widget or page. For a relationship between entities, expose only what the consumer needs through an `@x` file. For example, [profile/@x/workspace.ts](../src/entities/profile/@x/workspace.ts) is for the workspace entity alone. Shared segments can import each other's public APIs.
+- Keep browser initialization inside the editor boundary. Importing the [workspace](../src/entities/workspace) opens storage and loads one catalogue. The [demo entry](../demo/main.tsx) passes generated cases and the logo to its page. It must work offline without workspace access. Pure model tests can use [profile](../src/entities/profile/index.ts), [scenario](../src/entities/scenario/index.ts) and other domain APIs without a DOM.
+
+For example, a change to the FSH import review starts in [ImportDialog](../src/features/transfer-fsh/ui/ImportDialog.tsx). Shared comparison rules belong in [comparison.ts](../src/features/transfer-fsh/model/comparison.ts). Validation of the original source files belongs to [the FSH entity](../src/entities/fsh/model/source.ts). The workspace applies an accepted import in [load.ts](../src/entities/workspace/model/load.ts).
+
+Run `npm run check:fsd` for a fast boundary check. [The checker](../scripts/check-fsd.mjs) also runs during `npm run build`. It checks static imports, re-exports, type references, literal dynamic imports and cycles between eagerly loaded modules. The [fixture tests](../tests/architecture.test.ts) cover valid and invalid dependencies.
 
 ## Static review demo
 

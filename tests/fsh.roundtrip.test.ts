@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import importFSH from './reference/import-fsh.cjs'
-import { model, problems, ordered, entries, rule, setRule, profile } from '../src/model.ts'
-import { projectFSH } from '../src/fsh.ts'
-import core from '../src/core.json' with { type: 'json' }
+import { model, problems, ordered, entries, rule, setRule, profile } from '../src/entities/profile/index.ts'
+import { projectFSH } from '../src/entities/fsh/index.ts'
+import core from '../src/entities/workspace/config/core.json' with { type: 'json' }
 
 const sushi = { skip: process.env.NITEN_SUSHI_TEST !== '1' }
 test('FSH → SD → edits → FSH preserves each rule across a project', sushi, async () => {

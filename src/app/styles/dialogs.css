@@ -1,0 +1,82 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  background: #06060ba8;
+  backdrop-filter: blur(3px);
+}
+.modal {
+  width: min(465px, 94vw);
+  max-height: 90dvh;
+  background: #1d1e27;
+  border: 1px solid #414250;
+  box-shadow: 0 20px 90px #0505089c;
+  border-radius: 13px;
+  overflow: hidden;
+}
+.modalhead,
+.actions {
+  padding: 14px 20px;
+  gap: 12px;
+}
+.modalhead {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+.actions {
+  justify-content: flex-end;
+  background: #1a1b23;
+  border-top: 1px solid var(--line);
+}
+.modalbody {
+  padding: 19px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.modalbody > * {
+  flex-shrink: 0;
+}
+.modal label {
+  margin: 0;
+}
+.modal textarea {
+  font: 12px/1.6 var(--mono);
+}
+.lineitem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  border: 1px solid #373844;
+  justify-content: flex-start;
+  padding: 11px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+  color: var(--text);
+  background: #24252f;
+  border-radius: 7px;
+}
+.fields .lineitem,
+.block {
+  margin-bottom: 12px;
+}
+.block {
+  overflow-wrap: anywhere;
+  color: #d5d6e5;
+}
+.empty {
+  padding: 22px;
+  text-align: center;
+  color: var(--sub);
+}
+.agent-value {
+  font: 12px/1.6 ui-monospace, monospace;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.modalbody label.guide-term {display:flex;flex-direction:row;align-items:center;overflow-wrap:anywhere}
+.modalbody label.guide-term input {width:auto; flex:none}

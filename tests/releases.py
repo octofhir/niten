@@ -34,6 +34,12 @@ with sync_playwright() as pw:
         if tag != "R4":
             switch(tag)
         expect(page.locator("footer")).to_contain_text(version)
+        # Loading another release through a barrel import adds several MB per visit.
+        catalogs = page.evaluate("""performance.getEntriesByType('resource')
+            .map(entry => new URL(entry.name).pathname)
+            .filter(name => name.startsWith('/assets/core-') && name.endsWith('.js'))""")
+        assert len(catalogs) == 1, catalogs
+        assert catalogs[0].startswith('/assets/core-' + (tag.lower() + '-' if tag != 'R4' else '')), catalogs
         page.locator('.panelhead [title="New profile"]').click()
         page.locator("form input").first.fill("Device" + tag)
         page.locator("form select").first.select_option(value="Device")

@@ -8,8 +8,8 @@ import { fileURLToPath } from 'node:url'
 import { compatibility, compile } from './reference/fsh-compile.mjs'
 import { prepareCore } from './reference/fsh-core.mjs'
 import { reviewExport } from './reference/fsh-review.mjs'
-import { projectFSH } from '../src/fsh.ts'
-import { rule, setRule } from '../src/model.ts'
+import { projectFSH } from '../src/entities/fsh/index.ts'
+import { rule, setRule } from '../src/entities/profile/index.ts'
 
 const localPackages = { skip: process.env.NITEN_SUSHI_TEST !== '1' }
 const r4 = '4.0.1'

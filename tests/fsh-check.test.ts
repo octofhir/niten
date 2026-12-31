@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { checkFSH } from './reference/fsh-check.mjs'
 import importFSH from './reference/import-fsh.cjs'
-import { projectFSH } from '../src/fsh.ts'
-import { entries, profile, rule, setRule, slice, starter } from '../src/model.ts'
+import { projectFSH } from '../src/entities/fsh/index.ts'
+import { entries, profile, rule, setRule, slice, starter } from '../src/entities/profile/index.ts'
 
 const r4 = '4.0.1'
 

@@ -1,0 +1,5 @@
+export { entries } from '../model/definition.ts'
+export { lineage, resolveProfile } from '../model/inheritance.ts'
+export { model } from '../model/tree.ts'
+export { parent, sliceName } from '../lib/paths.ts'
+export { problems } from '../model/problems.ts'

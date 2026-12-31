@@ -6,11 +6,11 @@
 | R5 | `hl7.fhir.r5.core#5.0.0` | 231 | 9,555 |
 | R6 preview | `hl7.fhir.r6.core#6.0.0-ballot5` | 203 | 8,250 |
 
-The browser loads only the selected projection. Both generation scripts below accept the corresponding unpacked package path. R5 and R6 use `src/core-r5.json` and `src/core-r6.json`, with matching terminology in the Rust worker. The preliminary R6 package includes seven definitions still marked ballot4. See the explicit allowlist in the generator.
+The browser loads only the selected projection. Both generation scripts below accept the corresponding unpacked package path. R5 and R6 use `src/entities/workspace/config/core-r5.json` and `src/entities/workspace/config/core-r6.json`, with matching terminology in the Rust worker. The preliminary R6 package includes seven definitions still marked ballot4. See the explicit allowlist in the generator.
 
 ## R4 catalogue
 
-Niten builds [the catalogue](../src/core.json) from the local
+Niten builds [the catalogue](../src/entities/workspace/config/core.json) from the local
 [`hl7.fhir.r4.core` package, version 4.0.1](https://hl7.org/fhir/R4/).
 The package manifest credits HL7 Inc and declares
 [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/).

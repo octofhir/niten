@@ -1,0 +1,246 @@
+@media (max-width: 1150px) {
+  :root {
+    --left: 225px;
+    --right: 300px;
+  }
+  .fields,
+  .intro,
+  nav {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  nav {
+    gap: 12px;
+  }
+  .heading {
+    gap: 6px;
+  }
+  .override {
+    display: none;
+  }
+  .flags {
+    gap: 6px;
+  }
+  .check {
+    padding-right: 5px;
+  }
+  .save {
+    display: none;
+  }
+  .diff {
+    padding-left: 14px;
+  }
+  .preview .panelhead {
+    padding: 0 10px;
+  }
+  .modes {
+    margin-left: 10px;
+    margin-right: 10px;
+  }
+}
+@media (max-width: 945px) {
+  .mobile {
+    display: flex;
+    justify-content: center;
+    border-bottom: 1px solid var(--line);
+    gap: 16px;
+  }
+  .side,
+  .preview,
+  main,
+  .layoutbuttons,
+  .resize {
+    display: none;
+  }
+  .app[data-mobile='Explorer'] .side,
+  .app[data-mobile='Preview'] .preview,
+  .app[data-mobile='Design'] main {
+    display: flex;
+    width: 100%;
+  }
+  aside,
+  .previewInside {
+    width: 100%;
+  }
+  .side .treeitem {
+    font-size: 13px;
+  }
+  .row {
+    height: 33px;
+  }
+  .fields,
+  .intro,
+  nav {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+  header {
+    padding: 0 10px;
+    gap: 5px;
+  }
+  .tab {
+    gap: 6px;
+  }
+  .history {
+    padding: 0 4px;
+  }
+  .dock nav {
+    gap: 10px;
+  }
+  .dock {
+    max-height: 35%;
+  }
+  .breadcrumb {
+    padding: 0 10px;
+  }
+  .intro {
+    padding-top: 2px;
+    padding-bottom: 9px;
+  }
+  footer span:nth-child(2) {
+    display: none;
+  }
+}
+@media (max-width: 620px) {
+  .brand {
+    font-size: 0;
+    gap: 0;
+  }
+  .slash,
+  .workspace svg:first-child,
+  .history,
+  .primary svg:last-child,
+  .heading button svg,
+  footer > span:first-child {
+    display: none;
+  }
+  header {
+    height: 50px;
+  }
+  .border,
+  .primary {
+    padding: 6px 8px;
+    font-size: 12px;
+  }
+  .workspace {
+    font-size: 12px;
+    padding: 3px;
+  }
+  .intro p {
+    font-size: 12px;
+  }
+  .heading {
+    gap: 8px;
+  }
+  h1 {
+    font-size: 19px;
+  }
+  .history {
+    border: 0;
+  }
+  .tablist {
+    scrollbar-width: thin;
+  }
+  .modalbody {
+    padding: 14px;
+  }
+  .diff code {
+    font-size: 11px;
+  }
+  .dock nav {
+    padding: 0 12px;
+    gap: 10px;
+  }
+  .dock nav button {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .panelhead {
+    height: 38px;
+  }
+  .bigicon {
+    height: 29px;
+    width: 29px;
+  }
+  .breadcrumb {
+    height: 35px;
+  }
+  .fields .subheading {
+    margin-top: 14px;
+  }
+  .mobile button {
+    padding: 4px;
+  }
+  .flags {
+    gap: 5px;
+  }
+  .check {
+    font-size: 12px;
+  }
+  .override {
+    display: none;
+  }
+}
+@media (min-width: 660px) and (max-width: 945px) {
+  .app[data-mobile='Design'] .side {
+    display: flex;
+  }
+  .app[data-mobile='Design'] .side {
+    max-width: clamp(213px, 29vw, 256px);
+  }
+  .app[data-mobile='Preview'] .side {
+    display: none;
+  }
+  .app[data-mobile='Explorer'] .side {
+    flex-shrink: 0;
+  }
+  .app[data-mobile='Design'] .side .treeitem {
+    font-size: 12px;
+  }
+  .side .row {
+    height: 29px;
+  }
+  .side .file {
+    font-size: 12px;
+  }
+  .side .file small {
+    font-size: 10px;
+  }
+  .side .panelhead {
+    padding-left: 11px;
+  }
+  .side .row {
+    padding-right: 5px;
+  }
+  .treeitem {
+    gap: 5px;
+  }
+  .dock {
+    height: clamp(120px, 21vh, 230px);
+  }
+  .app[data-mobile='Design'] .side.hide {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .tx-switch span { display: none; }
+  header .tx-switch { padding: 6px; }
+}
+@media (max-width: 410px) {
+  header { gap: 4px; padding: 0 6px; }
+  header .brand { display: none; }
+}
+@media (max-width:1150px) {
+  header .save.attention {display:flex;position:fixed;right:8px;bottom:3px;z-index:5;background:var(--panel);}
+}
+
+header .version { gap: 3px; color: var(--violet); }
+@media(max-width:620px){
+  header .version svg,header .workspace svg {display:none}
+  header .version{padding:3px 5px}
+  header{gap:4px}
+}
+@media(max-width:390px){
+  header .workspace { max-width:82px; overflow:hidden;}
+  header .border svg:not(.tx-switch svg) {display:none}
+}

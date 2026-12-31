@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import importFSH from './reference/import-fsh.cjs'
-import { complexExtension } from '../src/complex.ts'
-import { pathOf, projectFSH, reviewFSH, toFSH } from '../src/fsh.ts'
-import { HL7, profile, rule, setRule, slice } from '../src/model.ts'
+import { complexExtension, profile, rule, setRule, slice } from '../src/entities/profile/index.ts'
+import { pathOf, projectFSH, reviewFSH, toFSH } from '../src/entities/fsh/index.ts'
+import { HL7 } from '../src/shared/fhir/index.ts'
 
 const sushi = { skip: process.env.NITEN_SUSHI_TEST !== '1' }
 

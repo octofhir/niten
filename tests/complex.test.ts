@@ -1,7 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { complexExtension, addParts } from '../src/complex.ts'
-import { profile, rule, slice } from '../src/model.ts'
+import { addParts, complexExtension, profile, rule, slice } from '../src/entities/profile/index.ts'
 import { run } from './native.ts'
 import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'

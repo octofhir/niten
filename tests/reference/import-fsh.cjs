@@ -1,9 +1,9 @@
-const { defaultCanonical, validCanonical, validateFiles } = require('../../src/fshSource.ts')
+const { defaultCanonical, validCanonical, validateFiles } = require('../../src/entities/fsh/index.ts')
 const { existsSync } = require('node:fs')
 const { homedir } = require('node:os')
 const { join } = require('node:path')
 
-const { releases } = require('../../src/releases.ts')
+const { releases } = require('../../src/shared/fhir/index.ts')
 
 function describe({ message, location, input }) {
   return { message, line: location?.startLine, file: /^Input_\d+$/.test(input) ? Number(input.slice(6)) : 0 }

@@ -3,7 +3,7 @@ import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
 import { createInterface } from 'node:readline'
 import { test } from 'node:test'
-import { profile, setRule, starter } from '../src/model.ts'
+import { profile, setRule, starter } from '../src/entities/profile/index.ts'
 import { cli, run } from './native.ts'
 
 function request(command: string, input: unknown = {}, status = 0) {

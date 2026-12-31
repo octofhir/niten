@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, rmSync, readFileSync, readdirSync } from 'node:fs'
-import { profile } from '../src/model.ts'
+import { profile } from '../src/entities/profile/index.ts'
 import { run } from './native.ts'
 
 const worker = 'engine/target/debug/niten-packages'
@@ -223,7 +223,7 @@ test('guide reports omitted local bindings, imported sets and mismatched system 
   )
 })
 
-import { movePage, validatePages } from '../src/pages.ts'
+import { movePage, validatePages } from '../src/entities/guide/index.ts'
 const pages = ['index', 'start', 'setup', 'use', 'end'].map((slug, i) => ({
   slug,
   title: slug,

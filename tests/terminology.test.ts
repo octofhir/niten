@@ -1,8 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { blankTerm, prepareTerm, editableTerm } from '../src/terminology.ts'
+import { blankTerm, prepareTerm, editableTerm } from '../src/entities/terminology/index.ts'
 import { run } from './native.ts'
-import { profile, type SD } from '../src/model.ts'
+import { profile } from '../src/entities/profile/index.ts'
+import { type SD } from '../src/shared/fhir/index.ts'
 import { unzipSync, strFromU8 } from 'fflate'
 
 const base = 'https://example.org/fhir'

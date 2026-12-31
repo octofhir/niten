@@ -90,9 +90,9 @@ const rows = Array.from(byType.keys())
     )},"elements":[\n${lines.join(',\n')}\n  ]}`
   })
 const data = `{\n${rows.join(',\n')}\n}\n`
-const target = new URL('../src/core' + (release === 'r4' ? '' : '-' + release) + '.json', import.meta.url)
+const target = new URL('../src/entities/workspace/config/core' + (release === 'r4' ? '' : '-' + release) + '.json', import.meta.url)
 if (option === '--check') {
-  if (readFileSync(target, 'utf8') !== data) throw new Error('src/core.json differs from HL7 FHIR core')
+  if (readFileSync(target, 'utf8') !== data) throw new Error('src/entities/workspace/config/core.json differs from HL7 FHIR core')
 } else {
   writeFileSync(target, data)
 }

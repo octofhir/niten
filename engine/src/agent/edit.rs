@@ -83,7 +83,7 @@ fn nonblank(s: &str) -> bool {
         .any(|c| c == '\u{85}' || !c.is_whitespace() && c != '\u{feff}')
 }
 
-// These string-only objects mirror the MCP schemas in src/agentFields.json.
+// These string-only objects mirror the MCP schemas in src/entities/workspace/model/agentFields.json.
 fn check_rule(rule: &Value, label: &str, required: &[&str]) -> Result<(), Error> {
     static VALUE_SET: LazyLock<regex::Regex> = LazyLock::new(|| {
         regex::Regex::new(

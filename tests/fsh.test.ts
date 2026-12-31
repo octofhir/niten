@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { toFSH } from '../src/fsh.ts'
-import { HL7, profile, rule, setRule, slice, starter } from '../src/model.ts'
+import { toFSH } from '../src/entities/fsh/index.ts'
+import { HL7 } from '../src/shared/fhir/index.ts'
+import { profile, rule, setRule, slice, starter } from '../src/entities/profile/index.ts'
 import importFSH from './reference/import-fsh.cjs'
 
 function sample() {

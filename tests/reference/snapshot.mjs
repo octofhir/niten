@@ -5,8 +5,8 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
-import { model, problems, entries, lineage, sliceName } from '../../src/model.ts'
-import { releaseOf, releases } from '../../src/releases.ts'
+import { model, problems, entries, lineage, sliceName } from '../../src/entities/profile/index.ts'
+import { releaseOf, releases } from '../../src/shared/fhir/index.ts'
 
 // The UI catalogue intentionally omits constraints, mappings and base metadata.
 // Use the full, versioned HL7 snapshots and rebuild even for imported profiles.

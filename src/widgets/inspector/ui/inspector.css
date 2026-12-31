@@ -1,0 +1,125 @@
+.inspector {
+  background: #1b1c24;
+}
+.breadcrumb {
+  height: 43px;
+  gap: 5px;
+  padding: 0 20px;
+  color: var(--low);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: auto;
+  scrollbar-width: none;
+}
+.breadcrumb button {
+  padding: 3px;
+  color: var(--sub);
+}
+.breadcrumb span {
+  color: #d5d8ea;
+}
+.intro {
+  padding: 9px 25px 17px;
+}
+.heading {
+  gap: 10px;
+}
+.heading button {
+  font-size: 12px;
+}
+.bigicon {
+  justify-content: center;
+  color: #bdaaff;
+  background: #342e50;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 9px;
+}
+.range {
+  background: #30323f;
+  color: #d5d7e5;
+}
+.override {
+  background: #362c52;
+  color: #c2acff;
+  font: 500 11px/1.4 -apple-system, BlinkMacSystemFont, sans-serif;
+}
+.intro p {
+  margin-top: 9px;
+  font-size: 13px;
+  color: #b4b7ca;
+  max-height: 42px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.fields {
+  padding: 0 25px 28px;
+  flex: 1;
+}
+.subheading {
+  gap: 9px;
+  font-size: 14px;
+  font-weight: 580;
+  margin: 20px 0 13px;
+  min-height: 20px;
+  justify-content: space-between;
+}
+.subheading > svg {
+  color: var(--sub);
+}
+.subheading:has(> svg) {
+  justify-content: flex-start;
+}
+.subheading small {
+  font-weight: 400;
+}
+.subheading code {
+  color: #bdc0d3;
+  margin-left: 3px;
+}
+.fields p {
+  margin: 8px 0 13px;
+}
+.over {
+  border-color: #665497;
+  color: #c7b6ff;
+}
+.flags,
+.tags {
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.type {
+  background: #22334a;
+  color: #9fc6ff;
+  gap: 7px;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  flex-wrap: wrap;
+  padding: 6px 9px;
+}
+.type small {
+  color: #bcbfd7;
+}
+.tags .link {
+  font-size: 12px;
+}
+.fields .link {
+  padding: 3px 6px;
+}
+.parentline {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding-top: 15px;
+  font-size: 12px;
+  color: var(--violet);
+}
+.source-rules {border:1px solid var(--line);border-radius:7px;padding:10px;overflow-wrap:anywhere}
+.source-rules summary {cursor:pointer;font-weight:500}
+.source-rules details {font:12px/1.9 var(--mono)}
+.source-rules pre {white-space:pre-wrap;max-height:220px;overflow:auto}
+.trace {margin:10px 0;color:#c1c1d3;font-size:12px}
+.trace section {display:block;margin-top:12px}
+.trace pre {font:11px/1.65 var(--mono);background:#17181f;padding:8px;border-radius:4px}

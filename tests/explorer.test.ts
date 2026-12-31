@@ -1,17 +1,20 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import core from '../src/core.json' with { type: 'json' }
-import { model, profile, starter, setRule } from '../src/model.ts'
+import core from '../src/entities/workspace/config/core.json' with { type: 'json' }
 import {
   ancestors,
   diagnosticTarget,
   explorerRows,
   filterIndex,
+  model,
   pathTree,
+  profile,
   searchPath,
   searchTree,
+  setRule,
+  starter,
   visibleSelection,
-} from '../src/explorer.ts'
+} from '../src/entities/profile/index.ts'
 
 test('search finds unexpanded datatype fields without changing the active tree', () => {
   const profiles = starter()

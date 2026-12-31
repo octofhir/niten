@@ -1,7 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { run } from './native.ts'
-import { starter, profile, setRule, slice, expireSnapshots, type SD } from '../src/model.ts'
+import { starter, profile, setRule, slice, expireSnapshots } from '../src/entities/profile/index.ts'
+import { type SD } from '../src/shared/fhir/index.ts'
 
 function generate(p: SD, profiles: SD[]) {
   return run('export', { workspace: { niten: 1, profiles, samples: {} }, url: p.url, format: 'snapshot' })

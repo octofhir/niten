@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { run } from './native.ts'
-import { HL7, profile, setRule } from '../src/model.ts'
-import { projectFSH } from '../src/fsh.ts'
+import { HL7 } from '../src/shared/fhir/index.ts'
+import { profile, setRule } from '../src/entities/profile/index.ts'
+import { projectFSH } from '../src/entities/fsh/index.ts'
 
 function fixture() {
   const external = profile('BasePatient', 'Patient')

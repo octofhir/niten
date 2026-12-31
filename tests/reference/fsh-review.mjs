@@ -1,7 +1,7 @@
 import { compile } from './fsh-compile.mjs'
 import { checkFSH } from './fsh-check.mjs'
-import { pathOf } from '../../src/fsh.ts'
-import { entries } from '../../src/model.ts'
+import { pathOf } from '../../src/entities/fsh/index.ts'
+import { entries } from '../../src/entities/profile/index.ts'
 
 // Patch only plain cardinality / MS lines. Don't rewrite macros, multiline
 // text or shared RuleSets. Maki must still reproduce the whole selected set.

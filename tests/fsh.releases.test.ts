@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import importFSH from './reference/import-fsh.cjs'
-import { projectFSH, toFSH } from '../src/fsh.ts'
-import { entries, profile, rule, setRule } from '../src/model.ts'
+import { projectFSH, toFSH } from '../src/entities/fsh/index.ts'
+import { entries, profile, rule, setRule } from '../src/entities/profile/index.ts'
 
 const sushi = { skip: process.env.NITEN_SUSHI_TEST !== '1' }
 const versions = ['5.0.0', '6.0.0-ballot5']

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { run } from './native.ts'
-import { profile, setRule } from '../src/model.ts'
+import { profile, setRule } from '../src/entities/profile/index.ts'
 
 const binding = {
   strength: 'required',

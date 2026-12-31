@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { test } from 'node:test'
 import { cli, run } from './native.ts'
-import { profile, setRule } from '../src/model.ts'
+import { profile, setRule } from '../src/entities/profile/index.ts'
 
 const versions = ['4.0.1', '5.0.0', '6.0.0-ballot5']
 const fields = ['reported[x]', 'reported', 'isRecordOfRequest']

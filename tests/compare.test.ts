@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { profile, setRule, starter } from '../src/model.ts'
+import { profile, setRule, starter } from '../src/entities/profile/index.ts'
 import { cli, run } from './native.ts'
 
 function pair(version = '4.0.1') {

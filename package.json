@@ -4,7 +4,8 @@
   "description": "",
   "scripts": {
     "dev": "npm run build && cargo run --manifest-path engine/Cargo.toml --locked --features standalone --bin niten --",
-    "build": "tsc --noEmit && vite build",
+    "check:fsd": "node scripts/check-fsd.mjs",
+    "build": "npm run check:fsd && tsc --noEmit && vite build",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "binary": "npm run build && cargo build --manifest-path engine/Cargo.toml --locked --features standalone --bin niten --release",
     "demo": "python3 scripts/demo-data.py demo/cases.json && tsc -p demo && vite build --config demo/vite.config.mjs"

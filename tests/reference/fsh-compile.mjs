@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { validateFiles, validCanonical, defaultCanonical } from '../../src/fshSource.ts'
+import { validateFiles, validCanonical, defaultCanonical } from '../../src/entities/fsh/index.ts'
 import { checkFSH } from './fsh-check.mjs'
 
 const maki =

@@ -6,7 +6,7 @@
 
 The [worker](../engine/src/main.rs) connects one [catalogue](../engine/src/terms.rs) to FHIRSchema required bindings and FHIRPath `memberOf()`. Niten selects the release, overlays workspace terminology, checks pinned versions and handles supplied expansions. For finite compositions it uses `Canonical`, `Compose`, `PreparedSystem` and `Snapshot::expand`. The preview returns a total and up to 500 members. It always runs offline.
 
-The [core manifest](https://github.com/octofhir/term-squid/blob/281db7ab963e415e8ed7302562b9aaccc27eb4e5/crates/core/Cargo.toml) has five direct dependencies. Niten needs neither PostgreSQL nor a running Term Squid server. Niten owns the [remote client](../engine/src/remote.rs) and [direct ConceptMap translation](../src/conceptMap.ts). Installing the core crate alone does not enable a clinical terminology database.
+The [core manifest](https://github.com/octofhir/term-squid/blob/281db7ab963e415e8ed7302562b9aaccc27eb4e5/crates/core/Cargo.toml) has five direct dependencies. Niten needs neither PostgreSQL nor a running Term Squid server. Niten owns the [remote client](../engine/src/remote.rs) and [direct ConceptMap translation](../src/entities/terminology/model/conceptMap.ts). Installing the core crate alone does not enable a clinical terminology database.
 
 | Embedded catalogue | ValueSets with compose | Complete CodeSystems | Sets including a whole local system | Sets with an expansion |
 | --- | ---: | ---: | ---: | ---: |

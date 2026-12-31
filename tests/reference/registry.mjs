@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, rename, rm, statfs, lstat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { releases } from '../../src/releases.ts'
+import { releases } from '../../src/shared/fhir/index.ts'
 
 const mib = 1024 * 1024
 export const archiveLimit = 32 * mib
