@@ -2,6 +2,29 @@
 
 Run the **niten** executable built for your system, or double-click **Niten.app** on a Mac. It opens the editor at [127.0.0.1:4638](http://127.0.0.1:4638/) in your default browser. The executable contains the editor, its Rust API and OctoFHIR Maki. You can move it away from the source checkout. The [CLI and MCP server](agents.md) run from this same file without a browser or a separate runtime.
 
+## Your first session
+
+The welcome strip appears above the tabs in a new workspace. You can dismiss it and use the book icon beside the tabs to open **Getting started** later. A saved project or folder opens directly.
+
+| What you want to do | Where to start |
+| --- | --- |
+| Learn how a rule affects an example | **Try a rule** runs a local exercise without saving anything. |
+| Start your own profile | **Create a profile** starts with one base resource in an untouched workspace. In an existing project, it adds a profile and keeps your other definitions. |
+| Review an IG on your computer | **Open a guide** lets you inspect the folder before opening a separate draft. |
+| Use an existing file | **Import files** opens the [FSH and JSON importer](roundtrip.md). A workspace JSON replaces the project after confirmation. |
+
+### Try a rule
+
+Choose **use** under **Patient → identifier** and set **Minimum** to **1**. Expand each example in **Checks** to inspect its JSON. Example 1 has an identifier without a use value, so it now fails. Example 2 was deliberately empty and already failed. **Undo rule change** checks both examples again.
+
+The exercise uses synthetic data for the selected release and needs no package download. **Open field in editor** takes you to the same field in an untouched starter project. From a saved project, **Back to editor** leaves your selection intact. Normal edits in the editor are saved locally.
+
+### Start your own profile
+
+Choose your FHIR release in the top bar. In **Create a profile**, try a name such as **Clinic Observation**. Check the suggested FHIR name, choose **Observation** as the base resource and enter your canonical URL. For practice, leave the URL empty to use an example.org address. Select **Create**.
+
+Press **/** and search for a field such as `status`. **Rules** shows its cardinality and flags. Choose **Validate → Add examples** to enter synthetic resources as a JSON array. **Export → Workspace** saves a backup.
+
 ## Run the executable
 
 In a terminal, open the folder containing the executable and run `./niten` on macOS or Linux, or `.\niten.exe` in Windows PowerShell. Keep the terminal open. If the browser stays closed, open the printed URL. Closing a browser tab leaves Niten running. Wait for **Saved in SQLite** and press **Ctrl+C** in the terminal to stop.
@@ -11,6 +34,8 @@ Run `./niten describe` to list the agent tools or `./niten mcp` to serve them ov
 The [workspace and history](storage.md) live outside the executable. Replacing the binary leaves them in place. All tabs on the same server share the same project for each release. Use synthetic data and keep a workspace backup.
 
 The starter project works offline. For FSH, choose **Download and check** if Niten asks for [FHIR definitions](roundtrip.md#use-the-matching-compiler-package). The package is cached per release. Your FSH stays on this computer.
+
+If a package is already installed, choose **Check again locally** in the FSH dialog. **Working offline?** shows the exact package and version to request. If the editor reports a storage problem, choose **Review saving** before closing the tab. To reconnect a folder after restarting Niten, choose the same folder again.
 
 ## Settings
 

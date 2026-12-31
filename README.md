@@ -19,6 +19,8 @@ Edit a rule, see its FHIR Shorthand and check which examples it changes. Niten c
 
 **Run one executable.** Start `./niten` on macOS or Linux, `.\niten.exe` on Windows, or double-click **Niten.app** on a Mac. The editor opens at [127.0.0.1:4638](http://127.0.0.1:4638/). The Rust executable includes the interface, local API, SQLite support, validation, FSH compilation and IG export. No separate runtime or compiler installation is needed to run it.
 
+**First time here?** Choose **Try a rule** to change a synthetic Patient, inspect the FSH and see which example fails. Nothing in practice is saved. Choose **Create a profile** on the welcome strip to start without sample definitions, or **Open a guide** to review an existing IG. The book icon opens [Getting started](docs/start.md#your-first-session) at any time.
+
 **Building from source?** Use Node.js 24 with npm for the interface, Rust 1.98 or newer with Cargo and a native compiler and linker. In the repository root, run these commands.
 
 ```sh
@@ -33,6 +35,8 @@ Keep the terminal open and press **Ctrl+C** to stop. [Startup options](docs/star
 **Use synthetic data.** Niten saves committed edits to a local SQLite database at `~/.niten/workspace.sqlite`. The first launch after an upgrade can import your existing browser workspace. Click **Saved in SQLite** or **Clinical Core → Version history** to restore a revision. [Saving, conflicts and recovery](docs/storage.md)
 
 ### Try a rule in the starter project
+
+The steps below edit the starter workspace. For a temporary copy, use **Getting started → Try a rule** instead.
 
 1. Open **CorePatient → Validate**. Wait for example 1 to pass and example 2 to fail.
 2. Press **/**, type `identifier.use` and press **Enter**. Set **Minimum** to `1` and leave the field.

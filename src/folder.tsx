@@ -397,8 +397,11 @@ export function FolderDialog(props: { mode: string }) {
     if (review) preview()
     else if (['Guide folder', 'View source'].includes(props.mode)) read('read')
     else if (startup && new URL(location.href).searchParams.has('open')) {
-      history.replaceState(null, '', location.pathname)
-      read('start')
+      const url = new URL(location.href)
+      const fromCommand = url.searchParams.get('open') === 'ig'
+      url.searchParams.delete('open')
+      history.replaceState(null, '', url)
+      if (fromCommand) read('start')
     }
   })
   function trap(e: KeyboardEvent) {

@@ -1,3 +1,4 @@
+import { GettingStarted, Practice } from './gettingStarted'
 import { FolderDialog } from './folder'
 import { project } from './folderSession'
 import { GuideDialog } from './guide'
@@ -8,6 +9,7 @@ import { For, Show, createSignal, untrack } from 'solid-js'
 import { I } from './icons'
 import { agentWorkspace } from './agentReview'
 import {
+  canStartClean,
   sd,
   all,
   authored,
@@ -51,6 +53,9 @@ export function Dialogs() {
   )
 }
 function Form(d: string) {
+  if (d === 'Getting started') return <GettingStarted />
+  if (d === 'Practice') return <Practice />
+  const fresh = d === 'Start a profile'
   if (['Open IG folder', 'Guide folder', 'View source', 'Review changes', 'Undo file save'].includes(d)) return <FolderDialog mode={d} />
   if (d === 'Import') return <ImportDialog />
   if (['Project FSH', 'Export FSH', 'Copy FSH'].includes(d)) return <ExportFsh initial={d} />
@@ -146,7 +151,10 @@ function Form(d: string) {
   )
   const exList = () => all().filter((p) => p.type === 'Extension' && p.url !== sd().url)
   const exChoice = () => exList().find((e) => e.url === ex())
-  const sourceName = () => name().trim()
+  const sourceName = () => {
+    const text = name().trim()
+    return fresh ? text.replace(/(^|[ -]+)([a-zA-Z])/g, (_, space, letter) => letter.toUpperCase()) : text
+  }
   const uri = () => url().trim() || canonical + slug(sourceName())
   function createExt(f: FormData) {
     checkName(sourceName())
@@ -178,19 +186,22 @@ function Form(d: string) {
       if (d === 'New extension') {
         load([createExt(f)])
         toast('Definition created. Select a profile to attach it.')
-      } else if (d === 'New profile' || d === 'New child profile') {
+      } else if (fresh || d === 'New profile' || d === 'New child profile') {
         checkName(sourceName())
         checkUrl(uri())
-        const p = all().find((p) => p.url === type())
-        load([
-          profile(
-            sourceName(),
-            p?.type || type(),
-            p && work().dependencies?.[p.url] && p.version ? p.url + '|' + p.version : p?.url,
-            uri(),
-            fhirVersion
-          ),
-        ])
+        const p = fresh ? undefined : all().find((p) => p.url === type())
+        const created = profile(
+          sourceName(),
+          p?.type || type(),
+          p && work().dependencies?.[p.url] && p.version ? p.url + '|' + p.version : p?.url,
+          uri(),
+          fhirVersion
+        )
+        if (fresh && sourceName() !== name().trim()) created.title = name().trim()
+        if (fresh && (!canStartClean() || !kinds.includes(type())))
+          throw Error('The workspace changed. Close this window and choose New profile.')
+        load([created], fresh, fresh ? { [created.url]: [] } : {})
+        if (fresh) toast('Profile created. Select a field in Explorer to define its rules.')
       } else if (d === 'Add components') {
         commit((_, p) => addParts(p, partsFrom(f), valueTypes))
       } else if (d === 'Add extension') {
@@ -305,7 +316,7 @@ function Form(d: string) {
       </label>
     </div>
   )
-  const isNew = d.startsWith('New ')
+  const isNew = fresh || d.startsWith('New ')
   return (
     <div
       class="overlay"
@@ -331,15 +342,23 @@ function Form(d: string) {
             <ComponentRows />
           </Show>
           <Show when={isNew}>
+            <Show when={fresh}>
+              <p>Start with a single {release} profile. The sample profiles and examples will stay out of your project.</p>
+            </Show>
             <label>
               Name
               <input
                 required
-                placeholder={d === 'New extension' ? 'BirthPlace' : 'ClinicPatient'}
+                placeholder={fresh ? 'Clinic Patient' : d === 'New extension' ? 'BirthPlace' : 'ClinicPatient'}
                 value={name()}
                 onInput={(e) => setName(e.currentTarget.value)}
               />
             </label>
+            <Show when={fresh && name().trim()}>
+              <small class="profile-name-preview">
+                FHIR name <code>{sourceName()}</code>
+              </small>
+            </Show>
             <Show
               when={d !== 'New extension'}
               fallback={
@@ -375,17 +394,19 @@ function Form(d: string) {
               }
             >
               <label>
-                Extends
+                {fresh ? 'Base resource' : 'Extends'}
                 <select value={type()} onChange={(e) => setType(e.currentTarget.value)}>
-                  <optgroup label="Workspace profiles">
-                    <For each={all().filter((p) => p.type !== 'Extension')}>
-                      {(p) => (
-                        <option value={p.url}>
-                          {p.name} · {p.type}
-                        </option>
-                      )}
-                    </For>
-                  </optgroup>
+                  <Show when={!fresh}>
+                    <optgroup label="Workspace profiles">
+                      <For each={all().filter((p) => p.type !== 'Extension')}>
+                        {(p) => (
+                          <option value={p.url}>
+                            {p.name} · {p.type}
+                          </option>
+                        )}
+                      </For>
+                    </optgroup>
+                  </Show>
                   <optgroup label="Base resources">
                     <For each={kinds}>{(v) => <option value={v}>{v}</option>}</For>
                   </optgroup>
@@ -400,13 +421,18 @@ function Form(d: string) {
                 onInput={(e) => setURL(e.currentTarget.value)}
               />
             </label>
-            <button
-              type="button"
-              class="link"
-              onClick={() => show(d === 'New extension' ? 'New profile' : 'New extension')}
-            >
-              {d === 'New extension' ? 'Create profile instead' : 'Create extension instead'}
-            </button>
+            <Show when={fresh}>
+              <p>The canonical URL identifies your profile. Use your organization’s URL or leave this blank for a practice URL under example.org.</p>
+            </Show>
+            <Show when={!fresh}>
+              <button
+                type="button"
+                class="link"
+                onClick={() => show(d === 'New extension' ? 'New profile' : 'New extension')}
+              >
+                {d === 'New extension' ? 'Create profile instead' : 'Create extension instead'}
+              </button>
+            </Show>
           </Show>
           <Show when={d === 'Workspace'}>
             <For

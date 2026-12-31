@@ -36,10 +36,40 @@ with sync_playwright() as pw:
         assert dialog.evaluate("el => el.scrollWidth <= el.clientWidth")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
+    # Simulate a fresh machine and an interrupted download without contacting HL7.
+    # A local retry uses the real package in the isolated test home.
+    downloads = []
+
+    def prepare(route):
+        downloads.append(route.request.post_data_json)
+        if len(downloads) == 1:
+            route.fulfill(json={"error": "The download was interrupted."})
+        else:
+            route.fulfill(json={"ready": True})
+
+    page.route("**/api/fsh/prepare", prepare)
+    page.route("**/api/fsh", lambda route: route.fulfill(json={"needsCore": True}), times=1)
+    page.set_viewport_size({"width": 375, "height": 650})
+    page.get_by_role("button", name="Explorer", exact=True).click()
     open_import()
-    content.fill("Profile: Broken\nParent: Patient\n* burthDate 1..1")
+    source = "Profile: Broken\nParent: Patient\n* burthDate 1..1"
+    content.fill(source)
     button("Review import").click()
+    setup = dialog.get_by_role("group", name="FHIR R4 definitions needed to check FSH")
+    expect(setup).to_be_focused()
+    expect(button("Download and check")).to_be_in_viewport()
+    expect(button("Review import")).to_be_disabled()
+    assert_fit()
+    assert not downloads
+    button("Download and check").click()
+    expect(setup.get_by_role("alert")).to_contain_text("interrupted")
+    expect(content).to_have_value(source)
+    setup.get_by_text("Working offline?").click()
+    expect(setup).to_contain_text("hl7.fhir.r4.core#4.0.1")
+    button("Check again locally").click()
     expect(dialog).to_contain_text("Nothing imported", timeout=20000)
+    assert downloads == [{"fhirVersion": "4.0.1"}]
+    page.set_viewport_size({"width": 1380, "height": 920})
     button("profiles.fsh · Line 3").click()
     expect(content).to_be_focused()
     assert content.evaluate("el => el.value.slice(el.selectionStart,el.selectionEnd)") == "* burthDate 1..1"
@@ -65,8 +95,16 @@ with sync_playwright() as pw:
     assert len(workspace()["fshSources"]) == 1
     page.reload()
     button("ClinicPatient Patient").click()
+    page.route("**/api/fsh/export", lambda route: route.fulfill(json={
+        "mode": "generated", "needsCore": True, "files": [{"name": "clinic.fsh", "text": files["clinic.fsh"]}],
+    }), times=1)
     button("Check FSH").click()
+    expect(setup).to_be_visible()
+    expect(page.get_by_label("Use this draft without checking the FSH")).not_to_be_checked()
+    expect(button("Download FSH")).to_be_disabled()
+    button("Download and check").click()
     expect(button("Download ZIP")).to_be_enabled(timeout=20000)
+    assert downloads == [{"fhirVersion": "4.0.1"}] * 2
     with page.expect_download() as event:
         button("Download ZIP").click()
     with ZipFile(event.value.path()) as result:

@@ -55,6 +55,7 @@ jobs:
           python -m playwright install --with-deps chromium
           python tests/standalone.py "$NITEN_BINARY"
           python tests/editor.py
+          python tests/getting_started.py
           python tests/author.py
           python tests/fsh_review.py
           python tests/folder.py

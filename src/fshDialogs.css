@@ -142,8 +142,21 @@
 .fsh-overview p {
   color: #c1c4d6;
 }
-.fsh-notice button {
+.fsh-notice:focus-visible {
+  outline: 2px solid var(--violet);
+}
+.fsh-setup-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
   margin-top: 10px;
+}
+.fsh-notice details {
+  margin-top: 9px;
+}
+.fsh-notice summary {
+  color: var(--sub);
 }
 .fsh-diagnostic {
   align-items: flex-start;

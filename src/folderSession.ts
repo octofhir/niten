@@ -1,3 +1,4 @@
+import { startError } from './startError'
 import { createSignal } from 'solid-js'
 import { fhirVersion } from './activeRelease'
 import { validateGuide } from './guideSettings.mjs'
@@ -34,7 +35,7 @@ export type Folder = {
 }
 const params = new URL(location.href).searchParams
 export const project = params.get('ig')
-export const startup = !project && params.get('open') === 'ig'
+export const startup = !project && ['ig', 'folder'].includes(params.get('open') || '')
 export const [folder, setFolder] = createSignal<Folder | undefined>(undefined)
 export async function folderRequest<T = Folder>(action: string, data: object = {}): Promise<T> {
   const res = await fetch('/api/folder/' + action, {
@@ -73,14 +74,11 @@ export function fromFolder(info: Folder): Workspace {
   return draft
 }
 export function disconnected(e: unknown): never {
-  const page = document.getElementById('app')!
-  const message = document.createElement('p')
-  message.textContent = (e as Error).message + ' Your saved drafts are kept separately for each folder.'
-  const link = document.createElement('a')
-  link.href = '/'
-  link.textContent = 'Return to workspace and choose an IG folder'
-  page.replaceChildren(message, link)
-  throw e
+  startError(
+    'Reopen your guide',
+    (e as Error).message + ' Niten keeps a separate draft for each folder.',
+    [['Choose an IG folder', '/?open=folder'], ['Return to workspace', '/']]
+  )
 }
 if (project) {
   try {

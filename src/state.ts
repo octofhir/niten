@@ -1,7 +1,7 @@
 import { project, startup, fromFolder, setFolder, type Folder } from './folderSession'
 import { type FshSource, validateSources } from './fshSource'
 import { validateGuide } from './guideSettings.mjs'
-import { type Guide, openWorkspace, queue, type Workspace, type Dependencies } from './persistence'
+import { type Guide, openWorkspace, queue, status, drafts, type Workspace, type Dependencies } from './persistence'
 import { createSignal, createMemo, createEffect } from 'solid-js'
 import { fhirVersion, release } from './activeRelease'
 import { validDependencies } from './dependencies.mjs'
@@ -40,6 +40,10 @@ export const types = Object.keys(core)
   .sort()
 const start = await openWorkspace((profiles) => validateLoad(profiles, true))
 export const [work, setWork] = createSignal<Workspace>(start)
+// Only a brand-new, connected workspace can start without the synthetic profiles.
+// Never infer this from a profile name, URL or the content of a saved project.
+const untouched = !project && !startup && status() === 'ready' && !drafts().length
+export const canStartClean = () => untouched && status() === 'ready' && work() === start
 export const all = () => work().profiles
 export const authored = () => all().filter((p) => !work().dependencies?.[p.url])
 export const [url, setUrl] = createSignal<string>(start.profiles[0].url)

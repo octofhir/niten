@@ -720,6 +720,12 @@ export function Bottom() {
             <button class="link" onClick={() => show('Terminology')}>
               {txServer() ? 'Local + ' + txServer() : 'Local terminology'}
             </button>
+            <Show when={sd().type !== 'Extension' && !samples().length}>
+              <p>No examples yet. Add a synthetic {sd().type} to check it against your rules.</p>
+              <button class="link" onClick={() => show('Edit examples')}>
+                <I n="Plus" s={14} /> Add examples
+              </button>
+            </Show>
             <For each={results()?.results || []}>
               {(r, i) => (
                 <div class="test">

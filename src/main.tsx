@@ -6,6 +6,7 @@ import { render } from '@solidjs/web'
 import { I } from './icons'
 import {
   work,
+  canStartClean,
   sd,
   all,
   authored,
@@ -36,8 +37,10 @@ import {
   setMobile,
 } from './state'
 import { entries } from './model'
+import { GettingStartedButton, Welcome } from './gettingStarted'
 import { ElementExplorer } from './elementExplorer'
 import { Inspector, Bottom, Preview } from './panels'
+import { problem } from './persistence'
 import { SaveButton, Versions } from './versions'
 import { Dialogs } from './dialogs'
 import './style.css'
@@ -57,6 +60,9 @@ const checkStatus = createMemo(() => {
   if (issues().length) return note(issues().length + ' issues')
   if (data?.error) return note('Engine error')
   if (!data) return { color: '', text: 'Compiling…' }
+  if (canStartClean() && sd() === work().profiles[0] && rows.length === 2 &&
+      rows[0].valid && !rows[1].valid && !rows.some((r: any) => r.incomplete || r.warnings?.length))
+    return note('1 of 2 examples passed')
   if (rows.some((r: any) => !r.valid)) return note('Example failed')
   if (rows.some((r: any) => r.incomplete)) return note('Incomplete checks')
   if (rows.some((r: any) => r.warnings?.length)) return note('With warnings')
@@ -147,6 +153,7 @@ function Tabs() {
           <I n="Plus" />
         </button>
       </div>
+      <GettingStartedButton />
       <div class="layoutbuttons">
         <button title="Toggle explorer" class={left() ? 'lit' : ''} onClick={() => setLeft(!left())}>
           <I n="PanelLeft" />
@@ -264,6 +271,14 @@ function App() {
   return (
     <div class="app" data-mobile={mobile()}>
       <Header />
+      <Show when={problem()}>
+        <div class="save-notice" role="status">
+          <I n="TriangleAlert" />
+          <span>{problem()}</span>
+          <button onClick={() => show('Version history')}>Review saving <I n="ChevronRight" s={14} /></button>
+        </div>
+      </Show>
+      <Welcome />
       <Tabs />
       {project && <FolderBar />}
       <div class="mobile">
@@ -330,4 +345,5 @@ function App() {
     </div>
   )
 }
+document.getElementById('opening')?.remove()
 render(() => <App />, document.getElementById('app')!)

@@ -71,6 +71,7 @@ python3 scripts/cache-fhir-core.py .evidence/fhir-archives
 NITEN_SUSHI_TEST=1 npm test
 python3 tests/standalone.py "$NITEN_BINARY"
 python3 tests/editor.py
+python3 tests/getting_started.py
 python3 tests/fsh_review.py
 python3 tests/folder.py
 python3 tests/explorer.py
@@ -91,6 +92,8 @@ python3 tests/guide.py
 python3 tests/terminology.py
 )
 ```
+
+The [first session test](../tests/getting_started.py) starts Niten with an empty home and package cache, checks the exercise on R4, R5 and R6 ballot 5, verifies that replay preserves the active project and tests startup recovery.
 
 The [standalone smoke test](../tests/standalone.py) copies the executable to a temporary directory and checks startup and recovery. Other browser suites use [BrowserServer](../tests/browser_server.py), which starts `NITEN_BINARY` or `engine/target/debug/niten` with a disposable database under `.evidence`. For an optional online registry check, run `NITEN_REGISTRY=1 python3 tests/install.py`. With `hl7.fhir.us.core#7.0.0` installed in your usual home directory, run `NITEN_US_CORE=1 python3 tests/packages.py`.
 

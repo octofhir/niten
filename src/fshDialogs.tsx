@@ -1,5 +1,5 @@
 import { createMemo, createSignal, createEffect, For, Show, untrack } from 'solid-js'
-import { fhirVersion, release } from './activeRelease'
+import { fhirVersion, packageName, release } from './activeRelease'
 import { I } from './icons'
 import {
   all,
@@ -203,27 +203,53 @@ function Preparation(props: { retry: () => void; onBusy?: (busy: boolean) => voi
     try {
       await api('fsh/prepare', { fhirVersion })
       if (box.isConnected) props.retry()
-    } catch {
-      fail('Could not download the definitions. Check your connection and available space, then retry.')
+    } catch (e) {
+      fail(e instanceof Error ? e.message : 'Check your connection and available space, then try again.')
     } finally {
       wait(false)
       props.onBusy?.(false)
     }
   }
   return (
-    <div class="fsh-notice" role="status" ref={box}>
-      <strong>Get the FHIR {release} definitions</strong>
+    <div
+      class="fsh-notice"
+      role="group"
+      aria-labelledby="fsh-setup"
+      tabindex={-1}
+      ref={(el) => {
+        box = el
+        // The notice can appear below the fold after submitting a long input.
+        requestAnimationFrame(() => {
+          if (!el.isConnected) return
+          el.focus({ preventScroll: true })
+          el.scrollIntoView({ block: 'nearest' })
+        })
+      }}
+    >
+      <strong id="fsh-setup">FHIR {release} definitions needed to check FSH</strong>
       <p>
-        Maki needs these once to check your rules. Only the FHIR package is downloaded from HL7. Your files
-        stay on this computer.
+        Download the {fhirVersion} definitions from HL7 once. Maki can then check your FSH offline.
+        Your files stay on this computer.
       </p>
-      <button type="button" class="border" disabled={busy()} onClick={prepare}>
-        <I n="Download" s={15} />
-        {busy() ? 'Getting definitions…' : 'Download and check'}
-      </button>
+      <div class="fsh-setup-actions">
+        <button type="button" class="primary" disabled={busy()} onClick={prepare}>
+          <I n="Download" s={15} />
+          {busy() ? 'Getting definitions…' : 'Download and check'}
+        </button>
+        <button type="button" class="link" disabled={busy()} onClick={() => props.retry()}>
+          Check again locally
+        </button>
+      </div>
       <Show when={error()}>
-        <div class="errorline">{error()}</div>
+        <p role="alert" class="gold">Could not install the definitions. {error()}</p>
       </Show>
+      <details>
+        <summary>Working offline?</summary>
+        <p>
+          Ask your team for <code>{packageName}#{fhirVersion}</code>. Once it is installed in the standard
+          FHIR package cache on this computer, choose <b>Check again locally</b>.
+        </p>
+      </details>
     </div>
   )
 }
@@ -1011,7 +1037,7 @@ export function ExportFsh(props: { initial: string }) {
           <Show when={files().length && draft() && !checking() ? true : false}>
             <label class="fsh-accept">
               <input type="checkbox" checked={accepted()} onChange={(e) => accept(e.currentTarget.checked)} />
-              Use this draft despite the issues
+              {report()?.needsCore ? 'Use this draft without checking the FSH' : 'Use this draft despite the issues'}
             </label>
           </Show>
           <div class="spacer" />

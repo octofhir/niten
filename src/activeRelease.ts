@@ -1,10 +1,13 @@
+import { startError } from './startError'
 import { releases, type Release } from './releases'
 const requested = new URL(location.href).searchParams.get('release')?.toUpperCase() ?? 'R4'
 const choice = (Object.keys(releases) as Release[]).find((v) => releases[v] === requested)
 if (!choice) {
-  document.getElementById('app')!.innerText =
-    'Unknown FHIR release. Choose ?release=R4, ?release=R5 or ?release=R6.'
-  throw Error('Unknown FHIR release')
+  startError(
+    'Choose a FHIR release',
+    'Niten could not recognize the release in this link. Each release has its own local workspace.',
+    Object.entries(releases).map(([version, tag]) => [tag + ' · ' + version, '/?release=' + tag])
+  )
 }
 export const fhirVersion = choice
 export const release = releases[choice]

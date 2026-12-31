@@ -25,7 +25,7 @@ with sync_playwright() as p:
     page.wait_for_timeout(170)
     if loc('form').count():raise Exception(loc("form").inner_text())
  try:
-    loc('footer button').filter(has_text='Example failed').wait_for()
+    loc('footer button').filter(has_text='1 of 2 examples passed').wait_for()
     page.screenshot(path=".evidence/wide.png")
     loc('[title="Patient.birthDate"]').click()
     loc('[aria-label=min]').fill("1")
