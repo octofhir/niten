@@ -32,6 +32,7 @@ plutil -convert xml1 -o "$contents/Info.plist" - <<PLIST
   "CFBundlePackageType": "APPL",
   "CFBundleVersion": "1",
   "CFBundleShortVersionString": "${version#niten }",
+  "LSMinimumSystemVersion": "11.0",
   "NSHighResolutionCapable": true
 }
 PLIST
@@ -44,7 +45,11 @@ for size in 16 32 128 256 512; do
   done
 done
 iconutil -c icns "$icons" -o "$contents/Resources/Niten.icns"
-swiftc -O scripts/mac/Niten.swift -o "$contents/MacOS/Niten"
+# Match the Apple silicon deployment target of the Rust executable. Swift
+# otherwise defaults to the build host's OS, blocking older Macs at launch.
+swiftc -target "$(uname -m)-apple-macosx11.0" -O scripts/mac/Niten.swift -o "$contents/MacOS/Niten"
+minos=$(otool -l "$contents/MacOS/Niten" | awk '$1 == "minos" {print $2}')
+test "$minos" = "11.0" || { echo "Unexpected launcher target: $minos" >&2; exit 1; }
 codesign --force --sign - --timestamp=none "$contents/Helpers/niten"
 codesign --force --sign - --timestamp=none "$app"
 codesign --verify --deep --strict "$app"
