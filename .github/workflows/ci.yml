@@ -74,3 +74,29 @@ jobs:
           python tests/slicing.py
           python tests/guide.py
           python tests/terminology.py
+      - name: Build and test the static review demo
+        env:
+          HOME: ${{ runner.temp }}/niten-home
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/chromium
+        run: |
+          npm run demo
+          python tests/demo.py
+      - name: Upload verified demo
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'octofhir/niten'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: demo/dist
+  deploy:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'octofhir/niten'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy demo
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

@@ -12,6 +12,20 @@ The executable also supports [12 offline JSON commands](agents.md#commands). Run
 
 Maintainers can run [Build standalone binaries](../.github/workflows/binary.yml) manually in GitHub Actions to prepare macOS ARM64, Linux x64 and Windows x64 test archives. This workflow uploads build artifacts without creating releases or tags.
 
+## Static review demo
+
+The [public demo](https://octofhir.github.io/niten/) is a separate build. With the debug standalone binary built, Python 3.11+ and Playwright Chromium installed, run the following from the repository root.
+
+```sh
+npm run demo
+python3 tests/demo.py
+python3 -m http.server 8080 --bind 127.0.0.1 --directory demo/dist
+```
+
+Set `NITEN_BINARY` to use another standalone build. The [generator](../scripts/demo-data.py) supplies only a synthetic Patient exercise and the checked-in DeviceReading and DeviceState fixtures to Niten. Keep those fixtures synthetic. It checks the differential with FHIR Diff, validates both revisions including each adjusted example, and builds patches from Niten’s FSH exports. Failed expectations stop the build. The page loads the generated results as part of its bundle. It has no editor API, storage or upload path. Only preset identifiers appear in shared URL fragments.
+
+CI serves the production output under `/niten/`, checks downloads and tries each patch on the original FSH. Successful pushes to `octofhir/niten` on `main` publish only `demo/dist/` to GitHub Pages. Pull requests run the same tests without deploying. The editor build and executable do not include the demo.
+
 ## Testing a local FHIRSchema change
 
 The standard build uses octofhir-fhirschema 0.4.5, octofhir-fhirpath 0.5.19, octofhir-fhir-model 0.1.20, octofhir-canonical-core 0.2.20 and fhir-diff 0.2.1 from crates.io. The term-squid-core dependency uses [281db7a](https://github.com/octofhir/term-squid/commit/281db7ab963e415e8ed7302562b9aaccc27eb4e5). Both FHIRPath and Term Squid resolve UCUM 0.9.5. See the [terminology decision](terminology-decision.md).

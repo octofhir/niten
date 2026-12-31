@@ -5,13 +5,15 @@
 <p align="center"><strong>A local FHIR profile editor for people and agents</strong></p>
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
-  <a href="#try-the-demo">Demo</a> ·
+  <a href="https://octofhir.github.io/niten/">Open live demo</a> ·
   <a href="docs/authoring.md">Authoring</a> ·
   <a href="docs/agents.md">CLI &amp; MCP</a> ·
   <a href="docs/development.md">Development</a>
 </p>
 
 Edit a rule, see its FHIR Shorthand and check which examples it changes. Niten compares each example with the profile and its immediate parent. After a local rule edit, it can also distinguish a new failure from one that was already there.
+
+**[Try Niten in your browser](https://octofhir.github.io/niten/)** with synthetic R4 examples. No setup, account or upload.
 
 [![Niten showing the DeviceReading profile, FHIRPath invariants, live FSH output and example checks](docs/editor.png)](examples/device-reading.json)
 
@@ -62,7 +64,17 @@ Open **Explorer → Browse packages → Install package**. Find an exact release
 
 ## Try the demo
 
-Select R4. Save a copy with **Export → Workspace** first. Tabs in the same workspace and FHIR release share one database. Choose **Clinical Core → Import** and open [device-reading.json](examples/device-reading.json). A workspace import replaces the current project. Choose **Validate**, then click a diagnostic path to open the corresponding rule.
+Open a scenario and compare **Original** with **Proposed**. The selected example is the one that starts failing. Try the suggested change, then choose **Undo example change** to see the failure again.
+
+- [Patient identifiers](https://octofhir.github.io/niten/#patient) makes the use of each identifier mandatory.
+- [Device readings](https://octofhir.github.io/niten/#reading) requires a value for final readings.
+- [Device states](https://octofhir.github.io/niten/#binding) changes a preferred ValueSet binding to required.
+
+**Copy link** shares the selected view. **Patch** shows the difference between the two FSH exports. **Download workspace** includes the selected profile version, examples as shown and any local terminology. Niten checks the built-in variants at build time. The page accepts no uploads and stores no project data. For your own edits, use the local editor.
+
+### Continue locally
+
+Select R4. Save a copy with **Export → Workspace** first. Tabs in the same workspace and FHIR release share one database. Choose **Clinical Core → Import** and open the downloaded workspace or [device-reading.json](examples/device-reading.json). A workspace import replaces the current project. For the DeviceReading exercise below, use the linked file. Choose **Validate**, then click a diagnostic path to open the corresponding rule.
 
 | Example | Expected result | What to try |
 | --- | --- | --- |
