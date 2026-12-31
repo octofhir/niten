@@ -1,4 +1,4 @@
-import { entries, lineage, model, problems, type SD } from './model.ts'
+import { entries, lineage, model, parent, problems, sliceName, type SD } from './model.ts'
 import type { Dependencies } from './persistence'
 
 const stable = (value: unknown) =>
@@ -22,6 +22,21 @@ export function ruleChanges(before: SD, after: SD) {
   }
   compare(before.type, 'baseDefinition', before.baseDefinition, after.baseDefinition)
   compare(before.type, 'type', before.type, after.type)
+  // ID-based comparison loses the relative order of sibling slices. Compare
+  // shared members only, since additions/removals already appear as elements.
+  const sequences = (ids: Iterable<string>) => {
+    const groups = new Map<string, string[]>()
+    for (const id of ids) {
+      if (!sliceName(id) || !left.has(id) || !right.has(id)) continue
+      const group = parent(id)
+      if (!left.get(group)?.slicing?.ordered && !right.get(group)?.slicing?.ordered) continue
+      if (!groups.has(group)) groups.set(group, [])
+      groups.get(group)!.push(id)
+    }
+    return groups
+  }
+  const proposed = sequences(right.keys())
+  for (const [group, ids] of sequences(left.keys())) compare(group, 'sliceOrder', ids, proposed.get(group))
   for (const id of new Set([...left.keys(), ...right.keys()])) {
     const a = left.get(id),
       b = right.get(id)

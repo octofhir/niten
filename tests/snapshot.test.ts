@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { run } from '../cli/tools.mjs'
-import { starter, profile, setRule, slice, type SD } from '../src/model.ts'
+import { starter, profile, setRule, slice, expireSnapshots, type SD } from '../src/model.ts'
 
 function generate(p: SD, profiles: SD[]) {
   return run('export', { workspace: { niten: 1, profiles, samples: {} }, url: p.url, format: 'snapshot' })
@@ -85,3 +85,38 @@ test(
     assert.throws(() => run('export', args), /differs from the pinned/)
   }
 )
+
+test('an invalid local ancestor blocks the child snapshot even if the element is untouched', () => {
+  const parent = profile('Parent', 'Patient')
+  const child = profile('Child', 'Patient', parent.url)
+  const leaf = profile('Leaf', 'Patient', child.url)
+  setRule(parent, 'Patient.birthDate', { min: 1, max: '0' })
+  assert.throws(() => generate(leaf, [leaf, child, parent]), /Patient.birthDate in Parent.*Invalid cardinality/)
+})
+
+test('in-place edits expire only affected local snapshots, preserving the previous revision', () => {
+  const parent = profile('Parent', 'Patient')
+  parent.version = '1'
+  setRule(parent, 'Patient.name', { min: 0 })
+  const child = profile('Child', 'Patient', parent.url + '|1')
+  const leaf = profile('Leaf', 'Patient', child.url)
+  const other = profile('Other', 'Patient')
+  const pinned = profile('Pinned', 'Patient', parent.url)
+  const original = [parent, child, leaf, other, pinned]
+  for (const p of original) p.snapshot = { element: [{ id: 'Patient.name', min: 0 }] }
+  const before = structuredClone(original)
+  for (const action of ['edit', 'version', 'noop']) {
+    const next = structuredClone(original)
+    if (action === 'version') next[0].version = '2'
+    else setRule(next[0], 'Patient.name', { min: action === 'edit' ? 1 : 0 })
+    expireSnapshots(parent, next[0], next, { [pinned.url]: { name: 'example.ig' } })
+    if (action === 'noop') assert.deepEqual(next, before)
+    else {
+      assert.ok(next.slice(0, 3).every(p => !p.snapshot))
+      assert.deepEqual(next.slice(3), before.slice(3))
+    }
+    if (action === 'edit')
+      assert.equal(generate(next[2], next).snapshot.element.find(e => e.id === 'Patient.name').min, 1)
+    assert.deepEqual(original, before)
+  }
+})

@@ -29,7 +29,8 @@ import {
   only,
   setOnly,
   open,
-  setOpen,
+  collapse,
+  core,
   toggle,
   tree,
   key,
@@ -44,6 +45,7 @@ import {
   setMobile,
 } from './state'
 import { label, parent, entries } from './model'
+import { explorerRows, searchTree } from './explorer'
 import { Inspector, Bottom, Preview } from './panels'
 import { SaveButton, Versions } from './versions'
 import { Dialogs } from './dialogs'
@@ -169,28 +171,47 @@ function Tabs() {
 }
 function Explorer() {
   const [project, expand] = createSignal(true)
-  const rows = createMemo(() => {
-    const m = tree(),
-      q = query().trim().toLowerCase(),
-      display = new Set<string>()
-    for (const id of m.ids) {
-      if (only() && !m.local.has(id)) continue
-      if (q && !id.toLowerCase().includes(q) && !(m.elements.get(id)?.short || '').toLowerCase().includes(q))
-        continue
-      let k = id,
-        visible = true
-      while (k && k !== sd().type) {
-        k = parent(k)
-        if (!q && !only() && !open().includes(k)) {
-          visible = false
-          break
-        }
-        if (q || only()) display.add(k)
-      }
-      if (visible) display.add(id)
-    }
-    return m.ids.filter((id) => display.has(id))
+  const searching = createMemo(() => !!query().trim() && !only())
+  const filtered = () => !!query().trim() || only()
+  const index = createMemo(() => searching() ? searchTree(tree(), sd(), all(), core) : tree())
+  const rows = createMemo(() => explorerRows(index(), open(), query(), only()))
+  const tabStop = createMemo(() => {
+    const { ids, first } = rows()
+    return ids.includes(key()) ? key() : first || ids[0]
   })
+  let list!: HTMLDivElement
+  function focusRow(id: string) {
+    const i = rows().ids.indexOf(id)
+    if (i >= 0) list.querySelectorAll<HTMLButtonElement>('.treeitem')[i]?.focus()
+  }
+  function navigate(e: KeyboardEvent, id: string) {
+    const { ids, expanded } = rows()
+    const i = ids.indexOf(id)
+    switch (e.key) {
+      case 'ArrowDown':
+        focusRow(ids[i + 1])
+        break
+      case 'ArrowUp':
+        focusRow(ids[i - 1])
+        break
+      case 'Home':
+        focusRow(ids[0])
+        break
+      case 'End':
+        focusRow(ids[ids.length - 1])
+        break
+      case 'ArrowLeft':
+        if (!filtered() && expanded.has(id)) collapse(id)
+        else focusRow(parent(id))
+        break
+      case 'ArrowRight':
+        if (expanded.has(id) && ids[i + 1] && parent(ids[i + 1]) === id) focusRow(ids[i + 1])
+        else if (!filtered() && index().canExpand(id)) toggle(id)
+        break
+      default: return
+    }
+    e.preventDefault()
+  }
   return (
     <aside>
       <div class="panelhead">
@@ -227,10 +248,15 @@ function Explorer() {
       <div class="panelhead">
         <span class="section">Elements</span>
         <div class="spacer" />
-        <button title="Only changed elements" class={only() ? 'violet' : ''} onClick={() => setOnly(!only())}>
+        <button
+          title="Only changed elements"
+          aria-pressed={only() ? 'true' : 'false'}
+          class={only() ? 'violet' : ''}
+          onClick={() => setOnly(!only())}
+        >
           <I n="Filter" s={14} />
         </button>
-        <button title="Collapse children" onClick={() => setOpen([sd().type])}>
+        <button title="Collapse children" disabled={filtered()} onClick={() => collapse()}>
           <I n="ChevronsDownUp" s={15} />
         </button>
       </div>
@@ -238,11 +264,25 @@ function Explorer() {
         <I n="Search" s={15} />
         <input
           id="search"
+          aria-label="Find element"
           placeholder="Find element…"
+          onKeyDown={(e) => {
+            if (e.isComposing) return
+            if (e.key === 'Escape') setQuery('')
+            if (e.key === 'ArrowDown') {
+              e.preventDefault()
+              focusRow(rows().first || rows().ids[0])
+            }
+            if (e.key === 'Enter' && rows().first) {
+              choose(rows().first)
+              requestAnimationFrame(() => focusRow(key()))
+            }
+          }}
           value={query()}
           onInput={(e) => setQuery(e.currentTarget.value)}
         />
         <button
+          aria-label={query() ? 'Clear search' : 'Focus search'}
           onClick={() => {
             setQuery('')
             document.getElementById('search')?.focus()
@@ -251,13 +291,14 @@ function Explorer() {
           {query() ? '×' : '/'}
         </button>
       </div>
-      <div class="tree scroll">
-        <For each={rows()} fallback={<p class="empty">No matching elements</p>}>
+      <div class="tree scroll" ref={list}>
+        <For each={rows().ids} fallback={<p class="empty">No matching elements</p>}>
           {(id) => {
-            const e = () => tree().elements.get(id)!
+            const e = () => index().elements.get(id)!
             const root = !id.includes('.')
-            const depth = id.split(/[.:]/).length - 1
-            const expandable = () => tree().canExpand(id)
+            const depth = id.split(/[.:/]/).length - 1
+            const expandable = () => filtered() ? rows().expanded.has(id) : index().canExpand(id)
+            const expanded = () => rows().expanded.has(id)
             const edited = () => tree().local.has(id)
             return (
               <div
@@ -268,16 +309,26 @@ function Explorer() {
                 <button
                   class="caret"
                   title="Expand or collapse"
-                  disabled={!expandable()}
+                  tabindex={-1}
+                  disabled={filtered() || !expandable()}
                   onClick={() => toggle(id)}
                 >
                   <Show when={expandable()}>
-                    <span class={open().includes(id) ? 'rotated' : ''}>
+                    <span class={expanded() ? 'rotated' : ''}>
                       <I n="ChevronRight" s={13} />
                     </span>
                   </Show>
                 </button>
-                <button class="treeitem" title={id} onClick={() => choose(id)} onDblClick={() => toggle(id)}>
+                <button
+                  class="treeitem"
+                  title={id}
+                  aria-current={key() === id ? 'true' : undefined}
+                  aria-expanded={expandable() ? (expanded() ? 'true' : 'false') : undefined}
+                  tabindex={tabStop() === id ? 0 : -1}
+                  onKeyDown={(e) => navigate(e, id)}
+                  onClick={() => choose(id)}
+                  onDblClick={() => !filtered() && expandable() && toggle(id)}
+                >
                   <span
                     class={
                       root

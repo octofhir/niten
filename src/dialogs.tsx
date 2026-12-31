@@ -166,7 +166,9 @@ function Form(d: string) {
   const close = () => show('')
   async function submit(e: SubmitEvent) {
     e.preventDefault()
-    const f = new FormData(e.currentTarget as HTMLFormElement)
+    if (busy()) return
+    const form = e.currentTarget as HTMLFormElement
+    const f = new FormData(form)
     const val = (k: string) => String(f.get(k) || '').trim()
     fail('')
     try {
@@ -178,11 +180,14 @@ function Form(d: string) {
           validate()
           return
         }
-        let raw = src().trim()
+        const raw = src().trim()
+        // A new Import dialog can have the same title and source as a cancelled one.
+        const current = () => form.isConnected && dialog() === d && src().trim() === raw
         if (!raw) throw Error('Choose a file or paste a profile.')
         if (!raw.startsWith('{') && !raw.startsWith('[')) {
           wait(true)
           const result = await api('fsh', { source: raw, fhirVersion })
+          if (!current()) return
           load(result.profiles)
           if (result.warnings?.length) toast('SUSHI · ' + result.warnings[0])
         } else {
@@ -190,7 +195,7 @@ function Form(d: string) {
           if (json.workspace && 'applied' in json) {
             wait(true)
             const proposal = await reviewAgentEdit(json)
-            if (dialog() === d && src().trim() === raw) setReview(proposal)
+            if (current()) setReview(proposal)
             return
           }
           if (json.niten === 1) {

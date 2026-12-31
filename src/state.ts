@@ -4,12 +4,14 @@ import { createSignal, createMemo, createEffect } from 'solid-js'
 import { fhirVersion, release } from './activeRelease'
 import { validDependencies } from './dependencies.mjs'
 import { releaseOf } from './releases'
+import { visibleSelection } from './explorer'
 import {
   model,
   problems,
   defaults,
   ordered,
   entries,
+  expireSnapshots,
   profile,
   extension,
   setRule,
@@ -47,7 +49,9 @@ export const [tabs, setTabs] = createSignal<string[]>(
 export const [key, setKey] = createSignal<string>(
   start.profiles[0].type === 'Patient' ? 'Patient.name' : start.profiles[0].type
 )
-export const [open, setOpen] = createSignal<string[]>(['Patient', 'Patient.name'])
+export const [open, setOpen] = createSignal<string[]>(
+  start.profiles[0].type === 'Patient' ? ['Patient', 'Patient.name'] : [start.profiles[0].type]
+)
 export const [view, setView] = createSignal(key() === start.profiles[0].type ? 'Profile' : 'Rules'),
   [bottom, setBottom] = createSignal('Changes'),
   [format, setFormat] = createSignal('FSH')
@@ -73,7 +77,12 @@ function update() {
   queue(current)
 }
 let current = work()
+// Keep verdicts only. This comparison is local to a single rule edit and
+// never needs another validation request or a change to workspace storage.
+type Verdict = { valid: boolean; incomplete?: boolean }
+const [priorCheck, setPriorCheck] = createSignal<{ url: string; passed: (boolean | null)[] } | null>(null)
 export function installSnapshot(next: Workspace) {
+  setPriorCheck(null)
   past.push(current)
   if (past.length > 80) past.shift()
   future.length = 0
@@ -88,8 +97,20 @@ export function installSnapshot(next: Workspace) {
 }
 export function commit(fn: (w: typeof current, p: SD) => void) {
   const next = structuredClone(current)
-  fn(next, next.profiles.find((p) => p.url === sd().url)!)
+  const profiles = next.profiles
+  const before = current.profiles.find((p) => p.url === sd().url)!
+  const edited = profiles.find((p) => p.url === before.url)!
+  fn(next, edited)
+  // Imports and agent responses replace the array with a complete workspace.
+  const changed = profiles === next.profiles && expireSnapshots(before, edited, profiles, next.dependencies)
   if (JSON.stringify(current) === JSON.stringify(next)) return
+  const rows: Verdict[] | undefined = results()?.results
+  setPriorCheck(
+    changed && before.version === edited.version && !txServer() && !issues().length && rows?.length &&
+    JSON.stringify(current.samples[before.url]) === JSON.stringify(next.samples[before.url])
+      ? { url: before.url, passed: rows.map((r) => r.incomplete ? null : r.valid) }
+      : null
+  )
   past.push(current)
   if (past.length > 80) past.shift()
   future.length = 0
@@ -101,6 +122,7 @@ export function historyEdit(redo = false) {
   const src = redo ? future : past,
     dst = redo ? past : future
   if (!src.length) return
+  setPriorCheck(null)
   dst.push(current)
   current = src.pop()
   setWork(current)
@@ -129,7 +151,8 @@ export function choose(id: string, p = sd()) {
     path = parent(path)
     if (path) parents.push(path)
   }
-  setOpen((list) => [...new Set([...list, ...parents])])
+  setOpen((list) => parents.every((id) => list.includes(id)) ? list : [...new Set([...list, ...parents])])
+  setQuery('')
   setKey(id)
   setView(id === p.type ? 'Profile' : 'Rules')
   setMobile('Design')
@@ -137,8 +160,20 @@ export function choose(id: string, p = sd()) {
     document.getElementById('selected-element')?.scrollIntoView({ block: 'nearest' })
   )
 }
+// Closing a branch can remove lazy datatype children from the model. Keep
+// the inspector's ID and effective definition on the same visible element.
+export function collapse(id?: string) {
+  const next = id ? open().filter((x) => x !== id) : [sd().type]
+  const selected = visibleSelection(key(), next)
+  if (selected !== key()) {
+    setKey(selected)
+    setView(selected === sd().type ? 'Profile' : 'Rules')
+  }
+  setOpen(next)
+}
 export function toggle(id: string) {
-  setOpen((xs) => (xs.includes(id) ? xs.filter((x) => x !== id) : [...xs, id]))
+  if (open().includes(id)) collapse(id)
+  else setOpen((xs) => [...xs, id])
 }
 export const tree = createMemo(() => model(sd(), all(), core, open()))
 export const element = () => tree().elements.get(key()) || tree().elements.get(sd().type)!
@@ -170,6 +205,18 @@ export const [request, setRequest] = createSignal(0)
 export const [txServer, setTxServer] = createSignal('')
 const input = createMemo(() => ({ txServer: txServer(), work: work(), url: sd().url, request: request() }))
 export const results = createMemo(() => (response()?.token === input() ? response().value : null))
+export const editImpact = createMemo(() => {
+  const prior = priorCheck()
+  const rows: Verdict[] | undefined = results()?.results
+  if (!prior || prior.url !== sd().url || txServer() || issues().length || rows?.length !== prior.passed.length)
+    return []
+  return rows.map((row, i) => {
+    const passed = prior.passed[i]
+    if (passed == null || row.incomplete) return ''
+    if (!row.valid) return passed ? 'New failure' : 'Already failing'
+    return passed ? '' : 'Now passes'
+  })
+})
 export async function api(path: string, data: any) {
   const res = await fetch('/api/' + path, {
     method: 'POST',
@@ -182,27 +229,24 @@ export async function api(path: string, data: any) {
 }
 export function validation() {
   createEffect(
-    () => {
-      return {
-        token: input(),
-        payload: {
-          fhirVersion,
-          profiles: all()
-            .filter((p) => !work().dependencies?.[p.url]?.core)
-            .map((p) => ordered(p, all(), core)),
-          url: sd().url,
-          terminology: work().terminology.filter(r=>r.resourceType!=='ConceptMap'),
-          txServer: txServer(),
-          examples: sd().type === 'Extension' ? [] : samples(),
-        },
-      }
-    },
-    ({ token, payload }) => {
+    input,
+    (token) => {
       let obsolete = false
-
       const t = setTimeout(async () => {
         try {
-          const value = await api('check', payload)
+          // Order profiles only for the revision that survives the debounce.
+          const { work, url, txServer } = token
+          const selected = work.profiles.find((p) => p.url === url)!
+          const value = await api('check', {
+            fhirVersion,
+            profiles: work.profiles
+              .filter((p) => !work.dependencies?.[p.url]?.core)
+              .map((p) => ordered(p, work.profiles, core)),
+            url,
+            terminology: work.terminology.filter((r) => r.resourceType !== 'ConceptMap'),
+            txServer,
+            examples: selected.type === 'Extension' ? [] : work.samples[url] || defaults(selected.type),
+          })
           if (!obsolete) setResponse({ token, value })
         } catch (e: any) {
           if (!obsolete) setResponse({ token, value: { error: e.message } })

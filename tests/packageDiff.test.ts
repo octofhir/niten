@@ -1,10 +1,29 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { profile, setRule } from '../src/model.ts'
+import { profile, setRule, slice } from '../src/model.ts'
 import { migration, packageImpact, ruleChanges } from '../src/packageDiff.ts'
 
 const core = JSON.parse(readFileSync(new URL('../src/core.json', import.meta.url), 'utf8'))
+
+test('package comparison detects reordered siblings in ordered slices and reslices', () => {
+  for (const ordered of [true, false]) {
+    const p = profile('Identifiers', 'Patient')
+    const group = 'Patient.identifier'
+    const add = (id: string, name: string) =>
+      slice(p, id, name, 'value', 'system', 'open', 0, '*', undefined, [], ordered)
+    const first = add(group, 'mrn')
+    const last = add(group, 'local')
+    const a = add(first, 'clinic')
+    const b = add(first, 'hospital')
+    const q = structuredClone(p)
+    q.differential.element.reverse()
+    assert.deepEqual(ruleChanges(p, q), ordered ? [
+      { id: group, field: 'sliceOrder', before: [first, last], after: [last, first] },
+      { id: first, field: 'sliceOrder', before: [a, b], after: [b, a] },
+    ] : [])
+  }
+})
 
 test('parent preview detects new conflicts in descendants, preserves pins and excludes unrelated profiles', () => {
   const base = profile('RegionalPatient', 'Patient')

@@ -1,5 +1,15 @@
 # Authoring rules in Niten
 
+## Review a rule change
+
+Press **/** to search names, paths and short descriptions. Search includes one level of fields beyond the current tree, even under collapsed datatypes. Expand a branch to search deeper. **Enter** opens the best match and **Escape** clears the query. In the tree, use **Up** and **Down** to move focus, **Right** to expand or enter a branch and **Left** to collapse or move to its parent. **Home** and **End** jump to the first and last visible rows.
+
+Open **Checks** and wait for a local result before editing a rule. After the edit, **New failure**, **Already failing** and **Now passes** compare pass/fail status for the same example. An already failing example can have additional errors. The separate base result always refers to the immediate parent.
+
+The comparison needs two completed local checks of the same profile and unchanged examples. Incomplete checks, pending results, authoring issues and remote terminology checks do not produce an attribution. Changing the workspace, undoing or redoing an edit, or reloading clears this temporary comparison. SQLite history is unchanged.
+
+Editing a differential invalidates imported snapshots on the edited profile and its local descendants. Export a fresh snapshot to include the current inherited rules. Export stops if a local ancestor has unresolved rule errors.
+
 ## Installed packages
 
 1. Choose R4 and open **Explorer → Browse packages → Install package**. Enter `hl7.fhir.us.core`, click **Find versions**, select 7.0.0 and click **Install**. For a private guide, use **Local archive** directly. Local files stay on this machine.
@@ -12,6 +22,8 @@ A lookup sends the package ID to `packages2.fhir.org`. Installation retrieves th
 Niten keeps direct JSON files from `package/` under `~/.niten/packages` (override with `NITEN_PACKAGE_CACHE`). It also reads unpacked JSON in the standard FHIR cache and [Canonical Manager](https://github.com/octofhir/canonical-manager-rs) defaults. For CAS-only installations, materialize the JSON first. The installer leaves existing versions intact. Limits are 32 MiB compressed, 192 MiB expanded, 25,000 entries and 16 MiB per JSON file. Installing a package does not replace a workspace or upgrade pinned profiles.
 
 ### Compare an updated guide
+
+The comparison includes a `sliceOrder` entry when shared sibling slices or reslices change order within an explicitly ordered group. Added and removed members appear separately.
 
 Install another version alongside the original. Choose the new version and open a profile whose canonical URL is already pinned. **Compare with workspace** lists changes by differential element and field. Expand an affected parent to compare its pinned and proposed rules. Niten simulates the incoming parent chain and reports new authoring issues in local children and descendants. Choose **Check and migrate** to run saved examples through the local engine. Review the counts of invalid or incomplete examples before confirming. A conflict in local rules, a different definition for an existing terminology URL or a broken parent link blocks migration. Only the resolved parent chain is updated. Other profiles from that guide retain their original pins.
 

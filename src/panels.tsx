@@ -22,6 +22,7 @@ import {
   setBottom,
   issues,
   results,
+  editImpact,
   samples,
   txServer,
   format,
@@ -113,6 +114,7 @@ export function Preview() {
         </span>
         <button
           title="Copy output"
+          disabled={format() === 'FHIRSchema' && !results()?.schema}
           onClick={async () => {
             try {
               await navigator.clipboard.writeText(textFor(format()))
@@ -124,7 +126,11 @@ export function Preview() {
         >
           <I n="Copy" s={15} />
         </button>
-        <button title="Download current format" onClick={() => saveAs(format())}>
+        <button
+          title="Download current format"
+          disabled={format() === 'FHIRSchema' && !results()?.schema}
+          onClick={() => saveAs(format())}
+        >
           <I n="Download" s={15} />
         </button>
       </div>
@@ -604,9 +610,18 @@ function desc(e: any) {
 }
 function Diagnostic(props: { issue: any; warning?: boolean }) {
   const path = () => props.issue.path?.join('.') || ''
+  // FS1011 points at the containing object because the field doesn't exist.
+  // Prefer the missing field only if the current model confirms the rule.
+  const missingPath = () => {
+    if (props.issue.type !== 'FS1011') return ''
+    const name = /^Required element '([a-zA-Z0-9]+(?:\[x\])?)' is missing$/.exec(props.issue.message)?.[1]
+    if (!name) return ''
+    const full = path() + '.' + name
+    return tree().elements.get(full.replace(/\[\d+\]/g, ''))?.min > 0 ? full : ''
+  }
   const target = () => {
     const constraint = props.issue['constraint-key']
-    const normalized = path().replace(/\[\d+\]/g, '')
+    const normalized = (missingPath() || path()).replace(/\[\d+\]/g, '')
     const matches =
       constraint && entries(active()).filter((e) => e.constraint?.some((c) => c.key === constraint))
     if (matches?.length === 1) return matches[0].id
@@ -631,7 +646,7 @@ function Diagnostic(props: { issue: any; warning?: boolean }) {
     <div class={props.warning ? 'gold' : 'errorline'}>
       <Show when={target()} fallback={path()}>
         <button class="diagnostic-path" title={'Go to ' + target()} onClick={reveal}>
-          {path() || target()}
+          {missingPath() || path() || target()}
         </button>
       </Show>{' '}
       {props.issue.message || props.issue.type}
@@ -713,6 +728,14 @@ export function Bottom() {
                     : '✓ Passed'}
                 </span>{' '}
                 Example {i() + 1}{' '}
+                <Show when={editImpact()[i()]}>
+                  <small
+                    title="Compared with the same example before the last rule edit"
+                    class={r.valid ? 'green' : editImpact()[i()] === 'New failure' ? 'pink' : 'muted'}
+                  >
+                    · {editImpact()[i()]}{' '}
+                  </small>
+                </Show>
                 <small>
                   {results()?.baseValidity?.[i()] == null
                     ? ''

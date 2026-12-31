@@ -86,8 +86,14 @@ export function snapshot(profile, profiles, dependencies = {}) {
     tree = model(profile, profiles, core, [], true)
     if (elements.some((e) => !tree.ids.includes(e.id))) throw Error('Incomplete parent snapshot tree.')
   }
-  const issue = problems(profile, model(profile, profiles, core, []))[0]
-  if (issue) throw Error('Resolve ' + issue.id + ' before generating a snapshot. ' + issue.message)
+  // problems() checks the local differential only. A descendant can mask an
+  // invalid ancestor or simply never mention its broken element.
+  for (const layer of chain) {
+    if (layer !== profile && dependencies[layer.url]) continue
+    const issue = problems(layer, model(layer, profiles, core, []))[0]
+    if (issue)
+      throw Error('Resolve ' + issue.id + ' in ' + layer.name + ' before generating a snapshot. ' + issue.message)
+  }
   if (tree.unavailable.size) throw Error('Cannot expand ' + [...tree.unavailable][0] + ' in this release.')
   for (const e of layers) if (!tree.ids.includes(e.id)) throw Error('Unresolved differential element ' + e.id)
   const element = tree.ids.map((id) => {

@@ -143,6 +143,22 @@ export function lineage(s: SD, all: SD[]) {
   }
   return result
 }
+
+// Called on a cloned workspace after editing one profile in place. A version
+// change can disconnect a previously pinned child, so check both lineages.
+export function expireSnapshots(before: SD, edited: SD, profiles: SD[], pins: SD = {}) {
+  if (before.version === edited.version && same(before.differential, edited.differential)) {
+    if (before.snapshot && !edited.snapshot) edited.snapshot = structuredClone(before.snapshot)
+    return false
+  }
+  const previous = before.version === edited.version ? profiles : profiles.map((p) => p === edited ? before : p)
+  for (const p of profiles) {
+    if (!p.snapshot || pins[p.url]) continue
+    if (lineage(p, profiles).includes(edited) || (previous !== profiles && lineage(p, previous).includes(before)))
+      delete p.snapshot
+  }
+  return true
+}
 export const last = (id: string) => id.split('.').pop()!
 export const sliceName = (id: string) => last(id).split(':')[1]
 export const sliceId = (id: string, name: string) => id + (sliceName(id) ? '/' : ':') + name
