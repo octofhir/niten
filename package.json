@@ -11,6 +11,7 @@
   },
   "keywords": [],
   "author": "",
+  "license": "(MIT OR Apache-2.0)",
   "type": "module",
   "dependencies": {
     "@babel/core": "^7.29.19",

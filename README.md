@@ -8,7 +8,8 @@
   <a href="https://octofhir.github.io/niten/">Open live demo</a> ·
   <a href="docs/authoring.md">Authoring</a> ·
   <a href="docs/agents.md">CLI &amp; MCP</a> ·
-  <a href="docs/development.md">Development</a>
+  <a href="docs/development.md">Development</a> ·
+  <a href="#license">License</a>
 </p>
 
 Edit a rule, see its FHIR Shorthand and check which examples it changes. Niten compares each example with the profile and its immediate parent. After a local rule edit, it can also distinguish a new failure from one that was already there.
@@ -137,3 +138,9 @@ Niten edits resource differentials and simple or nested extensions. The slice wi
 The Rust workers use published OctoFHIR crates and pinned Maki and Term Squid Git revisions. See [development](docs/development.md) for local overrides and regression checks. Use an independent conformance check before publishing profiles. The local server has no multi-user authentication or clinical data controls.
 
 See the [roadmap](docs/roadmap.md) and [authoring tool research](docs/market.md) for planned work.
+
+## License
+
+Niten is licensed under either the [MIT License](LICENSE-MIT) or the [Apache License, Version 2.0](LICENSE-APACHE), at your option.
+
+See [FHIR base definitions](docs/core.md) for the source and licensing of the bundled HL7 data. [Third-party notices](https://github.com/octofhir/niten/releases/download/v0.0.1/THIRD-PARTY-NOTICES.txt) list the dependencies included in version 0.0.1.
