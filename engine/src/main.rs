@@ -2,19 +2,18 @@ mod complex;
 mod remote;
 mod terms;
 use octofhir_fhirpath::{FhirPathEngine, evaluator::create_function_registry};
-use octofhir_fhirschema::{FhirSchemaModelProvider, terminology::TerminologyProviderAdapter};
 use std::collections::{HashMap, HashSet};
 use std::io;
 use std::sync::Arc;
 
 use octofhir_fhirschema::{
-    FhirSchema, FhirSchemaErrorCode, FhirValidator, FhirVersion, StructureDefinition, get_schemas,
-    translate,
+    FhirSchema, FhirSchemaErrorCode, FhirSchemaModelProvider, FhirValidator, FhirVersion,
+    StructureDefinition, get_schemas, translate,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-// The pinned translator omits fhirVersion from its StructureDefinition type.
+// The translator omits fhirVersion from its StructureDefinition type.
 // Keep the release separate from each profile's own business version.
 #[derive(Deserialize)]
 struct Profile {
@@ -132,9 +131,19 @@ fn lineage<'a>(schemas: &'a Schemas, url: &str) -> Result<Vec<&'a Arc<FhirSchema
         if !seen.insert(current.url.as_str()) {
             return Err(format!("Cyclic baseDefinition: {}", current.url));
         }
-        current = schemas
+        let parent = schemas
             .get(base)
             .ok_or_else(|| format!("Unknown baseDefinition: {base}"))?;
+        // Specializations such as Patient -> DomainResource can change type.
+        if current.derivation.as_deref() == Some("constraint")
+            && current.type_name != parent.type_name
+        {
+            return Err(format!(
+                "Incompatible baseDefinition for {}: expected {}, found {} at {base}",
+                current.url, current.type_name, parent.type_name
+            ));
+        }
+        current = parent;
         chain.push(current);
     }
     Ok(chain)
@@ -154,7 +163,7 @@ fn required_extension_values(schemas: &Schemas) -> Result<HashSet<String>, Strin
     Ok(urls)
 }
 
-// 0.3.43 checks the type of nested extension values, but skips the
+// FHIRSchema checks the type of nested extension values, but skips the
 // extension when no value is present. Primitive metadata alone is allowed.
 fn check_extensions(
     node: &Value,
@@ -256,9 +265,22 @@ async fn run(mut request: Request) -> Result<Value, String> {
                 }
                 if c.severity == "warning" {
                     let key = format!("__niten_warning_{}", advisory.len());
-                    advisory.insert(key.clone(), c.key.clone());
-                    c.key = key;
+                    let public_key = std::mem::replace(&mut c.key, key.clone());
                     c.severity = "error".into();
+                    // The translator prefers the snapshot root for invariants.
+                    // Mirror this rule there without removing inherited rules or
+                    // changing the original definition used for public export.
+                    if e.path == p.type_name
+                        && let Some(root) = p
+                            .snapshot
+                            .as_mut()
+                            .and_then(|s| s.element.iter_mut().find(|el| el.path == p.type_name))
+                    {
+                        let constraints = root.constraint.get_or_insert_default();
+                        constraints.retain(|rule| rule.key != public_key);
+                        constraints.push(c.clone());
+                    }
+                    advisory.insert(key, public_key);
                 }
             }
         }
@@ -272,15 +294,15 @@ async fn run(mut request: Request) -> Result<Value, String> {
     let required = required_extension_values(&schemas)?;
     let components = complex::collect(&schemas)?;
     let validator = FhirValidator::from_arc_schemas(schemas, Some(Arc::new(engine)))
-        .with_terminology_service(Arc::new(TerminologyProviderAdapter::new(catalog.clone())));
+        .with_terminology_service(catalog.clone());
     let mut results = Vec::with_capacity(request.examples.len());
     let mut base_validity = Vec::with_capacity(request.examples.len());
     for (index, example) in request.examples.iter().enumerate() {
         if !example.is_object() {
             return Err(format!("examples[{index}] must be an object"));
         }
-        // The structural validator skips resourceType when a profile URL is
-        // supplied, so a different resource with the same fields can pass.
+        // Require resourceType even when absent and keep the diagnostic path
+        // independent of the caller's (possibly incorrect) resource type.
         if schema.kind == "resource"
             && schema.abstract_type != Some(true)
             && example["resourceType"] != schema.type_name
@@ -302,7 +324,7 @@ async fn run(mut request: Request) -> Result<Value, String> {
         }) {
             return Err(format!("Cannot compile {}: {issue}", request.url));
         }
-        let skipped = catalog.drain();
+        let skipped = catalog.drain(&result.warnings);
         let incomplete = !skipped.is_empty();
         let mut warnings: Vec<Value> = result.warnings.into_iter().map(|w| json!(w)).collect();
         for url in skipped {
@@ -337,7 +359,6 @@ async fn run(mut request: Request) -> Result<Value, String> {
                 errors.push(json!(issue));
             }
         }
-        let before_extensions = errors.len();
         if schema.type_name == "Extension" {
             complex::validate(
                 example,
@@ -347,6 +368,9 @@ async fn run(mut request: Request) -> Result<Value, String> {
                 &mut errors,
             )
         }
+        // Nested extensions select their own profile by URL in both checks.
+        // The root Extension instead follows the profile under evaluation.
+        let before_nested = errors.len();
         if !required.is_empty() || !components.is_empty() {
             check_extensions(
                 example,
@@ -363,13 +387,24 @@ async fn run(mut request: Request) -> Result<Value, String> {
                 .warnings
                 .iter()
                 .any(|w| w.error_type == FhirSchemaErrorCode::UnknownSchema.to_string());
-            let complete = catalog.drain().is_empty();
+            let complete = catalog.drain(&base_result.warnings).is_empty();
+            let mut parent_components = Vec::new();
+            if schema.type_name == "Extension" {
+                complex::validate(
+                    example,
+                    base,
+                    &components,
+                    &mut vec!["Extension".into()],
+                    &mut parent_components,
+                );
+            }
             (resolved && complete).then_some(
                 base_result.errors.iter().all(|w| {
                     w.constraint_key
                         .as_ref()
                         .is_some_and(|k| advisory.contains_key(k))
-                }) && errors.len() == before_extensions,
+                }) && errors.len() == before_nested
+                    && parent_components.is_empty(),
             )
         } else {
             None

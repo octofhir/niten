@@ -90,6 +90,40 @@ fn resolve() -> Value {
 }
 
 #[test]
+fn package_release_aliases_respect_modern_version_precedence() {
+    let home = Home::new();
+    let dir = home.package(".fhir", "local.child", "1.2.0", json!({}));
+    fs::write(
+        dir.join("profile.json"),
+        definition("Child", CHILD, "1", PATIENT).to_string(),
+    )
+    .unwrap();
+    for (fields, compatible) in [
+        (json!({"fhirVersion":"4.0.1"}), true),
+        (json!({"fhir-version-list":["4.0.1"]}), true),
+        (
+            json!({"fhirVersions":["4.0.1"],"fhirVersion":"5.0.0"}),
+            true,
+        ),
+        (
+            json!({"fhirVersions":["5.0.0"],"fhir-version-list":["4.0.1"]}),
+            false,
+        ),
+    ] {
+        let mut manifest = fields;
+        manifest["name"] = json!("local.child");
+        manifest["version"] = json!("1.2.0");
+        fs::write(dir.join("package.json"), manifest.to_string()).unwrap();
+        let result = home.run(resolve());
+        assert_eq!(
+            result["profiles"][0]["url"] == CHILD,
+            compatible,
+            "{manifest}: {result}"
+        );
+    }
+}
+
+#[test]
 fn package_and_resource_versions_are_independent_and_dependency_scope_is_exact() {
     let home = Home::new();
     let dir = home.package(

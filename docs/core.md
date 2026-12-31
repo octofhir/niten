@@ -62,7 +62,7 @@ core="$HOME/.fhir/packages/hl7.fhir.r4.core#4.0.1/package"
 node scripts/generate-terminology.mjs "$core" --check
 ```
 
-Omit `--check` to regenerate and rebuild the Rust binary. TermSquid Core is pinned to a Git revision in Cargo.lock. It selects UCUM 0.9.3 in this worker. No TermSquid backend, database or local server is needed.
+Omit `--check` to regenerate and rebuild the Rust binary. TermSquid Core is pinned to a Git revision in Cargo.lock. It selects [UCUM 0.9.5](terminology-decision.md) in this worker. No TermSquid backend, database or local server is needed.
 
 ## Snapshot export
 

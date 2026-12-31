@@ -89,21 +89,9 @@ impl Package {
         if !dir.symlink_metadata().ok()?.is_dir() {
             return None;
         }
-        let mut raw: Value = serde_json::from_slice(&file(&dir, "package.json")?).ok()?;
-        raw.as_object()?;
-        // R4 predates the fhirVersions spelling.
-        if raw.get("fhirVersions").is_none() {
-            raw["fhirVersions"] = raw
-                .get("fhir-version-list")
-                .cloned()
-                .or_else(|| {
-                    raw.get("fhirVersion")
-                        .and_then(Value::as_str)
-                        .map(|v| json!([v]))
-                })
-                .unwrap_or(Value::Null);
-        }
-        let manifest: PackageManifest = serde_json::from_value(raw).ok()?;
+        // Canonical Core accepts fhirVersions, fhir-version-list and fhirVersion.
+        let manifest: PackageManifest =
+            serde_json::from_slice(&file(&dir, "package.json")?).ok()?;
         let compatible = match &manifest.fhir_versions {
             Some(versions) => versions.iter().any(|v| v == release),
             None => manifest

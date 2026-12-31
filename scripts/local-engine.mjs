@@ -18,7 +18,7 @@ const lock = readFileSync(join(engine, 'Cargo.lock'))
 writeFileSync(join(local, 'Cargo.lock'), lock)
 writeFileSync(
   manifest,
-  source.replace('path = "src/bin/', 'path = "../../src/bin/') +
+  source.replaceAll('path = "src/bin/', 'path = "../../src/bin/') +
     `
 [workspace]
 
@@ -30,7 +30,11 @@ path = "../../src/main.rs"
 name = "protocol"
 path = "../../tests/protocol.rs"
 
-[patch."https://github.com/octofhir/fhirschema-rs.git"]
+[[test]]
+name = "diff"
+path = "../../tests/diff.rs"
+
+[patch.crates-io]
 octofhir-fhirschema = { path = ${JSON.stringify(crate)} }
 `
 )

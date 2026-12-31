@@ -4,6 +4,10 @@ use octofhir_fhir_model::{
     error::{ModelError, Result as ModelResult},
     terminology::*,
 };
+use octofhir_fhirschema::{
+    ValidationError,
+    terminology::{CodeValidationResult, TerminologyError, TerminologyResult, TerminologyService},
+};
 use serde_json::Value;
 use std::{
     collections::{BTreeSet, HashMap},
@@ -89,8 +93,18 @@ impl Catalog {
             skipped: Mutex::default(),
         })
     }
-    pub fn drain(&self) -> BTreeSet<String> {
-        std::mem::take(&mut *self.skipped.lock().unwrap())
+    pub fn drain(&self, warnings: &[ValidationError]) -> BTreeSet<String> {
+        let mut skipped = std::mem::take(&mut *self.skipped.lock().unwrap());
+        // FHIRPath reports an unavailable lookup immediately. For bindings
+        // only a final service warning means the concept remains unresolved.
+        for issue in warnings {
+            if issue.error_type == "VS1008"
+                && let Some(url) = issue.expected.as_ref().and_then(Value::as_str)
+            {
+                skipped.insert(url.to_owned());
+            }
+        }
+        skipped
     }
     fn local(&self, id: &Canonical, system: Option<&str>, code: &str) -> Option<bool> {
         let vs = resolve(&self.sets, id)?;
@@ -98,13 +112,21 @@ impl Catalog {
             let mut total = 0;
             let found = expanded(items, system, code, &mut total)?;
             let exp = &vs["expansion"];
-            return (found
-                || (exp["offset"].as_u64().unwrap_or(0) == 0
-                    && exp["total"].as_u64().is_none_or(|n| n == total as u64)
-                    && exp["parameter"]
-                        .as_array()
-                        .is_none_or(|ps| !ps.iter().any(|p| p["name"] == "filter"))))
-            .then_some(found);
+            if found {
+                return Some(true);
+            }
+            let reported = exp["total"].as_u64();
+            let partial = exp["offset"].as_u64().unwrap_or(0) != 0
+                || reported.is_some_and(|n| n != total as u64)
+                || exp["parameter"].as_array().is_some_and(|params| {
+                    params.iter().any(|p| match p["name"].as_str() {
+                        Some("filter") => true,
+                        Some("offset") => p["valueInteger"] != 0,
+                        Some("count") => reported.is_none(),
+                        _ => false,
+                    })
+                });
+            return (!partial).then_some(false);
         }
         let compose: Compose = serde_json::from_value(vs["compose"].clone()).ok()?;
         let (_, imports) = compose.references().ok()?;
@@ -208,6 +230,27 @@ fn unavailable() -> ModelError {
         message: "Terminology operation unavailable".into(),
     }
 }
+// Both adapters share the same lookup cache and optional remote fallback.
+// A binding may try several codings before finding a member, so an individual
+// inconclusive lookup must not mark the entire example incomplete.
+#[async_trait]
+impl TerminologyService for Catalog {
+    async fn validate_code(
+        &self,
+        url: &str,
+        code: &str,
+        system: Option<&str>,
+    ) -> TerminologyResult<CodeValidationResult> {
+        match self.lookup(url, system, code).await {
+            Some(true) => Ok(CodeValidationResult::valid()),
+            Some(false) => Ok(CodeValidationResult::invalid()),
+            None => Err(TerminologyError::ServiceUnavailable {
+                message: unavailable().to_string(),
+            }),
+        }
+    }
+}
+
 #[async_trait]
 impl TerminologyProvider for Catalog {
     async fn validate_code_vs(

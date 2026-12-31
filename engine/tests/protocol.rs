@@ -123,6 +123,47 @@ fn extensions_are_addressable_directly_and_from_resources() {
 }
 
 #[test]
+fn component_requirements_are_compared_against_the_immediate_parent() {
+    let parent_url = "https://example.org/StructureDefinition/Contact";
+    let child_url = "https://example.org/StructureDefinition/LocalContact";
+    let with_component = |url: &str, base: &str, name: &str| {
+        let mut profile = alias(url);
+        profile["name"] = json!(url.rsplit('/').next().unwrap());
+        profile["baseDefinition"] = json!(base);
+        profile["differential"]["element"] = json!([
+            {"id":"Extension.extension","path":"Extension.extension",
+             "slicing":{"discriminator":[{"type":"value","path":"url"}],"rules":"open"}},
+            {"id":format!("Extension.extension:{name}"),"path":"Extension.extension",
+             "sliceName":name,"min":1,"max":"1"},
+            {"id":format!("Extension.extension:{name}.url"),"path":"Extension.extension.url",
+             "fixedUri":name}
+        ]);
+        profile
+    };
+    let parent = with_component(
+        parent_url,
+        "http://hl7.org/fhir/StructureDefinition/Extension",
+        "name",
+    );
+    let child = with_component(child_url, parent_url, "city");
+    let name = json!({"url":"name","valueString":"Lee"});
+    let city = json!({"url":"city","valueString":"Leeds"});
+    let reply = check(
+        vec![child, parent],
+        child_url,
+        json!([
+            {"url":child_url,"extension":[name]},
+            {"url":child_url,"extension":[city]},
+            {"url":child_url,"extension":[name, city]}
+        ]),
+    );
+    assert_eq!(reply["baseValidity"], json!([true, false, true]), "{reply}");
+    assert_eq!(reply["results"][0]["valid"], false, "{reply}");
+    assert_eq!(reply["results"][1]["valid"], false, "{reply}");
+    assert_eq!(reply["results"][2]["valid"], true, "{reply}");
+}
+
+#[test]
 fn required_extension_values_are_checked_recursively_by_url() {
     let base = "https://example.org/StructureDefinition/Alias";
     let child = "https://example.org/StructureDefinition/LocalAlias";
@@ -175,6 +216,22 @@ fn partial_or_ambiguous_inheritance_is_rejected_before_validation() {
         let reply = check(profiles, CHILD, json!([]));
         assert!(
             reply["error"].as_str().unwrap().contains(message),
+            "{reply}"
+        );
+    }
+}
+
+#[test]
+fn constraint_cannot_change_resource_type_at_any_level() {
+    let observation = "http://hl7.org/fhir/StructureDefinition/Observation";
+    let parent = patient(BASE, observation, "Patient.name");
+    let child = patient(CHILD, BASE, "Patient.birthDate");
+    for url in [BASE, CHILD] {
+        let reply = check(vec![child.clone(), parent.clone()], url, json!([]));
+        let error = reply["error"].as_str().unwrap();
+        assert!(error.contains("Incompatible baseDefinition"), "{reply}");
+        assert!(
+            error.contains(BASE) && error.contains(observation),
             "{reply}"
         );
     }
@@ -249,6 +306,32 @@ fn membership_and_bindings_share_versioned_term_squid_systems() {
 }
 
 #[test]
+fn imported_snapshot_cannot_hide_differential_warnings_or_lose_other_constraints() {
+    let mut req = rules(
+        "http://hl7.org/fhir/ValueSet/administrative-gender|4.0.1",
+        "gender = 'female'",
+    );
+    let p = &mut req["profiles"][0];
+    p["differential"]["element"][0]["constraint"][0]["severity"] = json!("warning");
+    p["snapshot"] = p["differential"].clone();
+    p["snapshot"]["element"][0]["constraint"].as_array_mut().unwrap().push(json!({
+        "key":"other-1", "severity":"error", "human":"Check gender", "expression":"gender.exists()"
+    }));
+    req["examples"][1] = json!({"resourceType":"Patient"});
+    let r = invoke(&req.to_string());
+    assert_eq!(r["results"][0]["valid"], true, "{r}");
+    assert_eq!(
+        r["results"][0]["warnings"][0]["constraint-key"], "demo-1",
+        "{r}"
+    );
+    assert_eq!(
+        r["results"][1]["errors"][0]["constraint-key"], "other-1",
+        "{r}"
+    );
+    assert_eq!(r["schema"]["constraint"]["demo-1"]["severity"], "warning");
+}
+
+#[test]
 fn advisories_preserve_export_and_syntax_is_checked_without_examples() {
     let mut req = rules(
         "http://hl7.org/fhir/ValueSet/administrative-gender|4.0.1",
@@ -285,6 +368,79 @@ fn missing_codes_in_partial_expansions_are_inconclusive() {
     let r = invoke(&req.to_string());
     assert_eq!(r["results"][0], json!({"valid":true,"errors":[]}));
     assert_eq!(r["results"][1]["incomplete"], true, "{r}");
+}
+
+#[test]
+fn expansion_paging_parameters_do_not_prove_absence() {
+    let url = "https://example.org/page";
+    let mut req = rules(url, "gender.exists()");
+    for parameter in [
+        json!({"name":"offset","valueInteger":5}),
+        json!({"name":"count","valueInteger":1}),
+        json!({"name":"filter","valueString":"male"}),
+    ] {
+        req["terminology"] = json!([{
+            "resourceType":"ValueSet", "url":url,
+            "expansion":{"parameter":[parameter],"contains":[{"code":"male","system":"https://example.org/system"}]}
+        }]);
+        let reply = invoke(&req.to_string());
+        assert_eq!(reply["results"][0], json!({"valid":true,"errors":[]}));
+        assert_eq!(reply["results"][1]["incomplete"], true, "{reply}");
+        assert_eq!(reply["results"][1]["warnings"][0]["type"], "VS1008");
+    }
+    // A count limit can cover the whole set when the reported total confirms it.
+    let expansion = &mut req["terminology"][0]["expansion"];
+    expansion["parameter"] =
+        json!([{"name":"count","valueInteger":1},{"name":"offset","valueInteger":0}]);
+    expansion["total"] = json!(1);
+    let reply = invoke(&req.to_string());
+    assert_eq!(reply["results"][1]["valid"], false, "{reply}");
+    assert_eq!(reply["results"][1]["errors"][0]["type"], "FS1012");
+}
+
+#[test]
+fn required_binding_accepts_a_known_member_in_either_coding_order() {
+    let url = "https://example.org/page";
+    let system = "https://example.org/system";
+    let mut base = patient(BASE, PATIENT, "Patient.maritalStatus");
+    base["differential"]["element"][0]["binding"] = json!({"strength":"required", "valueSet":url});
+    let child = patient(CHILD, BASE, "Patient.maritalStatus");
+    let known = json!({"system":system,"code":"known"});
+    let unknown = json!({"system":system,"code":"off-page"});
+    let mut req = json!({
+        "profiles":[base,child], "url":CHILD,
+        "terminology":[{"resourceType":"ValueSet","url":url,"expansion":{"total":2,"contains":[known]}}],
+        "examples":[
+            {"resourceType":"Patient","maritalStatus":{"coding":[unknown,known]}},
+            {"resourceType":"Patient","maritalStatus":{"coding":[known,unknown]}},
+            {"resourceType":"Patient","maritalStatus":{"coding":[unknown]}}
+        ]
+    });
+    let reply = invoke(&req.to_string());
+    assert_eq!(reply["baseValidity"], json!([true, true, null]), "{reply}");
+    for index in [0, 1] {
+        assert_eq!(reply["results"][index], json!({"valid":true,"errors":[]}));
+    }
+    let incomplete = &reply["results"][2];
+    assert_eq!(incomplete["incomplete"], true, "{reply}");
+    assert_eq!(
+        incomplete["warnings"][0]["path"],
+        json!(["Patient", "maritalStatus", "coding[0]"])
+    );
+
+    // A separate FHIRPath check of just the first coding must remain incomplete.
+    req["profiles"][1]["differential"]["element"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({
+            "id":"Patient","path":"Patient",
+            "constraint":[{"key":"first-1","severity":"error","human":"First coding must match",
+                "expression":format!("maritalStatus.coding.first().memberOf('{url}')")}]
+        }));
+    let reply = invoke(&req.to_string());
+    assert_eq!(reply["baseValidity"], json!([true, true, null]), "{reply}");
+    assert_eq!(reply["results"][0]["incomplete"], true, "{reply}");
+    assert_eq!(reply["results"][1], json!({"valid":true,"errors":[]}));
 }
 
 #[test]
