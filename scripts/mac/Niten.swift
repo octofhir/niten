@@ -26,7 +26,6 @@ final class Launcher: NSObject, NSApplicationDelegate {
         guard let port = UInt16(env["PORT"] ?? "4638"), port != 0 else {
             return fail("Choose a port between 1 and 65535.")
         }
-        let url = URL(string: "http://127.0.0.1:\(port)/")!
         let helpers = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers")
         server.executableURL = helpers.appendingPathComponent("niten")
         server.arguments = ["--no-open"]
@@ -50,7 +49,7 @@ final class Launcher: NSObject, NSApplicationDelegate {
             while true {
                 let bytes = stream.availableData
                 if bytes.isEmpty { break }
-                DispatchQueue.main.async { self.receive(bytes, url) }
+                DispatchQueue.main.async { self.receive(bytes) }
             }
             DispatchQueue.main.async {
                 if self.stopping { return }
@@ -68,10 +67,16 @@ final class Launcher: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func receive(_ bytes: Data, _ url: URL) {
+    private func receive(_ bytes: Data) {
         guard !stopping && editor == nil else { return }
         output = String((output + String(decoding: bytes, as: UTF8.self)).suffix(4096))
-        guard output.contains("Niten ready at \(url.absoluteString)\n") else { return }
+        // The helper may have picked a free port. Only accept a complete
+        // readiness line for a numeric IPv4 loopback URL from our own pipe.
+        let prefix = "Niten ready at http://127.0.0.1:"
+        guard let line = output.components(separatedBy: "\n").dropLast().first(where: { $0.hasPrefix(prefix) }),
+              let port = UInt16(line.dropFirst(prefix.count).dropLast()), port != 0,
+              line == "\(prefix)\(port)/",
+              let url = URL(string: "http://127.0.0.1:\(port)/") else { return }
         editor = url
         item?.button?.toolTip = "Niten · \(url.absoluteString)"
         if headless {
@@ -84,9 +89,16 @@ final class Launcher: NSObject, NSApplicationDelegate {
     private func menu() -> NSMenu {
         let menu = NSMenu()
         menu.addItem(withTitle: "Open Niten", action: #selector(openEditor), keyEquivalent: "o").target = self
+        menu.addItem(withTitle: "Copy editor address", action: #selector(copyAddress), keyEquivalent: "").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Niten", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         return menu
+    }
+
+    @objc private func copyAddress() {
+        guard let url = editor else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(url.absoluteString, forType: .string)
     }
 
     @objc private func openEditor() {

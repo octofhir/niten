@@ -1,0 +1,20 @@
+#include <winresrc.h>
+
+1 RT_MANIFEST "windows.manifest"
+1 ICON "../public/favicon.ico"
+
+100 DIALOGEX 0, 0, 260, 118
+STYLE DS_SETFONT | DS_CENTER | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
+CAPTION "Niten"
+FONT 9, "Segoe UI"
+BEGIN
+    ICON 1, -1, 12, 10, 20, 20
+    LTEXT "Your local FHIR editor is running.", -1, 43, 10, 204, 11
+    LTEXT "Minimize this window to keep working in your browser.", -1, 43, 23, 207, 17
+    LTEXT "Editor address", -1, 12, 44, 62, 10
+    EDITTEXT 101, 12, 55, 164, 15, ES_READONLY | ES_AUTOHSCROLL
+    PUSHBUTTON "Copy &address", 102, 181, 54, 67, 17
+    LTEXT "Closing this window stops Niten. Save your changes first.", -1, 12, 76, 236, 10
+    DEFPUSHBUTTON "&Open Niten", IDOK, 105, 92, 71, 17
+    PUSHBUTTON "&Quit Niten", 103, 181, 92, 67, 17
+END

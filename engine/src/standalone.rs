@@ -16,6 +16,8 @@ mod review;
 mod revision;
 mod snapshot;
 mod store;
+#[cfg(windows)]
+mod windows;
 mod writer;
 
 // The validation engine's terminology module refers to crate::remote.

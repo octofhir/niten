@@ -1420,6 +1420,7 @@ dependencies = [
  "base64 0.22.1",
  "ctrlc",
  "fhir-diff",
+ "find-msvc-tools",
  "flate2",
  "getrandom 0.4.3",
  "icu_locale_core",
@@ -1444,6 +1445,7 @@ dependencies = [
  "tokio",
  "wait-timeout",
  "winapi-util",
+ "windows-sys 0.61.2",
  "yaml_serde",
  "zip",
 ]

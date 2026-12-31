@@ -4,18 +4,21 @@ permissions:
   contents: read
 jobs:
   binary:
+    name: Verify ${{ matrix.file }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - runner: ubuntu-latest
-            platform: linux-x64
+          - runner: ubuntu-24.04
+            file: Niten-Linux-amd64.deb
           - runner: macos-latest
-            platform: macos-arm64
+            file: Niten-macOS-Apple-Silicon.zip
           - runner: windows-latest
-            platform: windows-x64
+            file: niten.exe
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
+    env:
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: "-C target-feature=+crt-static"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,27 +30,65 @@ jobs:
         with:
           workspaces: engine
           shared-key: standalone
+          cache-on-failure: true
       - run: npm ci
       - run: npm run build
       - run: cargo build --manifest-path engine/Cargo.toml --locked --features standalone --bin niten --release
-      - if: runner.os == 'macOS'
-        run: bash scripts/build-mac.sh engine/target/release/niten engine/target/release
-      - if: runner.os != 'Windows'
-        working-directory: engine/target/release
-        run: |
-          ./niten --version
-          if [ -d Niten.app ]; then
-            tar -czf niten-${{ matrix.platform }}.tar.gz niten Niten.app
-          else
-            tar -czf niten-${{ matrix.platform }}.tar.gz niten
-          fi
-      - if: runner.os == 'Windows'
-        working-directory: engine/target/release
-        run: |
-          .\niten.exe --version
-          Compress-Archive niten.exe niten-${{ matrix.platform }}.zip
-      - uses: actions/upload-artifact@v4
+      - uses: actions/setup-python@v5
         with:
-          name: niten-${{ matrix.platform }}
-          path: engine/target/release/niten-${{ matrix.platform }}.*
+          python-version: '3.12'
+      - run: python -m pip install playwright
+      - run: python -m playwright install chromium --only-shell
+      - name: Check the extracted Mac app
+        if: runner.os == 'macOS'
+        run: |
+          test "$(uname -m)" = arm64
+          bash scripts/build-mac.sh engine/target/release/niten preview
+          ditto -c -k --keepParent preview/Niten.app preview/${{ matrix.file }}
+          cd "$RUNNER_TEMP"
+          ditto -x -k "$GITHUB_WORKSPACE/preview/${{ matrix.file }}" "Clean Mac"
+          cd "$GITHUB_WORKSPACE"
+          app="$RUNNER_TEMP/Clean Mac/Niten.app"
+          codesign --verify --strict --deep "$app"
+          python tests/clean_start.py "$app/Contents/MacOS/Niten"
+          python tests/port.py "$app/Contents/Helpers/niten" "$app/Contents/MacOS/Niten"
+      - name: Check the Windows executable and native launch window
+        if: runner.os == 'Windows'
+        run: |
+          New-Item -ItemType Directory preview
+          Copy-Item engine/target/release/niten.exe preview/niten.exe
+          $exe = Join-Path $env:RUNNER_TEMP "Clean Windows/niten.exe"
+          New-Item -ItemType Directory (Split-Path $exe)
+          Copy-Item preview/niten.exe $exe
+          python tests/clean_start.py "$exe"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/port.py "$exe"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/windows_start.py "$exe"
+      - name: Check the Linux package, desktop entry and portable executable
+        if: runner.os == 'Linux'
+        run: |
+          bash scripts/build-deb.sh engine/target/release/niten preview
+          tar -czf preview/niten-linux-x64.tar.gz -C engine/target/release niten
+          dir="$RUNNER_TEMP/Clean Linux"
+          mkdir -p "$dir"
+          tar -xzf preview/niten-linux-x64.tar.gz -C "$dir"
+          dpkg-deb -x preview/${{ matrix.file }} "$dir"
+          cmp "$dir/niten" "$dir/usr/bin/niten"
+          python tests/clean_start.py "$dir/usr/bin/niten"
+          python tests/port.py "$dir/niten"
+          sudo apt-get update -qq
+          sudo apt-get install -y ./preview/${{ matrix.file }} desktop-file-utils xdotool xvfb xauth
+          desktop-file-validate /usr/share/applications/org.octofhir.Niten.desktop
+          xvfb-run -a dbus-run-session -- bash tests/linux_start.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: preview/${{ matrix.file }}
+          archive: false
+          if-no-files-found: error
+      - if: runner.os == 'Linux'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: preview/niten-linux-x64.tar.gz
+          archive: false
           if-no-files-found: error

@@ -25,7 +25,7 @@ fn invalid(message: impl ToString) -> ApiError {
     ("invalid".into(), message.to_string())
 }
 
-const HELP: &str = "Usage: niten [--project FOLDER] [--port NUMBER] [--no-open]
+const HELP: &str = "Usage: niten [--project FOLDER] [--port NUMBER] [--no-open] [--desktop]
        niten COMMAND < request.json
        niten mcp
 
@@ -46,20 +46,36 @@ Start your local FHIR editor. Niten opens the editor in your browser.
 Press Ctrl+C to quit. Data stays in ~/.niten unless NITEN_DB is set.
 
   --project FOLDER   Review an IG folder containing sushi-config.yaml
-  --port NUMBER   Use a different local port (default 4638)
+  --port NUMBER   Use this exact local port (otherwise try 4638, then a free port)
+  --desktop       Show launch controls on Windows or Linux (requires Zenity on Linux)
   --no-open       Keep the server running without opening a browser
   --version       Print the version
   --help          Show this help";
 
 pub fn run() {
+    #[cfg(windows)]
+    let graphical = crate::windows::prepare();
     if let Err(error) = launch() {
+        #[cfg(windows)]
+        if graphical {
+            crate::windows::error(&error);
+        }
+        #[cfg(target_os = "linux")]
+        if env::args_os().any(|arg| arg == "--desktop") {
+            rfd::MessageDialog::new()
+                .set_title("Niten could not start")
+                .set_description(&error)
+                .set_level(rfd::MessageLevel::Error)
+                .show();
+        }
         eprintln!("Niten could not start. {error}");
         std::process::exit(1)
     }
 }
 
 fn launch() -> Result<(), String> {
-    let mut port = env::var("PORT").unwrap_or_else(|_| "4638".into());
+    let mut port = env::var("PORT").ok();
+    let mut desktop = false;
     let mut open = env::var("NITEN_NO_OPEN").as_deref() != Ok("1");
     let mut project = None;
     let mut args = env::args_os().skip(1);
@@ -79,11 +95,13 @@ fn launch() -> Result<(), String> {
                 project = Some(crate::folder::root(&path)?);
             }
             Some("--no-open") => open = false,
+            Some("--desktop") => desktop = true,
             Some("--port") => {
-                port = args
-                    .next()
-                    .and_then(|v| v.into_string().ok())
-                    .ok_or("Provide a port number")?
+                port = Some(
+                    args.next()
+                        .and_then(|v| v.into_string().ok())
+                        .ok_or("Provide a port number")?,
+                )
             }
             _ => {
                 return Err(format!(
@@ -93,7 +111,10 @@ fn launch() -> Result<(), String> {
             }
         }
     }
+    let automatic = port.is_none();
     let port = port
+        .as_deref()
+        .unwrap_or("4638")
         .parse::<u16>()
         .ok()
         .filter(|n| *n != 0)
@@ -103,30 +124,92 @@ fn launch() -> Result<(), String> {
         .enable_all()
         .build()
         .map_err(|e| e.to_string())?;
-    runtime.block_on(start(port, open, project))
+    runtime.block_on(start(port, automatic, open, desktop, project))
 }
 
-async fn start(port: u16, open: bool, project: Option<PathBuf>) -> Result<(), String> {
-    let host = format!("127.0.0.1:{port}");
-    let socket = tokio::net::TcpListener::bind(&host).await.map_err(|e| {
-        if e.kind() == std::io::ErrorKind::AddrInUse {
-            format!(
-                "Port {port} is in use (EADDRINUSE). Close the other copy of Niten or use --port."
-            )
-        } else {
-            e.to_string()
+async fn listen(port: u16, automatic: bool) -> Result<tokio::net::TcpListener, String> {
+    let bind = |port| tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, port));
+    match bind(port).await {
+        Ok(socket) => Ok(socket),
+        Err(e)
+            if automatic
+                && matches!(
+                    e.kind(),
+                    std::io::ErrorKind::AddrInUse | std::io::ErrorKind::PermissionDenied
+                ) =>
+        {
+            // Let the OS allocate a port. Never direct a browser to an unknown listener.
+            bind(0)
+                .await
+                .map_err(|e| format!("Could not open a local address. {e}"))
         }
-    })?;
+        Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => Err(format!(
+            "Port {port} is in use (EADDRINUSE). Close the other copy of Niten or start without --port."
+        )),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+fn open_editor(url: &str) {
+    #[cfg(windows)]
+    let opened = crate::windows::open(url);
+    #[cfg(not(windows))]
+    let opened = Command::new(if cfg!(target_os = "macos") {
+        "/usr/bin/open"
+    } else {
+        "xdg-open"
+    })
+    .arg(url)
+    .status()
+    .is_ok_and(|s| s.success());
+    if !opened {
+        eprintln!("Open {url} in your browser.");
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn linux_window(url: String, quit: impl FnOnce() + Send + 'static) {
+    std::thread::spawn(move || {
+        loop {
+            let result = rfd::MessageDialog::new()
+                .set_title("Niten")
+                .set_description(format!(
+                    "Your local FHIR editor is running.\n{url}\n\nKeep this window open while you work. Wait for edits to save before quitting."
+                ))
+                .set_buttons(rfd::MessageButtons::OkCancelCustom("Open Niten".into(), "Quit Niten".into()))
+                .show();
+            if !matches!(result, rfd::MessageDialogResult::Custom(label) if label == "Open Niten") {
+                break;
+            }
+            open_editor(&url);
+        }
+        quit();
+    });
+}
+
+async fn start(
+    port: u16,
+    automatic: bool,
+    open: bool,
+    desktop: bool,
+    project: Option<PathBuf>,
+) -> Result<(), String> {
+    let socket = listen(port, automatic).await?;
+    let address = socket.local_addr().map_err(|e| e.to_string())?;
+    let host = address.to_string();
+    if address.port() != port {
+        eprintln!("Port {port} is busy. Niten chose another local address.");
+    }
     let (stop, quit) = tokio::sync::oneshot::channel();
-    let token = Mutex::new(Some(stop));
-    ctrlc::set_handler(move || {
+    let token = Arc::new(Mutex::new(Some(stop)));
+    let shutdown = move || {
         if let Ok(mut guard) = token.lock()
             && let Some(stop) = guard.take()
         {
             let _ = stop.send(());
         }
-    })
-    .map_err(|e| e.to_string())?;
+    };
+    ctrlc::set_handler(shutdown.clone()).map_err(|e| e.to_string())?;
     let url = format!(
         "http://{host}/{}",
         if project.is_some() { "?open=ig" } else { "" }
@@ -136,22 +219,20 @@ async fn start(port: u16, open: bool, project: Option<PathBuf>) -> Result<(), St
         folders: crate::folder::Folders::new(project),
         permits: Arc::new(tokio::sync::Semaphore::new(8)),
     }));
+    #[cfg(windows)]
+    if crate::windows::graphical() {
+        crate::windows::show(url.clone(), shutdown)?;
+    }
+    #[cfg(target_os = "linux")]
+    if desktop {
+        linux_window(url.clone(), shutdown);
+    }
     println!("Niten ready at {url}");
+    if !desktop {
+        println!("Keep Niten running while you work. Press Ctrl+C here to quit after saving.");
+    }
     if open {
-        std::thread::spawn(move || {
-            let mut browser = if cfg!(target_os = "windows") {
-                let mut p = Command::new("rundll32.exe");
-                p.arg("url.dll,FileProtocolHandler");
-                p
-            } else if cfg!(target_os = "macos") {
-                Command::new("/usr/bin/open")
-            } else {
-                Command::new("xdg-open")
-            };
-            if !browser.arg(&url).status().is_ok_and(|s| s.success()) {
-                eprintln!("Open {url} in your browser.");
-            }
-        });
+        std::thread::spawn(move || open_editor(&url));
     }
     axum::serve(socket, app)
         .with_graceful_shutdown(async {

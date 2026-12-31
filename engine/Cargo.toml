@@ -12,7 +12,7 @@ maki = ["dep:maki-core"]
 standalone = [
     "dep:yaml_serde", "dep:rfd", "dep:getrandom", "dep:rmcp", "dep:icu_locale_core", "dep:ryu-js", "serde_json/float_roundtrip",
     "packages", "maki", "dep:tempfile", "dep:ctrlc", "dep:rusqlite", "dep:rustix",
-    "dep:winapi-util", "dep:base64", "dep:sha2", "dep:zip", "dep:regex", "dep:axum",
+    "dep:winapi-util", "dep:windows-sys", "dep:base64", "dep:sha2", "dep:zip", "dep:regex", "dep:axum",
     "dep:wait-timeout", "tokio/rt-multi-thread", "tokio/sync", "reqwest/blocking",
 ]
 
@@ -37,6 +37,13 @@ required-features = ["maki"]
 
 [target.'cfg(windows)'.dependencies]
 winapi-util = { version = "0.1", optional = true }
+windows-sys = { version = "0.61.2", optional = true, features = [
+    "Win32_System_Com", "Win32_System_Console", "Win32_System_LibraryLoader",
+    "Win32_UI_Controls", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging",
+] }
+
+[target.'cfg(windows)'.build-dependencies]
+find-msvc-tools = "0.1.15"
 
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "1.1", features = ["fs", "process"], optional = true }

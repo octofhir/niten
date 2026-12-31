@@ -7,6 +7,10 @@ fn main() {
     if env::var_os("CARGO_FEATURE_STANDALONE").is_none() {
         return;
     }
+    #[cfg(windows)]
+    if env::var_os("CARGO_CFG_WINDOWS").is_some() {
+        windows_resources();
+    }
     let dist = Path::new("../dist");
     println!("cargo:rerun-if-changed=../dist");
     let html = fs::read_to_string(dist.join("index.html"))
@@ -62,4 +66,36 @@ fn main() {
         assets,
     )
     .unwrap();
+}
+
+// Link the launcher, icon and visual styles directly into the native executable.
+#[cfg(windows)]
+fn windows_resources() {
+    use std::process::Command;
+
+    println!("cargo:rerun-if-changed=windows.rc");
+    println!("cargo:rerun-if-changed=windows.manifest");
+    println!("cargo:rerun-if-changed=../public/favicon.ico");
+    let out = env::var_os("OUT_DIR").unwrap();
+    let msvc = env::var("CARGO_CFG_TARGET_ENV").unwrap() == "msvc";
+    let file = Path::new(&out).join(if msvc { "niten.res" } else { "niten.o" });
+    let status = if msvc {
+        find_msvc_tools::find(&env::var("TARGET").unwrap(), "rc.exe")
+            .unwrap_or_else(|| Command::new("rc.exe"))
+            .args(["/nologo", "/fo"])
+            .arg(&file)
+            .arg("windows.rc")
+            .status()
+    } else {
+        Command::new("windres")
+            .args(["windows.rc", "-O", "coff", "-o"])
+            .arg(&file)
+            .status()
+    };
+    assert!(
+        status
+            .expect("Windows resource compiler required")
+            .success()
+    );
+    println!("cargo:rustc-link-arg-bin=niten={}", file.display());
 }
