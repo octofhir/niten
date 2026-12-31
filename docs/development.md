@@ -10,7 +10,11 @@ The [folder session](../engine/src/folder.rs) accepts paths only from the native
 
 The executable also supports [12 offline JSON commands](agents.md#commands). Run `./engine/target/release/niten describe` to see their schemas. The [CLI dispatcher](../engine/src/agent.rs) and [rmcp adapter](../engine/src/agent/mcp.rs) share the same handlers. With `niten mcp` the server speaks JSON-RPC over stdio. Both modes use only the supplied workspace and leave the editor's SQLite database closed.
 
-Maintainers can run [Build standalone binaries](../.github/workflows/binary.yml) manually in GitHub Actions to prepare macOS ARM64, Linux x64 and Windows x64 test archives. This workflow uploads build artifacts without creating releases or tags.
+### Prepare desktop previews
+
+Run [Build standalone binaries](../.github/workflows/binary.yml) manually on main. Each native job prepares its final download, opens it outside the checkout, and runs [the first session twice](../tests/clean_start.py) in Chromium with a fresh home, empty PATH, default SQLite location and no package cache. [Port tests](../tests/port.py) exercise fallback and explicit bindings. macOS verifies the extracted app signature. Windows verifies the native controls and shutdown. Ubuntu installs the Debian package, validates its desktop entry and exercises the launch window in Xvfb. These are hosted runners with isolated application environments. They do not test consumer download quarantine, publisher trust or managed device policies.
+
+After the workflow succeeds, run [CI](../.github/workflows/ci.yml) on main to refresh the [download page](https://octofhir.github.io/niten/#start). Pushes to main also refresh it. The [selector](../scripts/preview.py) includes only complete, unexpired sets from a successful main build of this repository. It records artifact IDs, sizes and expiry times. The static site never receives GitHub credentials or serves the binaries. Downloads come from GitHub Actions and expire. No tags or releases are created.
 
 ## Static review demo
 

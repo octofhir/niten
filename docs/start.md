@@ -1,6 +1,20 @@
 # Start Niten locally
 
-Run the **niten** executable built for your system, or double-click **Niten.app** on a Mac. It opens the editor at [127.0.0.1:4638](http://127.0.0.1:4638/) in your default browser. The executable contains the editor, its Rust API and OctoFHIR Maki. You can move it away from the source checkout. The [CLI and MCP server](agents.md) run from this same file without a browser or a separate runtime.
+[Choose macOS, Windows or Linux](https://octofhir.github.io/niten/#start) and sign in to GitHub to download a temporary build. If a link has expired, check [successful builds](https://github.com/octofhir/niten/actions/workflows/binary.yml?query=branch%3Amain+is%3Asuccess) for newer files under **Artifacts**. You can also [try the browser demo](https://octofhir.github.io/niten/) without signing in.
+
+## Opening a preview
+
+Use the file for your computer. Niten contains the editor, Rust API, SQLite and OctoFHIR Maki. Your usual browser displays the editor. The first exercise needs no network access or FHIR registry account.
+
+- **macOS with Apple silicon**. Check **About This Mac** for an Apple M-series chip. Unzip **Niten-macOS-Apple-Silicon.zip**, move **Niten** to Applications and open it. The Niten icon in the menu bar offers **Open Niten**, **Copy editor address** and **Quit Niten**. Intel Macs need a native build from source.
+- **Windows x64**. Save **niten.exe** somewhere you can keep it, then double-click it. Minimize the small Niten window to keep working. Use **Open Niten** to return or **Copy address** to paste the address into another browser. Closing the launch window stops the editor.
+- **Ubuntu 24.04 x64**. Install **Niten-Linux-amd64.deb** using the software installer. It sets up the Niten menu entry, Zenity window and browser opener. Start Niten from Applications. Leave its window open while you work. For a portable copy on a compatible Linux machine, extract **niten-linux-x64.tar.gz** and [run the executable](#run-the-executable). The portable binary needs glibc 2.39 or newer, libgcc and libdbus-1. Use the displayed address if the desktop has no default browser.
+
+The Mac preview is ad hoc signed without Developer ID or notarization. The Windows preview has no publisher signature. A device policy may block either. Use only a build you trust and check with your administrator if blocked. Leave device protections enabled.
+
+**No browser tab?** Choose **Open Niten** or open the address shown by the app. It starts with `http://127.0.0.1:` and works only on this computer. Check an existing Niten window before starting another copy. If the usual address is busy, Niten selects a free port. The address can change on restart, so use the app to reopen your project. Browser preferences and unsaved recovery drafts are specific to the address.
+
+**Ready to quit?** Wait for **Saved in SQLite** in any tabs with edits. If you see **Review saving**, resolve it or export a workspace backup first. Choose **Quit Niten**. Closing only a browser tab keeps Niten running. Replacing an executable or removing the application leaves local projects in your home folder.
 
 ## Your first session
 
@@ -44,13 +58,14 @@ Run `./niten --help` to see the options. For example, `./niten --port 4747 --no-
 | Option or environment variable | Effect |
 | --- | --- |
 | `--project FOLDER` | Start with a [read-only review of an IG folder](roundtrip.md#open-an-ig-folder). Open the printed URL including `?open=ig` if using `--no-open`. |
-| `--port NUMBER` or `PORT` | Choose a free loopback port. The default is 4638. |
+| `--port NUMBER` or `PORT` | Require this exact loopback port. With neither option set, Niten tries 4638 and falls back to a free port. |
+| `--desktop` | Show a launch window on Windows or Linux. On Linux this requires Zenity. |
 | `--no-open` or `NITEN_NO_OPEN=1` | Print the URL without launching a browser. |
 | `--version` | Print the version and exit. |
 | `NITEN_DB` | Choose a different SQLite file. Also use a different port to isolate browser drafts. |
 | `NITEN_PACKAGE_CACHE` | Choose the package directory. It defaults to `~/.niten/packages`. Downloaded FSH core packages live under `.fsh` there. |
 
-If the port is busy, stop the previous session or choose a different port. A new port alone still uses the same database.
+If a requested port is busy, stop the previous session or remove the explicit port setting. A new port alone still uses the same database.
 
 ## Build from a checkout
 

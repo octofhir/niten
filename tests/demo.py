@@ -5,6 +5,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+from datetime import UTC, datetime
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -36,6 +37,43 @@ def review(page, base, cases, tmp):
     expect(page.locator("h1")).to_have_text(cases[0]["question"])
     expect(page.locator("input, textarea, form, [contenteditable]")).to_have_count(0)
     assert page.locator(".brand img").evaluate("img => img.naturalWidth > 0")
+    page.get_by_role("link", name="Run locally").click()
+    expect(page.locator("h1")).to_have_text("Run Niten on your computer")
+    preview_path = DEMO / "preview.json"
+    preview = json.loads(preview_path.read_text()) if preview_path.exists() else None
+
+    def available(name):
+        return preview and datetime.fromisoformat(
+            preview["files"][name]["expires"]
+        ) > datetime.now(UTC)
+
+    for system, name, width in [
+        ("Windows", "niten.exe", 1280),
+        ("Linux", "Niten-Linux-amd64.deb", 375),
+        ("macOS", "Niten-macOS-Apple-Silicon.zip", 320),
+    ]:
+        page.set_viewport_size({"width": width, "height": 770})
+        button(system).click()
+        page.reload()
+        expect(button(system)).to_have_attribute("aria-pressed", "true")
+        expect(page.locator(".package")).to_contain_text(name)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        if available(name):
+            path = f"https://github.com/octofhir/niten/actions/runs/{preview['run']}/artifacts/"
+            expect(
+                page.get_by_role("link", name=f"Download for {system}")
+            ).to_have_attribute("href", path + str(preview["files"][name]["id"]))
+            if system == "Linux" and available("niten-linux-x64.tar.gz"):
+                page.get_by_text("Prefer a portable file?").click()
+                expect(
+                    page.get_by_role("link", name="Download .tar.gz")
+                ).to_have_attribute(
+                    "href", path + str(preview["files"]["niten-linux-x64.tar.gz"]["id"])
+                )
+        else:
+            expect(page.get_by_role("link", name="Find a test build")).to_be_visible()
+    page.set_viewport_size({"width": 1280, "height": 800})
+    page.get_by_role("link", name="Back to demo").click()
     button("How it works").click()
     expect(page.get_by_role("dialog")).to_be_visible()
     page.keyboard.press("Escape")
@@ -113,6 +151,11 @@ def review(page, base, cases, tmp):
             ["git", "apply", "-"], cwd=tmp, input=patch, text=True, check=True
         )
         assert file.read_text(encoding="utf-8") == new
+    shared = page.url
+    page.get_by_role("link", name="Run locally").click()
+    page.get_by_role("link", name="Back to demo").click()
+    expect(page).to_have_url(shared)
+    expect(button("Patch")).to_have_attribute("aria-pressed", "true")
     button("Next scenario").click()
     expect(page.locator("h1")).to_have_text(cases[0]["question"])
     page.go_back()

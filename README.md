@@ -4,7 +4,7 @@
 <h1 align="center">Niten</h1>
 <p align="center"><strong>A local FHIR profile editor for people and agents</strong></p>
 <p align="center">
-  <a href="#quick-start">Quick start</a> ·
+  <a href="https://octofhir.github.io/niten/#start">Run locally</a> ·
   <a href="https://octofhir.github.io/niten/">Open live demo</a> ·
   <a href="docs/authoring.md">Authoring</a> ·
   <a href="docs/agents.md">CLI &amp; MCP</a> ·
@@ -19,20 +19,19 @@ Edit a rule, see its FHIR Shorthand and check which examples it changes. Niten c
 
 ## Quick start
 
-**Run one executable.** Start `./niten` on macOS or Linux, `.\niten.exe` on Windows, or double-click **Niten.app** on a Mac. The editor opens at [127.0.0.1:4638](http://127.0.0.1:4638/). The Rust executable includes the interface, local API, SQLite support, validation, FSH compilation and IG export. No separate runtime or compiler installation is needed to run it.
+**[Choose your computer and get Niten](https://octofhir.github.io/niten/#start)**. These are temporary test builds. Sign in to GitHub to download. You can try the starter exercise offline with no developer tools, Node.js, Java or FHIR package download.
+
+| Computer | Open | Reopen or quit |
+| --- | --- | --- |
+| [Mac with Apple silicon](https://octofhir.github.io/niten/#start/mac) | Unzip, drag **Niten** to Applications and double-click it. | Use the Niten menu bar icon. |
+| [Windows x64](https://octofhir.github.io/niten/#start/windows) | Save **niten.exe** and double-click it. | Minimize the Niten window while working. Choose **Open Niten** or **Quit Niten** there. |
+| [Ubuntu 24.04 x64](https://octofhir.github.io/niten/#start/linux) | Open the **.deb** in the software installer, then choose **Niten** from Applications. | Keep the Niten window open until you choose **Quit Niten**. A portable archive is also available. |
+
+Your browser opens a local address, usually [127.0.0.1:4638](http://127.0.0.1:4638/). If that address is busy, use the one shown by Niten. Closing the browser tab leaves the editor running. The Mac preview lacks notarization and the Windows preview lacks a publisher signature. If your system blocks these builds, follow [startup help](docs/start.md#opening-a-preview) or [try the browser demo](https://octofhir.github.io/niten/).
 
 **First time here?** Choose **Try a rule** to change a synthetic Patient, inspect the FSH and see which example fails. Nothing in practice is saved. Choose **Create a profile** on the welcome strip to start without sample definitions, or **Open a guide** to review an existing IG. The book icon opens [Getting started](docs/start.md#your-first-session) at any time.
 
-**Building from source?** Use Node.js 24 with npm for the interface, Rust 1.98 or newer with Cargo and a native compiler and linker. In the repository root, run these commands.
-
-```sh
-npm ci
-npm run build
-cargo build --manifest-path engine/Cargo.toml --locked --features standalone --bin niten --release
-./engine/target/release/niten
-```
-
-Keep the terminal open and press **Ctrl+C** to stop. [Startup options](docs/start.md#settings) · [Build Niten.app](docs/start.md#build-a-local-app)
+[Build from source](docs/start.md#build-from-a-checkout) · [Terminal options](docs/start.md#settings) · [Build Niten.app](docs/start.md#build-a-local-app)
 
 **Use synthetic data.** Niten saves committed edits to a local SQLite database at `~/.niten/workspace.sqlite`. The first launch after an upgrade can import your existing browser workspace. Click **Saved in SQLite** or **Clinical Core → Version history** to restore a revision. [Saving, conflicts and recovery](docs/storage.md)
 

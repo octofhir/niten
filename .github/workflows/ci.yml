@@ -1,7 +1,8 @@
 name: CI
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -54,6 +55,8 @@ jobs:
           python -m pip install playwright
           python -m playwright install --with-deps chromium
           python tests/standalone.py "$NITEN_BINARY"
+          python tests/port.py "$NITEN_BINARY"
+          python tests/clean_start.py "$NITEN_BINARY"
           python tests/editor.py
           python tests/getting_started.py
           python tests/author.py
@@ -74,21 +77,27 @@ jobs:
           python tests/slicing.py
           python tests/guide.py
           python tests/terminology.py
+      - name: Find verified desktop previews
+        if: github.repository == 'octofhir/niten' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/preview.py
       - name: Build and test the static review demo
         env:
           HOME: ${{ runner.temp }}/niten-home
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/chromium
         run: |
+          python tests/test_preview.py
           npm run demo
           python tests/demo.py
       - name: Upload verified demo
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'octofhir/niten'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.repository == 'octofhir/niten'
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: demo/dist
   deploy:
     needs: check
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'octofhir/niten'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.repository == 'octofhir/niten'
     runs-on: ubuntu-latest
     permissions:
       pages: write

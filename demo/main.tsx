@@ -18,6 +18,7 @@ import {
   type View,
 } from './review'
 import './style.css'
+import { Install, isStart } from './install'
 
 const cases: Case[] = data as Case[]
 const repo = 'https://github.com/octofhir/niten'
@@ -41,6 +42,7 @@ const concepts = {
     note: 'The code retired is outside MeasuredStates. Compare it with a device in the running state.',
   },
 }
+const [install, setInstall] = createSignal(isStart(location.hash))
 const [selection, setSelection] = createSignal(decode(cases, location.hash))
 const original = createMemo(() => selection().scenario)
 const adjusted = createMemo(() => selection().adjusted)
@@ -65,7 +67,15 @@ function choose(patch: Partial<Selection>) {
   setSelection(next)
   inform('')
 }
-window.addEventListener('hashchange', () => setSelection(decode(cases, location.hash)))
+window.addEventListener('hashchange', () => {
+  const start = isStart(location.hash)
+  if (!start) setSelection(decode(cases, location.hash))
+  if (install() !== start) {
+    inform('')
+    window.scrollTo(0, 0)
+  }
+  setInstall(start)
+})
 
 const filename = () => version().profile.id
 const json = (obj: unknown) => JSON.stringify(obj, null, 2)
@@ -113,8 +123,8 @@ function Header() {
             <I n="Info" />
             <span class="wide">How it works</span>
           </button>
-          <a class="primary" href={repo + '#quick-start'} target="_blank" rel="noopener noreferrer">
-            Run locally <I n="ArrowUpRight" />
+          <a class="primary" href="#start">
+            Run locally <I n="Download" />
           </a>
         </div>
       </header>
@@ -148,11 +158,8 @@ function Header() {
           between those results. There are no uploads or saved edits.
         </p>
         <p>
-          For your own guide, use the{' '}
-          <a href={repo + '#quick-start'} target="_blank" rel="noopener noreferrer">
-            local editor
-          </a>
-          . Back up your project before importing a workspace.
+          For your own guide, use the <a href="#start">local editor</a>. Back up your project before importing
+          a workspace.
         </p>
       </dialog>
     </>
@@ -488,4 +495,11 @@ function Demo() {
     </>
   )
 }
-render(() => <Demo />, document.getElementById('demo')!)
+render(
+  () => (
+    <Show when={install()} fallback={<Demo />}>
+      <Install back={encode(selection())} />
+    </Show>
+  ),
+  document.getElementById('demo')!
+)

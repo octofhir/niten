@@ -16,7 +16,7 @@ Package: niten
 Version: ${version#niten }~preview.${GITHUB_RUN_NUMBER:-0}
 Architecture: $arch
 Maintainer: OctoFHIR <octofhir@users.noreply.github.com>
-Depends: libc6 (>= 2.39), libgcc-s1, xdg-utils, zenity
+Depends: libc6 (>= 2.39), libgcc-s1, libdbus-1-3, xdg-utils, zenity
 Section: science
 Priority: optional
 Description: Local FHIR profile editor
