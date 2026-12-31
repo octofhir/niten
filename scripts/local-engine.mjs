@@ -34,6 +34,10 @@ path = "../../tests/protocol.rs"
 name = "diff"
 path = "../../tests/diff.rs"
 
+[[test]]
+name = "fsh"
+path = "../../tests/fsh.rs"
+
 [patch.crates-io]
 octofhir-fhirschema = { path = ${JSON.stringify(crate)} }
 `

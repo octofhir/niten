@@ -298,3 +298,16 @@ test('reading a historical revision is isolated, immutable and does not advance 
   assert.deepEqual(store.read(), b)
   assert.deepEqual(store.history(), history)
 })
+
+test('FSH originals survive revisions and restoration without becoming part of a profile', (t) => {
+  const db = setup(t).open()
+  const file = { name: 'source.fsh', text: '\uFEFF// Comment\r\nProfile: Demo\r\nParent: Patient\r\n' }
+  const group = { canonical: 'https://example.org', urls: ['https://example.org/Demo'], files: [file] }
+  const w = { ...example('Demo'), fshSources: [group] }
+  db.save({ baseRevision: 0, workspace: w })
+  db.save({ baseRevision: 1, workspace: example('Replaced') })
+  assert.deepEqual(db.restore({ baseRevision: 2, revision: 1 }).workspace.fshSources, [group])
+  file.name = '../secret.fsh'
+  assert.throws(() => db.save({ baseRevision: 3, workspace: w }), { code: 'invalid' })
+  assert.equal(db.read().revision, 3)
+})

@@ -17,15 +17,15 @@ Edit a rule, see its FHIR Shorthand and check which examples it changes. Niten c
 
 ## Quick start
 
-Use Node.js 24, npm and Rust 1.98 or newer. Run these commands in the repository root.
+**On a Mac with a local build**, double-click **Niten.app**. The editor opens in your browser. Use the Niten menu bar icon to reopen the editor or quit. [Build the app on your Mac](docs/start.md#build-a-local-app)
+
+**From the source checkout**, install Node.js 24 with npm, Rust 1.98 or newer with Cargo and a native linker. Double-click **Start Niten.command** on macOS or **Start Niten.cmd** on Windows. From any terminal, run this command in the repository root.
 
 ```sh
-npm ci
-cargo build --locked --manifest-path engine/Cargo.toml -j2
 npm start
 ```
 
-Open [127.0.0.1:4638](http://127.0.0.1:4638/). The Solid 2 editor talks to a Rust worker through the local development server. Keep the server running for validation and FSH import. No database or terminology server is required.
+The launcher installs locked dependencies, builds the Rust workers and opens [127.0.0.1:4638](http://127.0.0.1:4638/). Allow several minutes on first use. Keep the terminal open and press **Ctrl+C** to stop. [Startup settings and troubleshooting](docs/start.md)
 
 **Use synthetic data.** Niten saves committed edits to a local SQLite database at `~/.niten/workspace.sqlite`. The first launch after an upgrade can import your existing browser workspace. Click **Saved in SQLite** or **Clinical Core → Version history** to restore a revision. [Saving, conflicts and recovery](docs/storage.md)
 
@@ -75,11 +75,17 @@ Use **Export → StructureDefinition with snapshot** to rebuild inherited elemen
 
 Preview **FSH**, **StructureDefinition JSON** or **FHIRSchema** as you work. Keep workspace JSON for examples and terminology. Store parent schemas and the matching release catalogue alongside exported FHIRSchema files.
 
-For optional FSH import, install `fsh-sushi@3.16.5` locally or globally with pnpm and cache the matching [core package](docs/core.md) in `~/.fhir/packages`. Include custom parents and referenced extensions together. Import terminology separately as FHIR JSON.
+## Work with FHIR Shorthand
+
+1. Choose **Import** and drop related `.fsh` files together. Set the guide’s base URL and select **Review import**. If the FHIR definitions are missing, choose **Download and check** once for this release.
+2. Review the profiles compiled locally by **OctoFHIR Maki**. **Add to project** keeps the original source alongside the editable definitions.
+3. After an edit, choose **Check FSH**. Review changes to authored and inherited rules, then download the checked files. You can always save the imported originals separately. [What Niten preserves and when it regenerates FSH](docs/roundtrip.md)
+
+Use **Also check compatibility with SUSHI** for a second opinion when your team builds with SUSHI. This optional check leaves the Maki result in place.
 
 ## Work with an agent
 
-Choose **Export → Agent input · no examples**. The file contains profiles and terminology, which may still include sensitive text. Review it before sharing.
+Choose **Export → Agent input · no examples**. The file omits examples and original FSH. Review the included profiles, terminology and guide text before sharing.
 
 ```sh
 node cli/niten.mjs describe
@@ -96,8 +102,8 @@ Run `node cli/niten.mjs check-project` with a JSON object containing `workspace`
 
 ## Current limits
 
-Niten edits resource differentials and simple or nested extensions. The slice wizard supports compound discriminators, ordered groups and reslicing. Keep the original SD and FSH source for unsupported constructs, comments and macros. IG export builds a local resource package, an HTML reference or a standalone static site. Registry publication and external reference resolution are outside its scope.
+Niten edits resource differentials and simple or nested extensions. The slice wizard supports compound discriminators, ordered groups and reslicing. Keep a workspace backup for unsupported constructs and original FSH. Generated FSH can omit rules or express them only in comments. IG export builds a local resource package, an HTML reference or a standalone static site. Registry publication and external reference resolution are outside its scope.
 
-The Rust worker uses published OctoFHIR crates and a pinned Term Squid Git revision. See [development](docs/development.md) for local overrides and regression checks. Use an independent conformance check before publishing profiles. This development server has no multi-user authentication or clinical data controls.
+The Rust workers use published OctoFHIR crates and pinned Maki and Term Squid Git revisions. See [development](docs/development.md) for local overrides and regression checks. Use an independent conformance check before publishing profiles. This development server has no multi-user authentication or clinical data controls.
 
 See the [roadmap](docs/roadmap.md) and [authoring tool research](docs/market.md) for planned work.

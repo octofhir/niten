@@ -4,7 +4,7 @@ import { releases } from './releases'
 import { status as saveStatus } from './persistence'
 import { For, Show, createSignal, untrack } from 'solid-js'
 import { I } from './icons'
-import { agentWorkspace, reviewAgentEdit } from './agentReview'
+import { agentWorkspace } from './agentReview'
 import {
   sd,
   all,
@@ -34,10 +34,10 @@ import {
   toast,
 } from './state'
 import { profile, extension, canonical, slug, label, pathOf, ordered } from './model'
-import { projectFSH } from './fsh'
+import { ImportDialog, ExportFsh } from './fshDialogs'
 import { saveAs } from './panels'
 import { AuthorDialog } from './author'
-import { addTerms, checkCanonical, isTerm, resources, terms, validateTerms } from './authorTerms'
+import { checkCanonical, terms } from './authorTerms'
 import { complexExtension, addParts } from './complex'
 import { ComponentRows, partsFrom, valueTypes } from './components'
 import { PackageDialog } from './packages'
@@ -49,6 +49,8 @@ export function Dialogs() {
   )
 }
 function Form(d: string) {
+  if (d === 'Import') return <ImportDialog />
+  if (['Project FSH', 'Export FSH', 'Copy FSH'].includes(d)) return <ExportFsh initial={d} />
   if (d === 'Build IG package' || d === 'Edit guide pages')
     return <GuideDialog editing={d === 'Edit guide pages'} />
   if (d === 'Packages' || d === 'Package source') return <PackageDialog source={d === 'Package source'} />
@@ -110,8 +112,6 @@ function Form(d: string) {
     [busy, wait] = createSignal(false)
   const [name, setName] = createSignal(''),
     [type, setType] = createSignal(d === 'New child profile' ? sd().url : 'Patient')
-  const [review, setReview] = createSignal<Awaited<ReturnType<typeof reviewAgentEdit>>>()
-  const [src, source] = createSignal('')
   const [ex, selectEx] = createSignal('')
   const [url, setURL] = createSignal('')
   const el = element(),
@@ -172,52 +172,7 @@ function Form(d: string) {
     const val = (k: string) => String(f.get(k) || '').trim()
     fail('')
     try {
-      if (d === 'Import') {
-        const pending = review()
-        if (pending) {
-          pending.apply()
-          close()
-          validate()
-          return
-        }
-        const raw = src().trim()
-        // A new Import dialog can have the same title and source as a cancelled one.
-        const current = () => form.isConnected && dialog() === d && src().trim() === raw
-        if (!raw) throw Error('Choose a file or paste a profile.')
-        if (!raw.startsWith('{') && !raw.startsWith('[')) {
-          wait(true)
-          const result = await api('fsh', { source: raw, fhirVersion })
-          if (!current()) return
-          load(result.profiles)
-          if (result.warnings?.length) toast('SUSHI · ' + result.warnings[0])
-        } else {
-          const json = JSON.parse(raw)
-          if (json.workspace && 'applied' in json) {
-            wait(true)
-            const proposal = await reviewAgentEdit(json)
-            if (current()) setReview(proposal)
-            return
-          }
-          if (json.niten === 1) {
-            if (!confirm('Replace this workspace with the imported project? You can undo this action.'))
-              return
-            load(
-              json.profiles,
-              true,
-              json.samples || {},
-              validateTerms(json.terminology ?? []),
-              json.dependencies,
-              json.guide
-            )
-          } else {
-            const items = resources(json)
-            const definitions = items.filter((item) => !isTerm(item))
-            const terminology = items.filter(isTerm)
-            if (definitions.length) load(definitions, false, {}, validateTerms(terminology, terms()))
-            else addTerms(terminology)
-          }
-        }
-      } else if (d === 'New extension') {
+      if (d === 'New extension') {
         load([createExt(f)])
         toast('Definition created. Select a profile to attach it.')
       } else if (d === 'New profile' || d === 'New child profile') {
@@ -493,11 +448,8 @@ function Form(d: string) {
             </p>
           </Show>
           <Show when={d === 'Export'}>
-            <button type="button" class="lineitem" onClick={() => show('Build IG package')}>
-              <I n="Download" />
-              Build IG package
-            </button>
-            <p>{sd().name} · current differential</p>
+            <strong>{sd().name}</strong>
+            <p>Choose FSH to review your rules before sharing. SD JSON keeps the full profile definition.</p>
             <For each={['FSH', 'SD JSON', 'FHIRSchema']}>
               {(f) => (
                 <button
@@ -531,10 +483,8 @@ function Form(d: string) {
               <I n="Layers" />
               {busy() ? 'Building snapshot…' : 'StructureDefinition with snapshot'}
             </button>
-            <p>
-              Workspace JSON includes profiles, examples and terminology. FSH and StructureDefinition bundles
-              include profile and extension definitions only.
-            </p>
+            <strong>Whole project</strong>
+            <p>Keep a workspace backup to save original FSH files, examples, terminology and guide pages together.</p>
             <button
               type="button"
               class="lineitem"
@@ -553,32 +503,7 @@ function Form(d: string) {
             <button
               type="button"
               class="lineitem"
-              onClick={() =>
-                download('niten-input.json', {
-                  workspace: agentWorkspace(),
-                  url: sd().url,
-                })
-              }
-            >
-              <I n="Braces" />
-              Agent input · no examples
-            </button>
-            <p>
-              Run <code>node cli/niten.mjs inspect &lt; niten-input.json</code>. Review profile text and
-              terminology for sensitive content before sharing.
-            </p>
-            <button
-              type="button"
-              class="lineitem"
-              onClick={() =>
-                download(
-                  'clinical-core.fsh',
-                  projectFSH(
-                    all().map((p) => ordered(p, all(), core)),
-                    work().dependencies
-                  )
-                )
-              }
+              onClick={() => show('Project FSH')}
             >
               <I n="FileCode2" />
               All definitions · FSH
@@ -597,52 +522,24 @@ function Form(d: string) {
               <I n="Package" />
               StructureDefinition bundle
             </button>
-          </Show>
-          <Show when={d === 'Import'}>
-            <Show when={review()} keyed>
-              {(r) => (
-                <>
-                  <div class="subheading">Review agent edit</div>
-                  <strong>
-                    {r.name} · {r.id}
-                  </strong>
-                  <For each={r.diff}>
-                    {(item) => (
-                      <div class="block">
-                        <b>{item.field}</b>
-                        <div class="agent-value pink">− {JSON.stringify(item.from)}</div>
-                        <div class="agent-value green">+ {JSON.stringify(item.to)}</div>
-                      </div>
-                    )}
-                  </For>
-                  <Show when={r.dropped.length}>
-                    <p>Remove stale snapshots for {r.dropped.join(', ')}.</p>
-                  </Show>
-                  <p>Examples and terminology stay unchanged. Applying this edit runs validation.</p>
-                </>
-              )}
-            </Show>
-            <Show when={!review()}>
-              <p>
-                {release} StructureDefinition, ValueSet, CodeSystem, ConceptMap, Bundle, workspace JSON, applied agent
-                edit or FHIR Shorthand. FSH is compiled locally with SUSHI.
-              </p>
-              <input
-                type="file"
-                accept=".json,.fsh"
-                onChange={async (e) => {
-                  const file = e.currentTarget.files?.[0]
-                  if (file) source(await file.text())
-                }}
-              />
-              <textarea
-                rows={10}
-                value={src()}
-                placeholder="Paste FSH or JSON"
-                onInput={(e) => source(e.currentTarget.value)}
-                required
-              />
-            </Show>
+            <button type="button" class="lineitem" onClick={() => show('Build IG package')}>
+              <I n="Download" />
+              Build IG package
+            </button>
+            <button
+              type="button"
+              class="lineitem"
+              onClick={() =>
+                download('niten-input.json', {
+                  workspace: agentWorkspace(),
+                  url: sd().url,
+                })
+              }
+            >
+              <I n="Braces" />
+              Agent input · no examples
+            </button>
+            <p>Agent input excludes original FSH and examples. Review the definitions and terminology before sharing.</p>
           </Show>
           <Show when={d === 'Add extension'}>
             <label>
@@ -873,10 +770,6 @@ function Form(d: string) {
                 ? 'Working…'
                 : isNew
                 ? 'Create'
-                : review()
-                ? 'Apply edit'
-                : d === 'Import'
-                ? 'Import'
                 : 'Apply'}
             </button>
           </div>

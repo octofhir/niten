@@ -15,6 +15,7 @@ export type Guide = {
   packages?: Record<string, string>
 }
 export type Workspace = {
+  fshSources?: import('./fshSource').FshSource[]
   guide?: Guide
   dependencies?: Dependencies
   profiles: SD[]
@@ -56,6 +57,7 @@ function parse<T>(key: string): T | undefined {
 function normalize(w: Workspace): Workspace {
   return {
     profiles: w.profiles,
+    ...(w.fshSources && { fshSources: w.fshSources }),
     ...(w.guide && { guide: w.guide }),
     samples: w.samples ?? {},
     terminology: w.terminology ?? [],

@@ -1,0 +1,14 @@
+{
+  "4.0.1": {
+    "name": "hl7.fhir.r4.core",
+    "sha512": "CYHlLbP/2f7eKAkFnWPGeyg35cnXSeXg8WIpwXhPF4ABYWqa9lw0Vy8qdMWih/47T0gBKXRH3rPay5rUi4G1hA=="
+  },
+  "5.0.0": {
+    "name": "hl7.fhir.r5.core",
+    "sha512": "LZYFA7ZtmhdiPjY0OEKfHsyka9yND5TfpN17WGjS8yhRfJabkb0N+TiYF2KfPDE7FRhqSdda7y9Gs/Tmj32/ug=="
+  },
+  "6.0.0-ballot5": {
+    "name": "hl7.fhir.r6.core",
+    "sha512": "x1g6cyp3tmliVA0k+rUEK6J/wt4Az+0iNVucl/pg7WZFlrPzOMcJWt26Pt8enXYxV/kXUGo2yx+gffAgB8bNFg=="
+  }
+}

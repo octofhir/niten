@@ -29,14 +29,29 @@ jobs:
           cargo build --locked
           cargo test --locked
           cargo clippy --locked --all-targets -- -D warnings
-      - run: npm test
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Test recovery in an isolated browser
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/fhir-archives
+          key: niten-fhir-${{ hashFiles('scripts/cache-fhir-core.py', 'scripts/fhir-core.json') }}
+      - name: Verify core packages and compare Maki with SUSHI for R4, R5 and R6 ballot 5
+        env:
+          HOME: ${{ runner.temp }}/niten-home
+          NITEN_SUSHI_TEST: '1'
+        run: |
+          python scripts/cache-fhir-core.py "$RUNNER_TEMP/fhir-archives"
+          npm test
+      - name: Test authoring and recovery in an isolated browser
+        env:
+          HOME: ${{ runner.temp }}/niten-home
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/chromium
         run: |
           python -m pip install playwright
           python -m playwright install --with-deps chromium
+          python tests/editor.py
+          python tests/fsh_review.py
           python tests/persistence.py
           python tests/explorer.py
           python tests/impact.py

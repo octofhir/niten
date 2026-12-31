@@ -15,7 +15,7 @@ with sync_playwright() as p:
  page.on('response',report)
  page.on('pageerror',lambda e:errors.append(str(e)))
  page.on('console',lambda e:errors.append(e.text[:180]) if e.type in ('error','warning') else None)
- page.goto(BrowserServer().url)
+ page.goto(BrowserServer().url, timeout=30000)
  loc=page.locator
  btn=lambda s:page.get_by_role('button',name=s,exact=True).first.click()
  field=lambda s:loc('form [name="'+s+'"]')
@@ -71,6 +71,7 @@ with sync_playwright() as p:
     loc('.panelhead button[title=Import]').click()
     loc('form textarea').fill('Profile: ExtraPatient\nParent: Patient\n* name 1..* MS')
     loc('form [type=submit]').click()
+    page.get_by_role('button',name='Add to project',exact=True).click(timeout=25000)
     loc('form').wait_for(state='detached',timeout=15000)
     assert data()[-1]['name']=='ExtraPatient'
     print('FSH import OK')

@@ -38,11 +38,13 @@ with sync_playwright() as pw:
             cancel.click()
             launch.click()
         expected = source.replace("StalePatient", "NewPatient") if action == "edit" else source
-        editor.fill(expected)
+        if action != "accept":
+            editor.fill(expected)
         with page.expect_response("**/api/fsh") as response:
             held.pop().fulfill(json={"profiles": [stale]})
         response.value.finished()
         if action == "accept":
+            page.get_by_role("button", name="Add to project", exact=True).click()
             expect(editor).not_to_be_visible()
             expect(page.locator(".files")).to_contain_text("StalePatient")
         else:

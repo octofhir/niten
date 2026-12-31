@@ -45,6 +45,7 @@ export const textFor = (f: string) =>
       results()?.error ||
       'Compiling schema…'
 export function saveAs(f: string) {
+  if (f === 'FSH') return show('Export FSH')
   if (f === 'FHIRSchema' && !results()?.schema) {
     toast('Schema unavailable')
     return
@@ -117,6 +118,7 @@ export function Preview() {
           disabled={format() === 'FHIRSchema' && !results()?.schema}
           onClick={async () => {
             try {
+              if (format() === 'FSH') return show('Copy FSH')
               await navigator.clipboard.writeText(textFor(format()))
               toast('Copied ' + format())
             } catch {
@@ -147,6 +149,12 @@ export function Preview() {
         <I n="FileCode2" s={14} />
         {sd().id}
         {format() === 'FSH' ? '.fsh' : format() === 'SD JSON' ? '.json' : '.fhirschema.json'}
+        <Show when={format() === 'FSH'}>
+          <span class="spacer" />
+          <button class="link" onClick={() => show('Export FSH')} title="Check the generated FSH with Maki">
+            <I n="FileCheck2" s={14} /> Check FSH
+          </button>
+        </Show>
       </div>
       <div class="scroll listing">
         <Code />

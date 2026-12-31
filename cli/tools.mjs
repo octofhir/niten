@@ -8,7 +8,7 @@ import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
 import { entries, lineage, model, ordered, parent, problems, rule, setRule } from '../src/model.ts'
-import { toFSH } from '../src/fsh.ts'
+import { reviewFSH } from '../src/fsh.ts'
 import { checkChanges, fields } from '../src/agentFields.ts'
 import { releaseOf, releases } from '../src/releases.ts'
 import { validDependencies } from '../src/dependencies.mjs'
@@ -34,7 +34,7 @@ function catalogue(profiles) {
 
 export const inputLimit = 8 * 1024 * 1024
 const projectLimits = { profiles: 50, examples: 250, timeoutMs: 30000, workerTimeoutMs: 12000 }
-const enginePath = fileURLToPath(
+const enginePath = process.env.NITEN_ENGINE || fileURLToPath(
   new URL(
     '../engine/target/debug/niten-engine' + (process.platform === 'win32' ? '.exe' : ''),
     import.meta.url
@@ -775,7 +775,8 @@ export function run(command, args) {
       : format === 'sd'
       ? profile
       : format === 'fsh'
-      ? toFSH(profile, w.profiles, w.dependencies)
+      ? reviewFSH(w.profiles.map(p => p.url === sd.url ? profile : p), w.dependencies, sd.url)
       : engine(w, sd.url, []).schema
+  if (format === 'fsh') return { ...meta, format, content: content.text, issues: content.issues, verified: false }
   return { ...meta, format, content }
 }

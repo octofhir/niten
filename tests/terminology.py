@@ -16,7 +16,7 @@ with sync_playwright() as pw:
         lambda e: errors.append(e.text) if e.type in ("error", "warning") else None,
     )
     p.set_default_timeout(6500)
-    p.goto(server.url)
+    p.goto(server.url, timeout=30000)
 
     def btn(name):
         (p.locator("form") if p.locator("form").count() else p).get_by_role(

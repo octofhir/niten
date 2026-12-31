@@ -1,6 +1,6 @@
 # Niten for agents
 
-Run these commands in the Niten directory with Node 24. The CLI and MCP server use the same tools. They process JSON in memory over stdin and stdout. They do not access browser state, accept file paths, write files or call a network service. Revision comparison, validation, project checks with examples and FHIRSchema export require the local Rust executable.
+Run these commands in the Niten directory with Node 24 after `npm ci`. The CLI and MCP server use the same tools. They process JSON in memory over stdin and stdout. They do not access browser state, accept file paths, write files or call a network service. Revision comparison, validation, project checks with examples and FHIRSchema export require the local Rust executable.
 
 ```sh
 node cli/niten.mjs describe
@@ -138,10 +138,20 @@ Run `node cli/niten.mjs COMMAND` with one UTF-8 JSON request on stdin. The CLI r
 | `compare` | `workspace`, `other`, `url`, optional `examplesFrom` | [Effective rules and offline example impact](comparison.md#compare-two-files-offline) for one canonical across two workspaces |
 | `diff` | `workspace`, `url`, optional `other` workspace | Local fields beside inherited values, or changes in differential rules keyed by ID from the first workspace to the second |
 | `edit` | See preview above | Preview or checked replacement workspace |
-| `export` | `workspace`, `url`, `format` | `content` as `sd` JSON, `snapshot` JSON with inherited elements, `fsh` text or `fhirschema` JSON. Review unsupported FSH rules in comments |
+| `export` | `workspace`, `url`, `format` | `content` as `sd` JSON, `snapshot` JSON with inherited elements, `fsh` text or `fhirschema` JSON. See [FSH export](#review-generated-fsh) for issues and verification |
 | `validate` | `workspace`, `url`, optional `examples` array | Rust engine response including `schema`, `results` and immediate-parent `baseValidity` in input order |
 
 Validation defaults to `workspace.samples[url]` or an empty array. Empty results indicate no examples were checked. Supply up to 50 objects per profile. An optional `workspace.terminology` array carries local ValueSet and CodeSystem resources for the selected release. The CLI omits browser settings such as `txServer` from the engine request. A successful command may contain invalid examples. Check each result's `errors`, `warnings` and `incomplete`. With `incomplete: true`, `valid` covers only completed checks. The Rust subprocess has a 12-second timeout and a 12 MiB output limit.
+
+## Review generated FSH
+
+```sh
+jq '. + {format: "fsh"}' niten-input.json | node cli/niten.mjs export
+```
+
+`export` and `niten_export` return generated FSH in `content`, a list of `issues` and `verified: false`. Each issue has the profile `url`, element `id` or root ID, `field` and original `value`. An unsupported field in a comment has no effect when compiled. Even an empty issue list only means the writer reported no unsupported fields.
+
+The CLI and MCP generate one profile from the differential. To preserve original files and compare the result with Maki, open **Check FSH** in the editor. The [FSH guide](roundtrip.md) covers the optional SUSHI compatibility check and how to download the original files.
 
 ## Check a complete workspace
 
@@ -181,11 +191,11 @@ Parse the JSON string in `result.content[0].text` and check `result.isError` for
 
 ## Review a change in the browser
 
-1. Open **Export → Agent input · no examples**. The JSON contains the active URL and a workspace with an empty samples map. It still includes definitions, free text and local terminology. Review it before sharing.
+1. Open **Export → Agent input · no examples**. The JSON contains the active URL and a workspace with an empty samples map. It omits original FSH files. Check the included definitions, terminology and guide text before sharing.
 2. Run `node cli/niten.mjs inspect < niten-input.json`. Add `id` and `changes` to that input and use the two-step edit workflow above. Save the full applied edit response as JSON.
 3. In **Import**, open that response, including both revisions. Review the local field changes and any snapshots that will be dropped. **Apply edit** reruns validation using the browser's examples. Undo remains available.
 
-Use one edit per export. The browser reconstructs the change against the current definitions and terminology and compares the complete result with the returned workspace. A stale response or extra changes are rejected. Examples are intentionally excluded from this exchange. A revision detects a stale source, it does not authenticate an agent. Only import responses you trust. Importing just the nested workspace as a backup would replace your samples.
+Use one edit per export. The browser reconstructs the change against the current definitions and terminology and compares the complete result with the returned workspace. A stale response or extra changes are rejected. Applying the reviewed edit keeps the browser’s examples and original FSH. A revision detects a stale source. It cannot authenticate an agent. Only import responses you trust. Importing just the nested workspace as a backup would discard your samples and original FSH files.
 
 ## Preview a local ValueSet
 

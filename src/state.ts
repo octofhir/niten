@@ -1,3 +1,4 @@
+import { type FshSource, validateSources } from './fshSource'
 import { validateGuide } from './guideSettings.mjs'
 import { type Guide, openWorkspace, queue, type Workspace, type Dependencies } from './persistence'
 import { createSignal, createMemo, createEffect } from 'solid-js'
@@ -376,13 +377,18 @@ export function load(
   examples: any = {},
   terminology: SD[] = [],
   pins?: Dependencies,
-  guide?: Guide
+  guide?: Guide,
+  originals?: FshSource[]
 ) {
+  const sources = replace ? originals : originals ? [...(work().fshSources ?? []), ...originals] : work().fshSources
+  validateSources(sources)
   if (replace && guide !== undefined) validateGuide(guide)
   const { dependencies, next, terms } = validateLoad(ps, replace, examples, terminology, pins)
   commit((w) => {
     if (dependencies && Object.keys(dependencies).length) w.dependencies = dependencies
     else delete w.dependencies
+    if (sources?.length) w.fshSources = sources
+    else delete w.fshSources
     w.profiles = next
     w.terminology = terms
     if (replace) {
@@ -399,7 +405,7 @@ export function download(file: string, body: any) {
   const a = document.createElement('a')
   a.download = file
   a.href = URL.createObjectURL(
-    new Blob([typeof body === 'string' ? body : JSON.stringify(body, null, 2)], {
+    body instanceof Blob ? body : new Blob([typeof body === 'string' ? body : JSON.stringify(body, null, 2)], {
       type: file.endsWith('.fsh') ? 'text/plain' : 'application/json',
     })
   )

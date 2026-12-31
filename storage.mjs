@@ -1,3 +1,4 @@
+import { validateSources } from './src/fshSource.ts'
 import { validGuide } from './src/guideSettings.mjs'
 import { validDependencies } from './src/dependencies.mjs'
 import { DatabaseSync } from 'node:sqlite'
@@ -72,12 +73,13 @@ function checkFile(path, protect = false) {
 }
 
 function validWorkspace(value) {
+  try { validateSources(value?.fshSources) } catch { return false }
   const object = (v) => v && typeof v === 'object' && !Array.isArray(v)
   return (
     object(value) &&
     value.niten === 1 &&
     Object.keys(value).every((k) =>
-      ['niten', 'profiles', 'samples', 'terminology', 'dependencies', 'guide'].includes(k)
+      ['niten', 'profiles', 'samples', 'terminology', 'dependencies', 'guide', 'fshSources'].includes(k)
     ) &&
     Array.isArray(value.profiles) &&
     value.profiles.length > 0 &&

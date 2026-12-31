@@ -4,7 +4,7 @@ import { isDeepStrictEqual as equal } from 'node:util'
 import { defaults, lineage, model, ordered, problems } from '../src/model.ts'
 import { ruleChanges } from '../src/packageDiff.ts'
 
-const binary = fileURLToPath(
+const binary = process.env.NITEN_DIFF || fileURLToPath(
   new URL('../engine/target/debug/niten-diff' + (process.platform === 'win32' ? '.exe' : ''), import.meta.url)
 )
 
