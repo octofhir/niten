@@ -3,7 +3,7 @@
 import json
 import subprocess
 
-from browser_server import BrowserServer
+from browser_server import BINARY, BrowserServer
 from playwright.sync_api import sync_playwright
 
 
@@ -223,7 +223,7 @@ def check(page):
     assert json.loads(text) == {"workspace": {**project, "samples": {}}, "url": url}
     assert saved() == before
     subprocess.run(
-        ["node", "cli/niten.mjs", "inspect"],
+        [BINARY, "inspect"],
         input=text,
         text=True,
         capture_output=True,

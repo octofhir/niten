@@ -1,0 +1,128 @@
+{
+  "type": "object",
+  "description": "Inline Niten v1 workspace. Include all parents and use one FHIR release. Missing fhirVersion means R4.",
+  "required": [
+    "niten",
+    "profiles",
+    "samples"
+  ],
+  "properties": {
+    "niten": {
+      "const": 1
+    },
+    "guide": {
+      "type": "object",
+      "required": [
+        "packageId",
+        "version",
+        "canonical",
+        "title"
+      ],
+      "properties": {
+        "packageId": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "canonical": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "pages": {
+          "type": "array",
+          "maxItems": 100,
+          "description": "Preorder. Start with index at depth 0. Nested pages have depth 1–5 and unique lowercase slugs.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "slug",
+              "title",
+              "depth",
+              "body"
+            ],
+            "properties": {
+              "slug": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "depth": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 5
+              },
+              "body": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "packages": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "publisher": {
+          "type": "string"
+        },
+        "terminology": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "profiles": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "minItems": 1
+    },
+    "samples": {
+      "type": "object",
+      "description": "Map of canonical URLs to example arrays."
+    },
+    "terminology": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "dependencies": {
+      "type": "object",
+      "description": "Read-only profiles keyed by their canonical URLs. Include these definitions in profiles.",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "name",
+          "version",
+          "core"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "core": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { download, versions } from '../registry.mjs'
+import { download, versions } from './reference/registry.mjs'
 
 const name = 'example.ig',
   version = '1.0.0',

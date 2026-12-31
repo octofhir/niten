@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import importFSH from '../import-fsh.cjs'
+import importFSH from './reference/import-fsh.cjs'
 import { complexExtension } from '../src/complex.ts'
 import { pathOf, projectFSH, reviewFSH, toFSH } from '../src/fsh.ts'
 import { HL7, profile, rule, setRule, slice } from '../src/model.ts'

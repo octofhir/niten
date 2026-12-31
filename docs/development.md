@@ -4,9 +4,9 @@
 
 [Build the executable](start.md#build-from-a-checkout) from the repository root. After `npm ci`, `npm run binary` builds the interface and release executable. For development, `npm run dev` rebuilds the interface and launches the debug executable. Restart that command after changing the UI. Cargo embeds the compiled assets from `dist/` at build time.
 
-The [Rust entry point](../engine/src/standalone.rs) starts a [loopback HTTP server](../engine/src/desktop.rs). It serves the compiled Solid interface and handles [SQLite history](../engine/src/store.rs), [packages](../engine/src/registry.rs), [snapshot generation](../engine/src/snapshot.rs), [revision review](../engine/src/review.rs) and [IG export](../engine/src/guide.rs). Validation, Maki compilation, FHIR Diff and package operations can run as isolated subprocesses of the same binary. The finished editor runs without Node.js or the source tree.
+Without a subcommand, the [Rust entry point](../engine/src/standalone.rs) starts a [loopback HTTP server](../engine/src/desktop.rs). It serves the compiled Solid interface and handles [SQLite history](../engine/src/store.rs), [packages](../engine/src/registry.rs), [snapshot generation](../engine/src/snapshot.rs), [revision review](../engine/src/review.rs) and [IG export](../engine/src/guide.rs). Validation, Maki compilation, FHIR Diff and package operations can run as isolated subprocesses of the same binary. The finished editor runs without Node.js or the source tree.
 
-The [Node.js CLI and MCP server](agents.md) remain separate developer tools. Run `cargo build --manifest-path engine/Cargo.toml --locked` for their individual worker binaries. Add `--features standalone` to build those workers and the editor together after building the interface.
+The executable also supports [12 offline JSON commands](agents.md#commands). Run `./engine/target/release/niten describe` to see their schemas. The [CLI dispatcher](../engine/src/agent.rs) and [rmcp adapter](../engine/src/agent/mcp.rs) share the same handlers. With `niten mcp` the server speaks JSON-RPC over stdio. Both modes use only the supplied workspace and leave the editor's SQLite database closed.
 
 Maintainers can run [Build standalone binaries](../.github/workflows/binary.yml) manually in GitHub Actions to prepare macOS ARM64, Linux x64 and Windows x64 test archives. This workflow uploads build artifacts without creating releases or tags.
 
@@ -20,7 +20,7 @@ To test a matching FHIRSchema checkout, run this command from Niten.
 node scripts/local-engine.mjs "$HOME/work/octofhir/fhirschema"
 ```
 
-This runs worker protocol tests and builds the individual workers used by the CLI. The standalone executable keeps its own embedded engine. The development manifest and lockfile stay in `engine/target/local-engine`. The source lockfile stays pinned. Rebuild with `cargo build --locked --manifest-path engine/Cargo.toml` to restore the registry build. The [DeviceState](../examples/device-state.json) fixture exercises a binding on a restricted choice.
+This runs worker protocol tests and builds the individual test binaries. The editor, CLI and MCP server continue to use the engine embedded in the standalone executable. The development manifest and lockfile stay in `engine/target/local-engine`. The source lockfile stays pinned. Rebuild with `cargo build --locked --manifest-path engine/Cargo.toml` to restore the registry build. The [DeviceState](../examples/device-state.json) fixture exercises a binding on a restricted choice.
 
 ## FSH compilation
 
@@ -42,7 +42,7 @@ These [Maki tests](https://github.com/octofhir/maki/blob/v0.0.9/crates/maki-core
 
 ## Checks
 
-Use Node.js 24, npm and Rust 1.98 or newer. The commands below build all workers and the editor, then run the Rust and Node suites. The [SQLite compatibility test](../tests/standalone_storage.test.ts) uses `NITEN_BINARY` to verify that existing revisions survive edits in the Rust application.
+Use Node.js 24, npm and Rust 1.98 or newer. The commands below build the test workers and the standalone executable, then run the Rust and Node suites. The [SQLite compatibility test](../tests/standalone_storage.test.ts) uses `NITEN_BINARY` to verify that existing revisions survive edits in the Rust application.
 
 ```sh
 npm ci

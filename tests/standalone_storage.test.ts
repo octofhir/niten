@@ -6,7 +6,7 @@ import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { test, type TestContext } from 'node:test'
-import { openStore } from '../storage.mjs'
+import { openStore } from './reference/storage.mjs'
 
 const binary = process.env.NITEN_BINARY
 const url = 'https://example.org/StructureDefinition/ExamplePatient'
@@ -180,7 +180,7 @@ test(
     skip: !binary || process.env.NITEN_SUSHI_TEST !== '1',
   },
   async (t) => {
-    const { default: sushi } = await import('../import-fsh.cjs')
+    const { default: sushi } = await import('./reference/import-fsh.cjs')
     const dir = mkdtempSync(join(tmpdir(), 'niten fsh '))
     const { origin } = await start(t, dir, join(dir, 'test.sqlite'), process.env.HOME)
     const canonical = 'https://clinic.example.org/ig'

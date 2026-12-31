@@ -7,7 +7,7 @@ mod compare;
 mod fsh;
 mod source;
 
-pub use compare::compare;
+pub use compare::{compare, compare_workspaces};
 pub use source::review;
 
 #[cfg(test)]

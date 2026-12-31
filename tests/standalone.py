@@ -3,6 +3,7 @@
 import argparse
 from contextlib import contextmanager
 import errno
+import json
 from http.client import HTTPConnection
 import os
 from pathlib import Path
@@ -136,6 +137,76 @@ def check_compilers(page, url, has_core):
     print("Embedded Maki compiled Patient.name without any tools on PATH")
 
 
+def check_agents(binary, env):
+    # Use the same isolated executable with the source tree and all tools off PATH.
+    w = json.loads(Path("examples/visit-mapping.json").read_text(encoding="utf-8"))
+    url = w["profiles"][0]["url"]
+    values, concept = w["terminology"][1:3]
+    target = {"workspace": w, "url": url}
+    commands = {
+        "describe": {},
+        "list": {"workspace": w},
+        "inspect": {**target, "id": "Patient.name"},
+        "edit": {**target, "id": "Patient.birthDate", "changes": {"short": "Synthetic CLI test"}},
+        "diff": target,
+        "compare": {**target, "other": w},
+        "validate": {**target, "examples": [{"resourceType": "Patient"}]},
+        "check-project": {"workspace": w},
+        "expand": {"workspace": w, "url": values["url"]},
+        "translate": {
+            "workspace": w, "url": concept["url"], "system": concept["group"][0]["source"],
+            "code": "H", "language": "fr-CA",
+        },
+        "export": {**target, "format": "fsh"},
+        "package": {"workspace": w, "format": "check"},
+    }
+
+    def invoke(command, data, status=0):
+        proc = subprocess.run(
+            [str(binary), command], input=data, capture_output=True, cwd=binary.parent,
+            env=env, timeout=90,
+        )
+        assert proc.returncode == status, (command, proc.returncode, proc.stderr, proc.stdout[:500])
+        return proc.stdout
+
+    expected = {
+        name: json.loads(invoke(name, json.dumps(args, indent=2).encode(), 2 if name == "check-project" else 0))
+        for name, args in commands.items()
+    }
+    assert expected["edit"]["changed"] and "workspace" not in expected["edit"]
+    assert expected["translate"]["mappings"]
+    assert expected["expand"]["total"] > 0
+    assert expected["validate"]["results"]
+    assert "Profile: CorePatient" in expected["export"]["content"]
+    assert not expected["check-project"]["ok"]
+    limit = expected["describe"]["inputLimit"]
+    over = b"x" * (limit + 4096)
+    assert json.loads(invoke("list", over, 1))["error"]["code"] == "input_too_large"
+    assert json.loads(invoke("edit", b"\xff", 1))["error"]["code"] == "parse_error"
+
+    def frame(method, **params):
+        return json.dumps({"jsonrpc": "2.0", "method": method, **params}).encode()
+
+    lines = [
+        frame("initialize", id=1, params={"protocolVersion": "2025-11-25"}),
+        frame("notifications/initialized"),
+        over, b"\xff", frame("tools/list", id=2),
+    ]
+    for name, args in commands.items():
+        lines.append(frame("tools/call", id=name, params={"name": "niten_" + name, "arguments": args}))
+    # Deliberately omit the last newline, close stdin immediately and check each response.
+    replies = [json.loads(line) for line in invoke("mcp", b"\n".join(lines)).splitlines()]
+    assert replies[0]["result"]["serverInfo"]["name"] == "niten"
+    assert [reply["error"]["code"] for reply in replies[1:3]] == [-32600, -32700]
+    assert replies[3]["result"]["tools"] == expected["describe"]["tools"]
+    assert len(replies) == len(commands) + 4
+    for name, reply in zip(commands, replies[4:]):
+        assert reply["id"] == name and not reply["result"]["isError"], reply
+        assert json.loads(reply["result"]["content"][0]["text"]) == expected[name], name
+    assert not Path(env["NITEN_DB"]).exists()
+    print("All 12 CLI commands and MCP tools agree without Node, browser or workspace database")
+
+
 def exercise(binary, root):
     home = root / "isolated home"
     home.mkdir()
@@ -162,6 +233,7 @@ def exercise(binary, root):
         NITEN_DB=str(database),
         NITEN_PACKAGE_CACHE=str(home / "package cache"),
     )
+    check_agents(binary, env)
     for flag, pattern in [("--version", r"\d+\.\d+\.\d+"), ("--help", r"--port\b")]:
         output = subprocess.check_output(
             [str(binary), flag], cwd=binary.parent, env=env, stderr=subprocess.STDOUT, text=True, timeout=30

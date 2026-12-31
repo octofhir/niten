@@ -1,17 +1,9 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
 import { test } from 'node:test'
-import { fileURLToPath } from 'node:url'
-import { run } from '../cli/tools.mjs'
+import { cli, run } from './native.ts'
 import { profile, setRule } from '../src/model.ts'
 
-const cli = fileURLToPath(new URL('../cli/niten.mjs', import.meta.url))
-const worker = new URL(
-  '../engine/target/debug/niten-engine' + (process.platform === 'win32' ? '.exe' : ''),
-  import.meta.url
-)
-const integration = { skip: !existsSync(worker) && 'Build the Rust worker first.' }
 function fixture() {
   const profiles = ['One', 'Two', 'Three', 'Four', 'Five'].map((name) => profile(name, 'Patient'))
   setRule(profiles[1], 'Patient.birthDate', { min: 1 })
@@ -40,14 +32,13 @@ function fixture() {
 }
 
 function invoke(command, input, code) {
-  const proc = spawnSync(process.execPath, [cli, command], { input, encoding: 'utf8', timeout: 35000 })
+  const proc = spawnSync(cli, [command], { input, encoding: 'utf8', timeout: 35000 })
   assert.equal(proc.status, code, proc.stderr || proc.stdout.slice(0, 250))
   return proc.stdout
 }
 
 test(
   'project CLI checks each profile and omits schemas, examples and identifying diagnostics',
-  integration,
   () => {
     const workspace = fixture()
     const raw = invoke('check-project', JSON.stringify({ workspace }), 2)
@@ -85,7 +76,7 @@ test(
   }
 )
 
-test('complete checks accept warnings and incomplete terminology blocks acceptance', integration, () => {
+test('complete checks accept warnings and incomplete terminology blocks acceptance', () => {
   const { profiles, samples } = fixture()
   for (const [index, status, exit] of [
     [3, 'warnings', 0],
@@ -140,10 +131,4 @@ test('project limits reject oversized requests, unassigned examples and unsuppor
   assert.throws(() => run('check-project', { workspace: fixture(), txServer: 'https://example.invalid' }), {
     code: 'invalid_input',
   })
-})
-
-test('an exhausted project budget aborts before running the next worker', (t) => {
-  let calls = 0
-  t.mock.method(performance, 'now', () => (calls++ === 0 ? 0 : 100000))
-  assert.throws(() => run('check-project', { workspace: fixture() }), { code: 'project_timeout' })
 })

@@ -1,10 +1,12 @@
 # Start Niten locally
 
-Run the **niten** executable built for your system, or double-click **Niten.app** on a Mac. It opens the editor at [127.0.0.1:4638](http://127.0.0.1:4638/) in your default browser. The executable contains the editor, its Rust API and OctoFHIR Maki. You can move it away from the source checkout. You only need a browser to use the built executable.
+Run the **niten** executable built for your system, or double-click **Niten.app** on a Mac. It opens the editor at [127.0.0.1:4638](http://127.0.0.1:4638/) in your default browser. The executable contains the editor, its Rust API and OctoFHIR Maki. You can move it away from the source checkout. The [CLI and MCP server](agents.md) run from this same file without a browser or a separate runtime.
 
 ## Run the executable
 
 In a terminal, open the folder containing the executable and run `./niten` on macOS or Linux, or `.\niten.exe` in Windows PowerShell. Keep the terminal open. If the browser stays closed, open the printed URL. Closing a browser tab leaves Niten running. Wait for **Saved in SQLite** and press **Ctrl+C** in the terminal to stop.
+
+Run `./niten describe` to list the agent tools or `./niten mcp` to serve them over standard input and output. Both commands leave the editor closed and work on the JSON you supply. On macOS the app contains the same executable at `Niten.app/Contents/Helpers/niten`.
 
 The [workspace and history](storage.md) live outside the executable. Replacing the binary leaves them in place. All tabs on the same server share the same project for each release. Use synthetic data and keep a workspace backup.
 

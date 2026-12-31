@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import importFSH from '../import-fsh.cjs'
+import importFSH from './reference/import-fsh.cjs'
 import { model, problems, ordered, entries, rule, setRule, profile } from '../src/model.ts'
 import { projectFSH } from '../src/fsh.ts'
 import core from '../src/core.json' with { type: 'json' }

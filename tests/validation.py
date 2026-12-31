@@ -3,7 +3,7 @@
 import json
 import subprocess
 
-from browser_server import BrowserServer
+from browser_server import BINARY, BrowserServer
 from playwright.sync_api import sync_playwright
 
 url = "https://example.org/fhir/StructureDefinition/demo-patient"
@@ -69,7 +69,7 @@ workspace = {
 def cli(project):
     return json.loads(
         subprocess.check_output(
-            ["node", "cli/niten.mjs", "validate"],
+            [BINARY, "validate"],
             text=True,
             input=json.dumps({"workspace": project, "url": url}),
         )

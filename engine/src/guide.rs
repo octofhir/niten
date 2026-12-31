@@ -1,5 +1,6 @@
 //! Offline ImplementationGuide export. Only explicitly selected examples are
 //! validated or packaged. Check reports never include their resource bodies.
+use crate::revision::revision;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -16,6 +17,8 @@ mod pages;
 mod render;
 mod terminology;
 mod validate;
+
+pub(crate) use validate::workspace as validate_workspace;
 
 const MIB: usize = 1024 * 1024;
 fn text(v: &Value) -> &str {
@@ -39,11 +42,6 @@ fn hash(bytes: &[u8]) -> String {
         .iter()
         .map(|byte| format!("{byte:02x}"))
         .collect()
-}
-fn revision(v: &Value) -> String {
-    let mut ordered = v.clone();
-    ordered.sort_all_objects();
-    hash(ordered.to_string().as_bytes())
 }
 fn esc(s: &str) -> String {
     s.replace('&', "&amp;")
@@ -131,15 +129,13 @@ fn examples(w: &Value, selection: Option<&Value>, fhir: &str) -> Result<Vec<Exam
         .iter()
         .filter(|t| t["resourceType"] != "ConceptMap")
         .collect();
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+    let deadline = std::time::Instant::now() + crate::desktop::PROJECT_TIMEOUT;
     for (url, group) in groups {
-        if std::time::Instant::now() >= deadline {
-            return Err("Project validation timed out.".into());
-        }
         let samples: Vec<_> = group.iter().map(|&i| &examples[i].resource).collect();
-        let result = crate::desktop::worker(
+        let result = crate::desktop::project_worker(
             "engine",
             &json!({"url":url,"profiles":profiles,"terminology":terms,"examples":samples}),
+            deadline,
         )?;
         if let Some(error) = result["error"].as_str() {
             return Err(error.to_owned());

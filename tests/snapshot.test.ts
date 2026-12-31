@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { run } from '../cli/tools.mjs'
+import { run } from './native.ts'
 import { starter, profile, setRule, slice, expireSnapshots, type SD } from '../src/model.ts'
 
 function generate(p: SD, profiles: SD[]) {

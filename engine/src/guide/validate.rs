@@ -69,7 +69,7 @@ fn settings(g: &Value) -> Result<(), String> {
     Ok(())
 }
 
-fn workspace(w: &Value) -> Result<&str, String> {
+pub(crate) fn workspace(w: &Value) -> Result<&'static str, String> {
     let profiles = list(&w["profiles"]);
     if w["niten"] != 1
         || profiles.is_empty()
@@ -104,10 +104,16 @@ fn workspace(w: &Value) -> Result<&str, String> {
             text(&p["fhirVersion"])
         }
     }
-    let fhir = release(&profiles[0]);
-    if !matches!(fhir, "4.0.1" | "5.0.0" | "6.0.0-ballot5") {
-        return Err("Unsupported FHIR version. Use R4 4.0.1, R5 5.0.0 or R6 6.0.0-ballot5.".into());
-    }
+    let fhir = match release(&profiles[0]) {
+        "4.0.1" => "4.0.1",
+        "5.0.0" => "5.0.0",
+        "6.0.0-ballot5" => "6.0.0-ballot5",
+        _ => {
+            return Err(
+                "Unsupported FHIR version. Use R4 4.0.1, R5 5.0.0 or R6 6.0.0-ballot5.".into(),
+            );
+        }
+    };
     if profiles.iter().any(|p| release(p) != fhir) {
         return Err("Profiles from different FHIR releases cannot share a workspace. Create a workspace for the other release.".into());
     }

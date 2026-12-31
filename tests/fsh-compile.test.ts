@@ -5,9 +5,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { compatibility, compile } from '../cli/fsh-compile.mjs'
-import { prepareCore } from '../cli/fsh-core.mjs'
-import { reviewExport } from '../cli/fsh-review.mjs'
+import { compatibility, compile } from './reference/fsh-compile.mjs'
+import { prepareCore } from './reference/fsh-core.mjs'
+import { reviewExport } from './reference/fsh-review.mjs'
 import { projectFSH } from '../src/fsh.ts'
 import { rule, setRule } from '../src/model.ts'
 
@@ -106,7 +106,7 @@ test(
 )
 
 test('requesting compatibility never replaces a missing Maki compiler with SUSHI', localPackages, () => {
-  const worker = fileURLToPath(new URL('../cli/fsh-worker.mjs', import.meta.url))
+  const worker = fileURLToPath(new URL('./reference/fsh-worker.mjs', import.meta.url))
   const output = execFileSync(process.execPath, ['--experimental-strip-types', worker], {
     input: JSON.stringify({ files: source('* name MS'), canonical, fhirVersion: r4, sushi: true }),
     encoding: 'utf8',

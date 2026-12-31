@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, rmSync, readFileSync, readdirSync } from 'node:fs'
 import { profile } from '../src/model.ts'
-import { run } from '../cli/tools.mjs'
+import { run } from './native.ts'
 
 const worker = 'engine/target/debug/niten-packages'
 const guide = {

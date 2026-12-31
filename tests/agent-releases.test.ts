@@ -1,16 +1,9 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
 import { test } from 'node:test'
-import { fileURLToPath } from 'node:url'
-import { engineRequest, run } from '../cli/tools.mjs'
+import { cli, run } from './native.ts'
 import { profile, setRule } from '../src/model.ts'
 
-const cli = fileURLToPath(new URL('../cli/niten.mjs', import.meta.url))
-const worker = new URL(
-  '../engine/target/debug/niten-engine' + (process.platform === 'win32' ? '.exe' : ''),
-  import.meta.url
-)
 const versions = ['4.0.1', '5.0.0', '6.0.0-ballot5']
 const fields = ['reported[x]', 'reported', 'isRecordOfRequest']
 function input(i: number) {
@@ -44,9 +37,6 @@ test('CLI loads the matching catalogue for inspect, edit, diff, export and proje
     assert.ok(fsh.includes('Parent: MedicationRequest\n'))
     assert.ok(fsh.includes('* ' + fields[i] + ' 1..'))
     assert.equal(run('check-project', { workspace }).fhirVersion, versions[i])
-    const request = engineRequest(workspace, args.url, [])
-    assert.deepEqual(Object.keys(request).sort(), ['examples', 'profiles', 'terminology', 'url'])
-    assert.equal(request.profiles[0].fhirVersion, versions[i])
   }
 })
 
@@ -55,13 +45,11 @@ test('legacy profiles default to R4 without mutating the source and mixed or unk
   const p = workspace.profiles[0]
   delete p.fhirVersion
   assert.equal(run('list', { workspace }).fhirVersion, '4.0.1')
-  assert.equal(engineRequest(workspace, url, []).profiles[0].fhirVersion, '4.0.1')
   assert.ok(!Object.hasOwn(p, 'fhirVersion'))
   const r5 = input(1).workspace
   assert.throws(() => run('diff', { workspace, url, other: r5 }), /same FHIR release/)
   workspace.profiles.push(profile('Another', 'Patient', undefined, undefined, '5.0.0'))
   assert.throws(() => run('inspect', { workspace, url }), /different FHIR releases/)
-  assert.throws(() => engineRequest(workspace, url, []), /different FHIR releases/)
   workspace.profiles.pop()
   p.fhirVersion = '6.0.0'
   assert.throws(() => run('list', { workspace }), /Unsupported FHIR version/)
@@ -82,7 +70,7 @@ test('a single MCP process can switch releases without carrying catalogue state'
   ]
     .map((frame) => JSON.stringify({ jsonrpc: '2.0', ...frame }))
     .join('\n')
-  const proc = spawnSync(process.execPath, [cli, 'mcp'], {
+  const proc = spawnSync(cli, ['mcp'], {
     encoding: 'utf8',
     input: frames + '\n',
     timeout: 16000,
@@ -102,9 +90,6 @@ test('a single MCP process can switch releases without carrying catalogue state'
 
 test(
   'the worker validates release-specific Observation fields from the same CLI request shape',
-  {
-    skip: !existsSync(worker) && 'Build the Rust worker first.',
-  },
   () => {
     const sample = { resourceType: 'Observation', status: 'final', code: { text: 'Synthetic observation' } }
     for (const [i, field, values] of [

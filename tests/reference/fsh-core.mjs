@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { x } from 'tar'
-import packages from '../scripts/fhir-core.json' with { type: 'json' }
+import packages from '../../scripts/fhir-core.json' with { type: 'json' }
 
 function spec(version) {
   if (typeof version !== 'string' || !Object.hasOwn(packages, version))

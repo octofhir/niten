@@ -5,8 +5,8 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
-import { model, problems, entries, lineage, sliceName } from '../src/model.ts'
-import { releaseOf, releases } from '../src/releases.ts'
+import { model, problems, entries, lineage, sliceName } from '../../src/model.ts'
+import { releaseOf, releases } from '../../src/releases.ts'
 
 // The UI catalogue intentionally omits constraints, mappings and base metadata.
 // Use the full, versioned HL7 snapshots and rebuild even for imported profiles.
@@ -14,7 +14,7 @@ let cached
 function catalogue(version) {
   const tag = releases[version].toLowerCase()
   if (cached?.tag !== tag) {
-    const data = readFileSync(new URL('../catalogs/' + tag + '.json.gz', import.meta.url))
+    const data = readFileSync(new URL('../../catalogs/' + tag + '.json.gz', import.meta.url))
     cached = { tag, core: JSON.parse(gunzipSync(data)) }
   }
   return cached.core
@@ -29,7 +29,7 @@ function publishedBase(chain, dependencies, version) {
     process.env.NITEN_PACKAGES ||
     fileURLToPath(
       new URL(
-        '../engine/target/debug/niten-packages' + (process.platform === 'win32' ? '.exe' : ''),
+        '../../engine/target/debug/niten-packages' + (process.platform === 'win32' ? '.exe' : ''),
         import.meta.url
       )
     )

@@ -1,0 +1,231 @@
+{
+  "translate": {
+    "description": "Look up explicit ConceptMap rows offline. Includes negative and unmapped assertions. Inspect each relationship before using a target.",
+    "properties": {
+      "url": {
+        "type": "string"
+      },
+      "system": {
+        "type": "string"
+      },
+      "code": {
+        "type": "string"
+      },
+      "target": {
+        "type": "string"
+      },
+      "language": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "workspace",
+      "url",
+      "system",
+      "code"
+    ]
+  },
+  "expand": {
+    "description": "Preview an offline ValueSet composition. Returns total and up to 500 members. Requires local or embedded complete code systems.",
+    "properties": {
+      "url": {
+        "type": "string",
+        "description": "ValueSet canonical URL with optional |version."
+      }
+    },
+    "required": [
+      "workspace",
+      "url"
+    ]
+  },
+  "package": {
+    "description": "Build an offline IG archive with snapshots and explicitly selected terminology. Use workspace.guide or pass guide. Use check for a dry run with resource counts and example verdicts. Use [[page:slug]] or [[resource:canonical]] in page bodies. site (static ZIP), tgz and html return contentBase64 and sha256.",
+    "properties": {
+      "guide": null,
+      "examples": {
+        "type": "array",
+        "maxItems": 250,
+        "description": "Opt in to exporting these synthetic samples for this build only. Index is zero-based.",
+        "items": {
+          "type": "object",
+          "required": [
+            "url",
+            "index"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "url": {
+              "type": "string"
+            },
+            "index": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      },
+      "format": {
+        "type": "string",
+        "enum": [
+          "tgz",
+          "html",
+          "site",
+          "check"
+        ]
+      }
+    },
+    "required": [
+      "workspace"
+    ]
+  },
+  "describe": {
+    "description": "Describe Niten commands, limits and input schemas.",
+    "properties": {},
+    "required": []
+  },
+  "list": {
+    "description": "List profiles, rule counts and workspace revision without returning examples.",
+    "properties": {},
+    "required": [
+      "workspace"
+    ]
+  },
+  "check-project": {
+    "description": "Check all workspace profiles and saved examples offline. Returns counts and statuses without examples or schemas. Inspect ok before accepting the project.",
+    "properties": {},
+    "required": [
+      "workspace"
+    ]
+  },
+  "inspect": {
+    "description": "Inspect a profile or one element, including inherited and local rules.",
+    "properties": {
+      "url": {
+        "type": "string",
+        "description": "Unversioned canonical profile URL."
+      },
+      "id": {
+        "type": "string",
+        "description": "ElementDefinition.id, e.g. Patient.name.family."
+      }
+    },
+    "required": [
+      "workspace",
+      "url"
+    ]
+  },
+  "compare": {
+    "description": "Compare effective rules and declarations for one canonical URL from workspace to other. Recheck identical examples offline on both sides. Diagnostics may contain sensitive text.",
+    "properties": {
+      "url": {
+        "type": "string",
+        "description": "Unversioned canonical profile URL."
+      },
+      "other": null,
+      "examplesFrom": {
+        "type": "string",
+        "enum": [
+          "both",
+          "before",
+          "after"
+        ]
+      }
+    },
+    "required": [
+      "workspace",
+      "other",
+      "url"
+    ]
+  },
+  "diff": {
+    "description": "Compare local rules to inheritance, or compare the differential to another workspace.",
+    "properties": {
+      "url": {
+        "type": "string",
+        "description": "Unversioned canonical profile URL."
+      },
+      "other": null
+    },
+    "required": [
+      "workspace",
+      "url"
+    ]
+  },
+  "edit": {
+    "description": "Preview one differential edit. Apply returns a new workspace only with the expected source revision. No files are written.",
+    "properties": {
+      "url": {
+        "type": "string",
+        "description": "Unversioned canonical profile URL."
+      },
+      "id": {
+        "type": "string",
+        "description": "ElementDefinition.id, e.g. Patient.name.family."
+      },
+      "changes": {
+        "type": "object",
+        "description": "Use null to clear a local field.",
+        "additionalProperties": false,
+        "minProperties": 1
+      },
+      "apply": {
+        "type": "boolean",
+        "default": false
+      },
+      "expectedRevision": {
+        "type": "string",
+        "description": "Source workspace SHA-256 from preview. Required for apply."
+      }
+    },
+    "required": [
+      "workspace",
+      "url",
+      "id",
+      "changes"
+    ]
+  },
+  "export": {
+    "description": "Return a StructureDefinition, FSH text or a FHIRSchema for a profile.",
+    "properties": {
+      "url": {
+        "type": "string",
+        "description": "Unversioned canonical profile URL."
+      },
+      "format": {
+        "type": "string",
+        "enum": [
+          "sd",
+          "fsh",
+          "fhirschema",
+          "snapshot"
+        ]
+      }
+    },
+    "required": [
+      "workspace",
+      "url",
+      "format"
+    ]
+  },
+  "validate": {
+    "description": "Check examples against the profile and its parent offline. Inspect incomplete and warnings even when valid is true.",
+    "properties": {
+      "url": {
+        "type": "string",
+        "description": "Unversioned canonical profile URL."
+      },
+      "examples": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        },
+        "maxItems": 50,
+        "description": "Overrides workspace samples for this profile."
+      }
+    },
+    "required": [
+      "workspace",
+      "url"
+    ]
+  }
+}

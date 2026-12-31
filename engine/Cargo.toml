@@ -10,6 +10,7 @@ default = ["packages", "maki"]
 packages = ["dep:octofhir-canonical-core", "dep:flate2", "dep:tar"]
 maki = ["dep:maki-core"]
 standalone = [
+    "dep:rmcp", "dep:icu_locale_core", "dep:ryu-js", "serde_json/float_roundtrip",
     "packages", "maki", "dep:tempfile", "dep:ctrlc", "dep:rusqlite", "dep:rustix",
     "dep:winapi-util", "dep:base64", "dep:sha2", "dep:zip", "dep:regex", "dep:axum",
     "dep:wait-timeout", "tokio/rt-multi-thread", "tokio/sync", "reqwest/blocking",
@@ -41,6 +42,9 @@ winapi-util = { version = "0.1", optional = true }
 rustix = { version = "1.1", features = ["fs", "process"], optional = true }
 
 [dependencies]
+rmcp = { version = "3.17.1", default-features = false, features = ["server", "transport-io"], optional = true }
+icu_locale_core = { version = "2.4", features = ["alloc"], optional = true }
+ryu-js = { version = "1", optional = true }
 axum = { version = "0.8", default-features = false, features = ["tokio", "http1"], optional = true }
 wait-timeout = { version = "0.2", optional = true }
 rusqlite = { version = "0.43", features = ["bundled"], optional = true }

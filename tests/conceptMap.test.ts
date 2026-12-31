@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { unzipSync, strFromU8 } from 'fflate'
-import { run } from '../cli/tools.mjs'
+import { run } from './native.ts'
 import { profile } from '../src/model.ts'
 import { blankTerm, prepareTerm } from '../src/terminology.ts'
 

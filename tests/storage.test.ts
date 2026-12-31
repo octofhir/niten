@@ -15,7 +15,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { Worker } from 'node:worker_threads'
-import { openStore } from '../storage.mjs'
+import { openStore } from './reference/storage.mjs'
 
 function setup(t: TestContext) {
   const root = fileURLToPath(new URL('../.evidence/', import.meta.url))

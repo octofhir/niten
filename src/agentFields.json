@@ -1,0 +1,114 @@
+{
+  "min": {
+    "type": [
+      "integer",
+      "null"
+    ],
+    "minimum": 0,
+    "maximum": 2147483647
+  },
+  "max": {
+    "type": [
+      "string",
+      "null"
+    ],
+    "pattern": "^(0|[1-9][0-9]*|[*])$"
+  },
+  "mustSupport": {
+    "type": [
+      "boolean",
+      "null"
+    ]
+  },
+  "short": {
+    "type": [
+      "string",
+      "null"
+    ],
+    "minLength": 1
+  },
+  "definition": {
+    "type": [
+      "string",
+      "null"
+    ],
+    "minLength": 1
+  },
+  "binding": {
+    "type": [
+      "object",
+      "null"
+    ],
+    "description": "Replace the local value set binding. Use null to inherit.",
+    "required": [
+      "strength",
+      "valueSet"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "strength": {
+        "type": "string",
+        "enum": [
+          "required",
+          "extensible",
+          "preferred",
+          "example"
+        ]
+      },
+      "valueSet": {
+        "type": "string",
+        "pattern": "^(?:https?://[^\\s|#/?]+(?:[/?][^\\s|#]*)?|urn:[A-Za-z0-9-]+:[^\\s|#]+)(?:\\|[^\\s|#]+)?$",
+        "description": "HTTP(S) canonical or URN with an optional |version."
+      },
+      "description": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    }
+  },
+  "constraint": {
+    "type": [
+      "array",
+      "null"
+    ],
+    "description": "Replace all local invariants on this element. Use unique keys or null to clear.",
+    "minItems": 1,
+    "items": {
+      "type": "object",
+      "required": [
+        "key",
+        "severity",
+        "human",
+        "expression"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9.-]{1,64}$"
+        },
+        "severity": {
+          "type": "string",
+          "enum": [
+            "error",
+            "warning"
+          ]
+        },
+        "human": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "expression": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "FHIRPath expression evaluated in the element context."
+        },
+        "source": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "If supplied, must be the edited profile URL."
+        }
+      }
+    }
+  }
+}

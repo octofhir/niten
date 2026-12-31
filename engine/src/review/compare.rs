@@ -1,16 +1,8 @@
 use super::*;
-use crate::{desktop::worker, snapshot};
-use sha2::{Digest, Sha256};
+use crate::revision::revision as version_hash;
+use crate::{desktop::project_worker, snapshot};
 use std::collections::VecDeque;
-
-fn version_hash(value: &Value) -> String {
-    let mut sorted = value.clone();
-    sorted.sort_all_objects();
-    Sha256::digest(sorted.to_string())
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
-}
+use std::time::Instant;
 
 fn defaults(kind: &str) -> Vec<Value> {
     let empty = json!({"resourceType":kind});
@@ -79,7 +71,12 @@ impl<'a> Side<'a> {
         Ok(side)
     }
 
-    fn validate(&self, inputs: &[Sample], version: &str) -> Result<Vec<Value>, String> {
+    fn validate(
+        &self,
+        inputs: &[Sample],
+        version: &str,
+        deadline: Instant,
+    ) -> Result<Vec<Value>, String> {
         let Some(profile) = self.chain.last() else {
             return Ok(vec![]);
         };
@@ -100,11 +97,12 @@ impl<'a> Side<'a> {
         let mut rows = vec![];
         for chunk in inputs.chunks(50) {
             let examples = chunk.iter().map(|row| row.value).collect::<Vec<_>>();
-            let result = worker(
+            let result = project_worker(
                 "engine",
                 &json!({
                     "url":profile["url"],"profiles":profiles,"terminology":terms,"examples":examples
                 }),
+                deadline,
             )?;
             if result.get("error").is_some() {
                 return Err("Project validation failed. Use validate for details.".into());
@@ -243,12 +241,12 @@ fn outcome(a: &Value, b: &Value, blocked: bool) -> &'static str {
     }
 }
 
-fn impact(left: &Side, right: &Side, version: &str, from: &str) -> Value {
+fn impact(left: &Side, right: &Side, version: &str, from: &str, deadline: Instant) -> Value {
     let samples = corpus(&left.examples, &right.examples, from);
     let mut result = json!({"examplesFrom":from});
     // A failed validation worker should not discard the semantic comparison.
     let mut check = |side: &Side, key: &str| {
-        side.validate(&samples, version)
+        side.validate(&samples, version, deadline)
             .unwrap_or_else(|error| {
                 result[key] = error.into();
                 vec![]
@@ -362,13 +360,29 @@ fn terminology(left: &Value, right: &Value) -> Vec<Value> {
         .collect()
 }
 
-fn report(input: &Value, url: &str, version: &str) -> Result<Value, String> {
-    let from = input["examplesFrom"].as_str().unwrap_or("both");
+pub fn compare_workspaces(args: &Value, version: &str, deadline: Instant) -> Result<Value, String> {
+    report(
+        &args["workspace"],
+        &args["other"],
+        text(&args["url"]),
+        version,
+        &args["examplesFrom"],
+        deadline,
+    )
+}
+
+fn report(
+    before: &Value,
+    after: &Value,
+    url: &str,
+    version: &str,
+    selection: &Value,
+    deadline: Instant,
+) -> Result<Value, String> {
+    let from = selection.as_str().unwrap_or("both");
     if !matches!(from, "before" | "after" | "both") {
         return Err("Choose before, after or both example sets.".into());
     }
-    let before = &input["before"];
-    let after = &input["after"];
     let ordered = |w: &Value| {
         let profiles = list(&w["profiles"]);
         profiles
@@ -376,10 +390,10 @@ fn report(input: &Value, url: &str, version: &str) -> Result<Value, String> {
             .map(|p| snapshot::ordered(p, profiles))
             .collect::<Vec<_>>()
     };
-    let before_profiles = ordered(&before["workspace"]);
-    let after_profiles = ordered(&after["workspace"]);
-    let left = Side::new(&before["workspace"], &before_profiles, url)?;
-    let right = Side::new(&after["workspace"], &after_profiles, url)?;
+    let before_profiles = ordered(before);
+    let after_profiles = ordered(after);
+    let left = Side::new(before, &before_profiles, url)?;
+    let right = Side::new(after, &after_profiles, url)?;
     if !left.chain.is_empty()
         && !right.chain.is_empty()
         && left.summary["type"] != right.summary["type"]
@@ -388,11 +402,12 @@ fn report(input: &Value, url: &str, version: &str) -> Result<Value, String> {
             "This canonical URL changed resource type. Compare profiles of the same type.".into(),
         );
     }
-    let semantic = worker(
+    let semantic = project_worker(
         "diff",
         &json!({
             "fhirVersion":version,"url":url,"before":left.profiles,"after":right.profiles
         }),
+        deadline,
     )?;
     if let Some(error) = semantic["error"].as_str() {
         return Err(error.into());
@@ -401,11 +416,11 @@ fn report(input: &Value, url: &str, version: &str) -> Result<Value, String> {
         return Err("Invalid FHIR Diff response.".into());
     }
     Ok(json!({
-        "from":before["revision"],"to":after["revision"],"url":url,"fhirVersion":version,
+        "url":url,"fhirVersion":version,
         "revision":version_hash(left.workspace),"otherRevision":version_hash(right.workspace),
         "before":left.summary,"after":right.summary,"semantic":semantic,
         "declarations":declarations(&left,&right),"terminology":terminology(left.workspace,right.workspace),
-        "impact":impact(&left,&right,version,from)
+        "impact":impact(&left,&right,version,from,deadline)
     }))
 }
 
@@ -446,10 +461,23 @@ pub fn compare(input: &Value) -> Result<Value, String> {
         .filter(|u| urls.contains(u))
         .unwrap_or_else(|| text(&profiles[0]["url"]));
     // Preserve the selector on failure so a different profile can be inspected.
-    Ok(match report(input, url, version) {
-        Ok(report) => json!({"profiles":profiles,"report":report}),
-        Err(problem) => json!({"profiles":profiles,"problem":problem}),
-    })
+    Ok(
+        match report(
+            &input["before"]["workspace"],
+            &input["after"]["workspace"],
+            url,
+            version,
+            &input["examplesFrom"],
+            Instant::now() + crate::desktop::PROJECT_TIMEOUT,
+        ) {
+            Ok(mut report) => {
+                report["from"] = input["before"]["revision"].clone();
+                report["to"] = input["after"]["revision"].clone();
+                json!({"profiles":profiles,"report":report})
+            }
+            Err(problem) => json!({"profiles":profiles,"problem":problem}),
+        },
+    )
 }
 
 #[cfg(test)]

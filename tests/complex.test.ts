@@ -2,10 +2,10 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { complexExtension, addParts } from '../src/complex.ts'
 import { profile, rule, slice } from '../src/model.ts'
-import { run } from '../cli/tools.mjs'
+import { run } from './native.ts'
 import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
-const compile = createRequire(import.meta.url)('../import-fsh.cjs')
+const compile = createRequire(import.meta.url)('./reference/import-fsh.cjs')
 
 const parts = [
   { path: 'name', code: 'string', min: 1, max: '1' },

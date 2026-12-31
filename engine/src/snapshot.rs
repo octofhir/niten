@@ -23,7 +23,7 @@ fn parent(id: &str) -> &str {
 fn slice(id: &str) -> Option<&str> {
     id.rsplit('.').next()?.split_once(':').map(|s| s.1)
 }
-fn path(id: &str) -> String {
+pub(crate) fn path(id: &str) -> String {
     id.split('.')
         .map(|s| s.split(':').next().unwrap())
         .collect::<Vec<_>>()
@@ -55,7 +55,10 @@ fn resolve<'a>(url: &str, profiles: &'a [Value]) -> Option<&'a Value> {
         .iter()
         .find(|p| p["url"] == url && (v.is_empty() || p["version"] == v))
 }
-fn lineage<'a>(profile: &'a Value, profiles: &'a [Value]) -> Result<Vec<&'a Value>, String> {
+pub(crate) fn lineage<'a>(
+    profile: &'a Value,
+    profiles: &'a [Value],
+) -> Result<Vec<&'a Value>, String> {
     let mut chain = vec![];
     let mut seen = HashSet::new();
     let mut current = Some(profile);
@@ -124,6 +127,7 @@ fn datatype(t: &Value) -> &str {
 
 #[derive(Default)]
 struct Tree<'a> {
+    authoring: bool,
     core: &'a Value,
     profiles: &'a [Value],
     elements: HashMap<String, Value>,
@@ -137,6 +141,33 @@ struct Tree<'a> {
     order: Vec<String>,
 }
 impl<'a> Tree<'a> {
+    // Keep the compact fields from scripts/generate-core.mjs for editor
+    // operations. Authored overlays must retain every field, including invariants.
+    fn core_row(&self, row: &Value) -> Value {
+        if !self.authoring {
+            return row.clone();
+        }
+        let mut projected = json!({});
+        for k in [
+            "id",
+            "path",
+            "min",
+            "max",
+            "type",
+            "contentReference",
+            "short",
+            "definition",
+            "binding",
+            "isModifier",
+            "mustSupport",
+        ] {
+            if let Some(v) = row.get(k) {
+                projected[k] = v.clone()
+            }
+        }
+        projected
+    }
+
     fn add(&mut self, id: &str, mut base: Value, source: Option<&str>) -> Result<(), String> {
         if self.elements.contains_key(id) {
             return Ok(());
@@ -158,6 +189,16 @@ impl<'a> Tree<'a> {
             .push(id.into());
         base["id"] = json!(id);
         base["path"] = json!(path(id));
+        if self.authoring
+            && let Some(types) = base.get_mut("type").and_then(Value::as_array_mut)
+        {
+            for ty in types {
+                let code = datatype(ty);
+                if code != text(&ty["code"]) {
+                    *ty = json!({"code":code})
+                }
+            }
+        }
         for (delta, local) in self.layers.get(id).into_iter().flatten() {
             if *local {
                 self.before.insert(id.into(), base.clone());
@@ -216,7 +257,11 @@ impl<'a> Tree<'a> {
             tree.add(&key, base, origin)
         };
         if let Some(src) = source.filter(|s| s != id) {
-            if code != "Extension" || slice(id).is_none() || self.constrained.contains(&src) {
+            if self.authoring
+                || code != "Extension"
+                || slice(id).is_none()
+                || self.constrained.contains(&src)
+            {
                 self.expand(&src)?;
             }
             for child in self.children.get(&src).cloned().unwrap_or_default() {
@@ -242,7 +287,7 @@ impl<'a> Tree<'a> {
                     continue;
                 }
                 if let Some(suffix) = field.strip_prefix(code) {
-                    project(self, item.clone(), suffix, None)?;
+                    project(self, self.core_row(item), suffix, None)?;
                 }
             }
         }
@@ -285,9 +330,19 @@ impl<'a> Tree<'a> {
         profiles: &'a [Value],
         published: Option<&[Value]>,
     ) -> Result<Self, String> {
+        Self::assemble(chain, profiles, published, None)
+    }
+
+    fn assemble(
+        chain: &[&'a Value],
+        profiles: &'a [Value],
+        published: Option<&[Value]>,
+        open: Option<&str>,
+    ) -> Result<Self, String> {
         let root = text(&chain.last().ok_or("No profile")?["type"]);
         let core = core(profiles)?;
         let mut tree = Self {
+            authoring: open.is_some(),
             core,
             profiles,
             ..Self::default()
@@ -312,7 +367,7 @@ impl<'a> Tree<'a> {
             }
         }
         for item in published.unwrap_or_else(|| list(&core[root]["elements"])) {
-            tree.add(text(&item["id"]), item.clone(), None)?;
+            tree.add(text(&item["id"]), tree.core_row(item), None)?;
         }
         if !tree.elements.contains_key(root) {
             return Err(format!("Missing core definition for {root}"));
@@ -320,6 +375,25 @@ impl<'a> Tree<'a> {
         ids.sort_by_key(|s| s.matches(['.', ':', '/']).count());
         for id in ids {
             tree.ensure(id)?;
+        }
+        if let Some(open) = open {
+            // Open an existing branch from the outside in. ensure() would
+            // synthesize unknown fields and let an edit create a misspelled path.
+            let mut branch = vec![];
+            let mut id = open;
+            while !id.is_empty() && id != root {
+                branch.push(id);
+                id = parent(id);
+            }
+            for id in branch.into_iter().rev() {
+                if tree.elements.contains_key(id) {
+                    tree.expand(id)?
+                }
+            }
+            for children in tree.children.values_mut() {
+                children.sort_by_key(|s| slice(s).is_some())
+            }
+            return Ok(tree);
         }
         let mut pending: Vec<_> = tree.origins.keys().cloned().collect();
         while let Some(id) = pending.pop() {
@@ -655,6 +729,36 @@ fn problems(chain: &[&Value], tree: &Tree) -> Vec<Value> {
         }
     }
     out
+}
+
+/// Element view shared with agent inspection, differential comparisons and
+/// edit previews. An empty open path expands only authored elements.
+pub(crate) struct Model {
+    pub elements: HashMap<String, Value>,
+    pub inherited: HashMap<String, Value>,
+    pub children: HashMap<String, Vec<String>>,
+    pub lineage: Vec<Value>,
+    pub issues: Vec<Value>,
+}
+impl Model {
+    pub fn base(&self, id: &str) -> &Value {
+        self.inherited
+            .get(id)
+            .or_else(|| self.elements.get(id))
+            .unwrap_or(&Value::Null)
+    }
+}
+
+pub(crate) fn model(profile: &Value, profiles: &[Value], open: &str) -> Result<Model, String> {
+    let chain = lineage(profile, profiles)?;
+    let tree = Tree::assemble(&chain, profiles, None, Some(open))?;
+    Ok(Model {
+        issues: problems(&chain, &tree),
+        elements: tree.elements,
+        inherited: tree.before,
+        children: tree.children,
+        lineage: chain.iter().map(|p| p["url"].clone()).collect(),
+    })
 }
 
 pub fn issues(profile: &Value, profiles: &[Value]) -> Vec<Value> {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import importFSH from '../import-fsh.cjs'
+import importFSH from './reference/import-fsh.cjs'
 import { projectFSH, toFSH } from '../src/fsh.ts'
 import { entries, profile, rule, setRule } from '../src/model.ts'
 

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { toFSH } from '../src/fsh.ts'
 import { HL7, profile, rule, setRule, slice, starter } from '../src/model.ts'
-import importFSH from '../import-fsh.cjs'
+import importFSH from './reference/import-fsh.cjs'
 
 function sample() {
   const [patient, observation, alias] = starter()

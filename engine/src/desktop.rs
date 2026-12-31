@@ -15,7 +15,7 @@ use std::{
     path::{Path, PathBuf},
     process::{Command, Stdio},
     sync::{Arc, Mutex},
-    time::Duration,
+    time::{Duration, Instant},
 };
 use wait_timeout::ChildExt;
 
@@ -26,6 +26,21 @@ fn invalid(message: impl ToString) -> ApiError {
 }
 
 const HELP: &str = "Usage: niten [--port NUMBER] [--no-open]
+       niten COMMAND < request.json
+       niten mcp
+
+  describe         Show JSON input schemas, supported releases and limits
+  list, inspect    Explore profiles and inherited rules
+  edit             Preview or apply a revision-checked change
+  diff, compare    Review rules and example outcomes across workspaces
+  validate         Check examples against a profile and its parent
+  check-project    Check every profile and saved example
+  expand, translate  Explore a local ValueSet or ConceptMap
+  export, package  Generate profile output or an implementation guide
+  mcp              Serve the same tools over standard input and output
+
+Commands read JSON from stdin and return JSON on stdout. They leave your saved
+projects untouched. Run niten without a command to open the editor.
 
 Start your local FHIR editor. Niten opens the editor in your browser.
 Press Ctrl+C to quit. Data stays in ~/.niten unless NITEN_DB is set.
@@ -402,21 +417,42 @@ pub fn compile_fsh(input: &Value) -> Result<Value, String> {
     execute(
         cmd,
         &serde_json::to_vec(&request).map_err(|e| e.to_string())?,
-        30,
+        Duration::from_secs(30),
+        24 * 1024 * 1024,
     )
 }
 
 fn command(name: &str) -> Result<Command, String> {
     let mut cmd = Command::new(env::current_exe().map_err(|e| e.to_string())?);
-    cmd.arg(format!("--worker-{name}"))
-        .env("NITEN_PACKAGE_CACHE", cache()?);
+    cmd.arg(format!("--worker-{name}"));
+    if name == "packages" {
+        cmd.env("NITEN_PACKAGE_CACHE", cache()?);
+    }
     Ok(cmd)
 }
 pub fn worker(name: &str, input: &Value) -> Result<Value, String> {
+    bounded_worker(name, input, Duration::from_secs(20), 24 * 1024 * 1024)
+}
+pub const PROJECT_TIMEOUT: Duration = Duration::from_secs(30);
+pub const WORKER_TIMEOUT: Duration = Duration::from_secs(12);
+pub fn project_worker(name: &str, input: &Value, deadline: Instant) -> Result<Value, String> {
+    let remaining = deadline.saturating_duration_since(Instant::now());
+    if remaining < Duration::from_millis(1) {
+        return Err("Project validation timed out.".into());
+    }
+    bounded_worker(name, input, remaining.min(WORKER_TIMEOUT), 12 * 1024 * 1024)
+}
+pub fn bounded_worker(
+    name: &str,
+    input: &Value,
+    timeout: Duration,
+    limit: usize,
+) -> Result<Value, String> {
     execute(
         command(name)?,
         &serde_json::to_vec(input).map_err(|e| e.to_string())?,
-        20,
+        timeout,
+        limit,
     )
 }
 pub fn unpack(path: &Path, version: &str, data: &[u8]) -> Result<Value, String> {
@@ -426,10 +462,15 @@ pub fn unpack(path: &Path, version: &str, data: &[u8]) -> Result<Value, String> 
         path.as_os_str(),
         OsStr::new(version),
     ]);
-    execute(cmd, data, 50)
+    execute(cmd, data, Duration::from_secs(50), 24 * 1024 * 1024)
 }
 
-fn execute(mut cmd: Command, input: &[u8], seconds: u64) -> Result<Value, String> {
+fn execute(
+    mut cmd: Command,
+    input: &[u8],
+    timeout: Duration,
+    limit: usize,
+) -> Result<Value, String> {
     let mut child = cmd
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -445,11 +486,11 @@ fn execute(mut cmd: Command, input: &[u8], seconds: u64) -> Result<Value, String
         let read = threads.spawn(move || {
             let mut data = vec![];
             reader
-                .take(24 * 1024 * 1024 + 1)
+                .take(limit as u64 + 1)
                 .read_to_end(&mut data)
                 .map(|_| data)
         });
-        let status = child.wait_timeout(Duration::from_secs(seconds));
+        let status = child.wait_timeout(timeout);
         if !matches!(status, Ok(Some(_))) {
             let _ = child.kill();
             let _ = child.wait();
@@ -459,7 +500,7 @@ fn execute(mut cmd: Command, input: &[u8], seconds: u64) -> Result<Value, String
             .join()
             .map_err(|_| "Worker output failed")?
             .map_err(|e| e.to_string())?;
-        if output.len() > 24 * 1024 * 1024 {
+        if output.len() > limit {
             return Err("The result is too large.".into());
         }
         serde_json::from_slice(&output)

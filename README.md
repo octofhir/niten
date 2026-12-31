@@ -88,14 +88,14 @@ If your team builds with SUSHI, choose [Compare with SUSHI output](docs/roundtri
 
 ## Work with an agent
 
-The [CLI and MCP tools](docs/agents.md) run separately from the editor and require Node.js in a source checkout. Choose **Export → Agent input · no examples**. The file omits examples and original FSH. Review the included profiles, terminology and guide text before sharing.
+The same executable provides [12 commands](docs/agents.md#commands) and an [MCP server](docs/agents.md#mcp-over-stdio). Both work offline without opening the editor. Choose **Export → Agent input · no examples** in Niten. Review the included profiles, terminology and guide text before sharing. The file omits saved examples and original FSH.
 
 ```sh
-node cli/niten.mjs describe
-node cli/niten.mjs inspect < niten-input.json
+./niten describe
+./niten inspect < niten-input.json
 ```
 
-Run `node cli/niten.mjs check-project` with a JSON object containing `workspace` on stdin to check every saved example offline. The CLI and [MCP server](docs/agents.md#mcp-over-stdio) expose the same operations. An agent can inspect inherited rules, preview an edit, validate examples and return a revision-checked change. Import the full edit response to review the diff in Niten. Applying it preserves your browser's examples. [Walk through an edit](docs/agents.md#preview-an-edit).
+Start the server with `./niten mcp` from your MCP client. Agents can [preview a rule edit](docs/agents.md#preview-an-edit) and return a revision-checked change. Import the full edit response to review the diff in Niten. Applying it preserves your browser's examples. To [check every saved example](docs/agents.md#check-a-complete-workspace), pass a full workspace backup to `./niten check-project` inside a JSON object with a `workspace` field.
 
 ## Validation
 

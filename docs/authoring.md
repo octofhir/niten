@@ -34,10 +34,10 @@ The browser supports resource constraints and extensions with differentials. It 
 
 Use synthetic examples. The local SQLite database stores your [workspace and revision history](storage.md). Back it up with **Export → Workspace**. Importing that JSON replaces the definitions, examples and terminology together. Undo restores the previous workspace.
 
-Choose **Export → Agent input · no examples** to download the active profile URL, all profiles and terminology without the workspace sample collection. Review descriptions, embedded examples, fixed values and local codes for sensitive content before sharing the file. If you use the separate [Node.js developer tools](agents.md), run the following from the source checkout.
+Choose **Export → Agent input · no examples** to download the active profile URL, all profiles and terminology without the workspace sample collection. Review descriptions, embedded examples, fixed values and local codes for sensitive content before sharing the file. To inspect the root element with the [CLI](agents.md), run this command in the folder containing the executable and your export.
 
 ```sh
-node cli/niten.mjs inspect < niten-input.json
+./niten inspect < niten-input.json
 ```
 
 ## Bind a local list of codes

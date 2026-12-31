@@ -1,13 +1,13 @@
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { validateFiles, validCanonical, defaultCanonical } from '../src/fshSource.ts'
+import { validateFiles, validCanonical, defaultCanonical } from '../../src/fshSource.ts'
 import { checkFSH } from './fsh-check.mjs'
 
 const maki =
   process.env.NITEN_FSH ||
   fileURLToPath(
     new URL(
-      '../engine/target/debug/niten-fsh' + (process.platform === 'win32' ? '.exe' : ''),
+      '../../engine/target/debug/niten-fsh' + (process.platform === 'win32' ? '.exe' : ''),
       import.meta.url
     )
   )
@@ -43,7 +43,7 @@ export function compile(files, fhirVersion, canonical = defaultCanonical) {
 // the profile imported into Niten or replaces an unsuccessful Maki build.
 export async function compatibility(files, profiles, fhirVersion, canonical) {
   try {
-    const { default: reference } = await import('../import-fsh.cjs')
+    const { default: reference } = await import('./import-fsh.cjs')
     const result = await reference.compileFiles(files, fhirVersion, canonical)
     const diff = checkFSH(profiles, result.profiles, fhirVersion)
     return { ...diff, warnings: result.warnings }

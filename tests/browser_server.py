@@ -10,6 +10,9 @@ from urllib.request import urlopen
 from uuid import uuid4
 
 
+BINARY = os.environ.get("NITEN_BINARY", "engine/target/debug/niten" + (".exe" if os.name == "nt" else ""))
+
+
 class BrowserServer:
     def __init__(self):
         with socket.socket() as sock:
@@ -24,7 +27,7 @@ class BrowserServer:
     def start(self):
         env = {**os.environ, "PORT": str(self.port), "NITEN_DB": str(self.db)}
         self.process = subprocess.Popen(
-            [os.environ.get("NITEN_BINARY", "engine/target/debug/niten"), "--no-open"], env=env, stdout=subprocess.DEVNULL
+            [BINARY, "--no-open"], env=env, stdout=subprocess.DEVNULL
         )
         for _ in range(150):
             if self.process.poll() is not None:

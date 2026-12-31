@@ -32,14 +32,11 @@ Expand a row for both parent verdicts and diagnostic differences. No examples me
 
 ## Compare two files offline
 
-Set up the [Node.js CLI and its Rust workers](agents.md) in a source checkout. The standalone editor compares saved revisions directly. To compare two exported workspaces with the same release, use the following command with synthetic inputs.
+For saved revisions, use the editor directly. To compare two full workspace backups from the same FHIR release, use the [Niten CLI](agents.md) and `jq`. Replace the URL with the profile canonical. Use synthetic examples on both sides.
 
 ```sh
-node -e '
-  const read = path => JSON.parse(require("node:fs").readFileSync(path, "utf8"))
-  const [before, after, url] = process.argv.slice(1)
-  console.log(JSON.stringify({workspace: read(before), other: read(after), url, examplesFrom: "both"}))
-' before.json after.json https://example.org/StructureDefinition/Patient | node cli/niten.mjs compare
+jq -s '{workspace: .[0], other: .[1], url: "https://example.org/StructureDefinition/Patient", examplesFrom: "both"}' before.json after.json |
+  ./niten compare
 ```
 
 Use the same request with MCP `niten_compare`. The URL must be unversioned. The 8 MiB input limit covers both files together. Each side checks batches of up to 50 examples under a shared time budget. The report includes workspace hashes `revision` and `otherRevision`, profile summaries, `semantic`, `declarations`, `terminology` and `impact`. The browser adds SQLite numbers `from` and `to`. Example indexes in JSON are zero-based. Check `impact.counts`, per-side errors and notes even when the command succeeds. For a differential-only review, use [diff](agents.md#commands).

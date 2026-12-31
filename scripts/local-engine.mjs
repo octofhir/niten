@@ -60,13 +60,20 @@ cargo(['test', '--locked'])
 cargo(['build', '--locked'])
 
 // The choice case requires the translator fix in the local checkout.
-const { run } = await import('../cli/tools.mjs')
+const executable = join(target, 'debug', 'niten-engine' + (process.platform === 'win32' ? '.exe' : ''))
 const { deepStrictEqual } = await import('node:assert/strict')
 for (const name of ['device-state', 'device-reading']) {
   const workspace = JSON.parse(
     readFileSync(new URL('../examples/' + name + '.json', import.meta.url), 'utf8')
   )
-  const r = run('validate', { workspace, url: workspace.profiles[0].url })
+  const { profiles, samples, terminology } = workspace
+  const url = profiles[0].url
+  const r = JSON.parse(
+    execFileSync(executable, [], {
+      input: JSON.stringify({ profiles, url, examples: samples[url], terminology }),
+      encoding: 'utf8',
+    })
+  )
   deepStrictEqual(
     r.results.map((row) => [row.valid, row.errors[0]?.type, row.warnings?.[0]?.type]),
     [

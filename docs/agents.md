@@ -1,13 +1,15 @@
 # Niten for agents
 
-The CLI and MCP server are separate developer tools in the source checkout. The [standalone editor](start.md) runs independently of Node.js. For CLI or MCP work, use Node.js 24 and Rust with Cargo. The tools process JSON in memory over stdin and stdout. They do not access browser state, accept file paths, write files or call a network service. Revision comparison, validation, project checks with examples and FHIRSchema export use the separate Rust workers built below. Run these commands from the repository root.
+The [Niten executable](start.md) runs the editor, CLI and MCP server. Without a command it opens the editor. Run `describe` to see all 12 offline tools, or configure your [MCP client](#mcp-over-stdio) to run `niten mcp`. Neither mode needs Node.js, a browser or a source checkout.
 
 ```sh
-npm ci
-node cli/niten.mjs describe
-cargo build --locked --manifest-path engine/Cargo.toml -j2
-node --test tests/agent*.test.ts
+./niten describe
+./niten inspect < niten-input.json
 ```
+
+Use **Export → Agent input · no examples** in the editor to create `niten-input.json`. The CLI and MCP server take JSON over stdin and write JSON to stdout. They leave browser state and the SQLite database untouched. Pass the data itself on stdin. These commands make no network requests. Your shell or MCP client handles files.
+
+Commands below use `./niten` from the folder containing the executable. Substitute `./engine/target/release/niten` in a source checkout, `./Niten.app/Contents/Helpers/niten` beside the macOS app or `.\niten.exe` in Windows PowerShell. The shell examples use `jq` to construct requests and synthetic workspaces such as [DeviceReading](../examples/device-reading.json) and [VisitMapping](../examples/visit-mapping.json).
 
 ## Choose a release
 
@@ -46,7 +48,7 @@ Set `core` to true only for a constraint already supplied by the selected releas
 Send a JSON object containing the workspace exported from Niten. Include the profile's canonical URL and the full ElementDefinition ID. Here is a complete request using a synthetic profile.
 
 ```sh
-node cli/niten.mjs edit <<'JSON'
+./niten edit <<'JSON'
 {
   "workspace": {
     "niten": 1,
@@ -128,7 +130,7 @@ Both fields follow the same preview and revision checks. Malformed input produce
 
 ## Commands
 
-Run `node cli/niten.mjs COMMAND` with one UTF-8 JSON request on stdin. The CLI returns one JSON object on stdout and sets a nonzero exit code on errors. Each request is limited to 8 MiB. Use synthetic examples. The host or agent can see the workspace and responses, including examples returned by apply.
+Run `./niten COMMAND` with one UTF-8 JSON request on stdin. File arguments are unsupported. You can run `describe` without input. The CLI returns one JSON object on stdout and sets a nonzero exit code on errors. Each request is limited to 8 MiB. Use synthetic examples. The host or agent can see the workspace and responses, including examples returned by apply.
 
 | Command | Arguments | Result |
 | --- | --- | --- |
@@ -141,13 +143,16 @@ Run `node cli/niten.mjs COMMAND` with one UTF-8 JSON request on stdin. The CLI r
 | `edit` | See preview above | Preview or checked replacement workspace |
 | `export` | `workspace`, `url`, `format` | `content` as `sd` JSON, `snapshot` JSON with inherited elements, `fsh` text or `fhirschema` JSON. See [FSH export](#review-generated-fsh) for issues and verification |
 | `validate` | `workspace`, `url`, optional `examples` array | Rust engine response including `schema`, `results` and immediate-parent `baseValidity` in input order |
+| `expand` | `workspace`, `url` | [Local ValueSet membership](#preview-a-local-valueset), up to 500 entries |
+| `translate` | `workspace`, `url`, `system`, `code`, optional `target`, `language` | [ConceptMap matches](#look-up-a-code) and localized displays |
+| `package` | `workspace`, optional `guide`, `examples`, `format` | [Guide archive, HTML, ZIP site or dry run](#build-a-guide-archive) |
 
-Validation defaults to `workspace.samples[url]` or an empty array. Empty results indicate no examples were checked. Supply up to 50 objects per profile. An optional `workspace.terminology` array carries local ValueSet and CodeSystem resources for the selected release. The CLI omits browser settings such as `txServer` from the engine request. A successful command may contain invalid examples. Check each result's `errors`, `warnings` and `incomplete`. With `incomplete: true`, `valid` covers only completed checks. The Rust subprocess has a 12-second timeout and a 12 MiB output limit.
+Validation defaults to `workspace.samples[url]` or an empty array. Empty results indicate no examples were checked. Supply up to 50 objects per profile. An optional `workspace.terminology` array carries local ValueSet and CodeSystem resources for the selected release. The CLI omits browser settings such as `txServer` from the engine request. A successful command may contain invalid examples. Check each result's `errors`, `warnings` and `incomplete`. With `incomplete: true`, `valid` covers only completed checks. The validation worker has a 12-second timeout and a 12 MiB output limit.
 
 ## Review generated FSH
 
 ```sh
-jq '. + {format: "fsh"}' niten-input.json | node cli/niten.mjs export
+jq '. + {format: "fsh"}' niten-input.json | ./niten export
 ```
 
 `export` and `niten_export` return generated FSH in `content`, a list of `issues` and `verified: false`. Each issue has the profile `url`, element `id` or root ID, `field` and original `value`. An unsupported field in a comment has no effect when compiled. Even an empty issue list only means the writer reported no unsupported fields.
@@ -156,10 +161,10 @@ The CLI and MCP generate one profile from the differential. To preserve original
 
 ## Check a complete workspace
 
-Run `node cli/niten.mjs check-project` with a single JSON object containing `workspace`. To check a full workspace backup exported from the browser, the shell can wrap its JSON before sending it to the CLI.
+Run `./niten check-project` with a single JSON object containing `workspace`. To check a full workspace backup exported from the browser, the shell can wrap its JSON before sending it to the CLI.
 
 ```sh
-node -e 'const data = JSON.parse(require("node:fs").readFileSync(0, "utf8")); console.log(JSON.stringify({ workspace: data }))' < clinical-core.json | node cli/niten.mjs check-project
+jq '{workspace: .}' clinical-core.json | ./niten check-project
 ```
 
 The MCP tool is `niten_check-project`. It accepts the same object. Use a workspace with synthetic examples. The browser's **Agent input · no examples** export leaves every profile unchecked.
@@ -176,13 +181,26 @@ The report includes `revision`, `ok`, `status`, `totals` and `profiles` in works
 
 `passed` counts fully checked, valid examples including those with warnings. `failed` counts invalid examples. `incomplete` counts partially checked examples and can overlap with `failed`. `unchecked` counts local profiles without examples. `errors` includes editor `issues` and individual validation errors. `warnings` counts individual warnings. Editor checks apply to every local profile. A read-only profile without examples gets the profile-only status `dependency` and leaves the overall status unchanged. If it has examples, the worker checks them as usual.
 
-For automation, the CLI exits **0** when `ok` is true (`passed` or `warnings`), **2** for a completed report with `ok: false`, and **1** on a tool error. In MCP a completed report has `isError: false` even when `ok` is false. Always inspect `ok`.
+For automation, the CLI exits **0** when `ok` is true (`passed` or `warnings`), **2** for a completed report with `ok: false`, and **1** on a tool error. MCP treats a completed report as a successful tool call even when `ok` is false. Always inspect `ok`.
 
 The project budget is 50 profiles, 250 examples overall and 50 examples per profile. Each populated profile uses one local worker with a 12-second limit and the remaining project budget of 30 seconds. Examples under unknown profile URLs, oversized projects and worker failures produce a tool error. No partial report is returned. `describe` exposes the project limits in `projectLimits`.
 
 ## MCP over stdio
 
-Configure a local MCP client to run `node` with arguments `["/absolute/path/to/niten/cli/niten.mjs", "mcp"]`. No browser server is needed. The transport uses newline-delimited JSON-RPC 2.0. Send `initialize`, wait for the response, then send `notifications/initialized`. Use `tools/list` to discover input schemas. Each tool has the CLI name prefixed with `niten_`.
+Point your MCP client at the absolute path to the executable. For clients that use `mcpServers`, add this entry and replace the path. On a Mac, the executable inside the app is `/Applications/Niten.app/Contents/Helpers/niten` if you installed it in Applications.
+
+```json
+{
+  "mcpServers": {
+    "niten": {
+      "command": "/absolute/path/to/niten",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+The server uses rmcp with newline-delimited JSON-RPC 2.0 on stdio. Each line may contain up to 8 MiB including the JSON-RPC envelope. Send `initialize`, wait for the response, then send `notifications/initialized`. Use `tools/list` for the 12 input schemas. Each tool has the CLI name prefixed with `niten_`. For example, send this request after initialization.
 
 ```json
 {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"niten_describe","arguments":{}}}
@@ -193,29 +211,29 @@ Parse the JSON string in `result.content[0].text` and check `result.isError` for
 ## Review a change in the browser
 
 1. Open **Export → Agent input · no examples**. The JSON contains the active URL and a workspace with an empty samples map. It omits original FSH files. Check the included definitions, terminology and guide text before sharing.
-2. Run `node cli/niten.mjs inspect < niten-input.json`. Add `id` and `changes` to that input and use the two-step edit workflow above. Save the full applied edit response as JSON.
+2. Run `./niten inspect < niten-input.json`. Add `id` and `changes` to that input and use the two-step edit workflow above. Save the full applied edit response as JSON.
 3. In **Import**, open that response, including both revisions. Review the local field changes and any snapshots that will be dropped. **Apply edit** reruns validation using the browser's examples. Undo remains available.
 
 Use one edit per export. The browser reconstructs the change against the current definitions and terminology and compares the complete result with the returned workspace. A stale response or extra changes are rejected. Applying the reviewed edit keeps the browser’s examples and original FSH. A revision detects a stale source. It cannot authenticate an agent. Only import responses you trust. Importing just the nested workspace as a backup would discard your samples and original FSH files.
 
 ## Preview a local ValueSet
 
-Use `expand` or `niten_expand` with a workspace and a ValueSet canonical URL. For example, run this from the repository root after building the engine.
+Use `expand` or `niten_expand` with a workspace and a ValueSet canonical URL. This example uses [DeviceReading](../examples/device-reading.json).
 
 ```sh
-jq '{workspace:.,url:.terminology[1].url}' examples/device-reading.json | node cli/niten.mjs expand
+jq '{workspace:.,url:.terminology[1].url}' examples/device-reading.json | ./niten expand
 ```
 
 The response includes `revision`, `fhirVersion`, `total` and the first 500 `members` at most. The request to the offline worker includes only the target URL, FHIR release and terminology. Unavailable versions, incomplete systems and unsupported compositions can fail expansion. Treat those errors as unknown membership. The preview does not change the workspace.
 
 ## Build a guide archive
 
-Build the Rust binaries first. Pass a workspace and guide metadata to `package` or `niten_package`. This example uses a workspace backup and writes an archive through the shell.
+Pass a workspace and guide metadata to `package` or `niten_package`. This example uses a workspace backup and writes an archive through the shell. Use `base64 -D` if your system requires that spelling for decoding.
 
 ```sh
 jq '{workspace: ., guide: {packageId: "org.example.clinical", version: "0.1.0", title: "Clinical Core", canonical: "https://example.org/fhir", terminology: []}}' workspace.json |
-  node cli/niten.mjs package > guide-result.json
-node -e "process.stdout.write(Buffer.from(require('./guide-result.json').contentBase64, 'base64'))" > guide.tgz
+  ./niten package > guide-result.json
+jq -er '.contentBase64' guide-result.json | base64 -d > guide.tgz
 tar tzf guide.tgz
 ```
 
@@ -241,8 +259,8 @@ Use `[[page:setup]]` and `[[resource:https://example.org/StructureDefinition/my-
 Pass `format: "site"` to `package` or `niten_package`. The response includes the ZIP filename, SHA-256 and Base64 content. The uncompressed site is limited to 64 MiB and 4096 files. Extract into an empty directory and open `index.html`.
 
 ```bash
-jq '{workspace: ., format: "site"}' workspace.json | node cli/niten.mjs package > site.json
-node -e "process.stdout.write(Buffer.from(require('./site.json').contentBase64, 'base64'))" > site.zip
+jq '{workspace: ., format: "site"}' workspace.json | ./niten package > site.json
+jq -er '.contentBase64' site.json | base64 -d > site.zip
 unzip site.zip -d site
 ```
 
@@ -253,8 +271,8 @@ A saved workspace can include `workspace.guide`. Pass only `workspace` to reuse 
 Set `format` to `html` to generate a standalone reference with escaped text and embedded FHIR JSON. The response uses the same digest and Base64 fields as the default `tgz` format.
 
 ```sh
-jq '{workspace: ., format: "html"}' workspace.json | node cli/niten.mjs package > reference.json
-node -e "process.stdout.write(Buffer.from(require('./reference.json').contentBase64, 'base64'))" > reference.html
+jq '{workspace: ., format: "html"}' workspace.json | ./niten package > reference.json
+jq -er '.contentBase64' reference.json | base64 -d > reference.html
 ```
 
 ### Check the package and opt in to examples
@@ -263,7 +281,7 @@ The optional top-level `examples` array selects saved synthetic examples by loca
 
 ```sh
 jq '{workspace: ., guide: {packageId: "org.example.readings", version: "0.1.0", title: "Readings", canonical: "https://example.org/niten"}, examples: [{url: .profiles[0].url, index: 0}], format: "check"}' examples/device-reading.json |
-  node cli/niten.mjs package | jq -e '.ok == true'
+  ./niten package | jq -e '.ok == true'
 ```
 
 Inspect `ok`, `artifacts` and `checks` for a dry run. A check reports the selected verdicts and counts without returning example bodies. Malformed input and snapshot errors fail the call. Change the format to `tgz` or `html` to build. Niten validates the selection again and rejects failures, incomplete checks and duplicate resource identities. Up to 250 examples across profiles can be selected, subject to workspace and worker limits.
@@ -275,7 +293,7 @@ Inspect `ok`, `artifacts` and `checks` for a dry run. A check reports the select
 Use `translate` or `niten_translate` with a workspace, a ConceptMap canonical URL, source system and code. The optional `target` narrows results to a target system. Append `|version` to a map or system URL to match a specific version.
 
 ```sh
-jq '{workspace:.,url:.terminology[2].url,system:.terminology[2].group[0].source,code:"H",language:"fr-CA"}' examples/visit-mapping.json | node cli/niten.mjs translate
+jq '{workspace:.,url:.terminology[2].url,system:.terminology[2].group[0].source,code:"H",language:"fr-CA"}' examples/visit-mapping.json | ./niten translate
 ```
 
 The result includes the revision, FHIR version and a `mappings` array. This example returns `home` with `Visite à domicile`. Lookup tries the requested language, then its base language, then the map display or local code display. All explicit assertions are returned. Inspect `relationship` before using a code. R4 equivalence names are preserved in that field. Neither `disjoint` nor `not-related-to` indicates a positive match. For `X` the entry has `noMap: true`. For an unknown source the array is empty. This read-only operation never contacts a terminology server.

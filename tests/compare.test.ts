@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { profile, setRule, starter } from '../src/model.ts'
-import { run } from '../cli/tools.mjs'
+import { cli, run } from './native.ts'
 
 function pair(version = '4.0.1') {
   const base = profile('BasePatient', 'Patient', undefined, undefined, version)
@@ -164,7 +164,7 @@ test('addition, removal, missing examples and mixed releases never imply a succe
 test('the CLI returns comparison JSON and invalid authored constraints block confident verdicts', () => {
   const args = pair()
   setRule(args.other.profiles[0], 'Patient.name', { min: 1, max: '0' })
-  const proc = spawnSync(process.execPath, ['cli/niten.mjs', 'compare'], {
+  const proc = spawnSync(cli, ['compare'], {
     input: JSON.stringify(args),
     encoding: 'utf8',
   })

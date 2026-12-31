@@ -1,15 +1,9 @@
 import assert from 'node:assert/strict'
-import { existsSync } from 'node:fs'
 import { test } from 'node:test'
-import { engineRequest, run } from '../cli/tools.mjs'
+import { run } from './native.ts'
 import { HL7, profile, setRule } from '../src/model.ts'
 import { projectFSH } from '../src/fsh.ts'
 
-const worker = new URL(
-  '../engine/target/debug/niten-engine' + (process.platform === 'win32' ? '.exe' : ''),
-  import.meta.url
-)
-const integration = { skip: !existsSync(worker) && 'Build the Rust worker first.' }
 function fixture() {
   const external = profile('BasePatient', 'Patient')
   external.name = 'package-patient'
@@ -60,12 +54,6 @@ test('package constraints participate in inheritance and remain read-only throug
         { code: 'read_only' }
       )
   }
-  const payload = engineRequest(workspace, local.url, [])
-  assert.deepEqual(
-    payload.profiles.map((p) => p.url),
-    [local.url, external.url]
-  )
-  assert.ok(!Object.hasOwn(payload, 'dependencies'))
   assert.deepEqual(workspace, saved)
 })
 
@@ -104,7 +92,6 @@ test('dependency metadata cannot loosen workspace checks on local profiles', () 
 
 test(
   'unsampled packages leave the local result intact and explicit package examples are checked',
-  integration,
   () => {
     const { workspace, external, builtIn } = fixture()
     const result = run('check-project', { workspace })

@@ -1,20 +1,13 @@
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
-import { existsSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { test } from 'node:test'
-import { fileURLToPath } from 'node:url'
 import { profile, setRule, starter } from '../src/model.ts'
-import { engineRequest, run } from '../cli/tools.mjs'
+import { cli, run } from './native.ts'
 
-const cli = fileURLToPath(new URL('../cli/niten.mjs', import.meta.url))
-const engine = new URL(
-  '../engine/target/debug/niten-engine' + (process.platform === 'win32' ? '.exe' : ''),
-  import.meta.url
-)
 function request(command: string, input: unknown = {}, status = 0) {
-  const result = spawnSync(process.execPath, [cli, command], {
+  const result = spawnSync(cli, [command], {
     input: JSON.stringify(input, null, 2),
     encoding: 'utf8',
     timeout: 16000,
@@ -98,9 +91,6 @@ test('CLI exports ordered SD and FSH using the editor rules', () => {
 
 test(
   'CLI validates with the actual Rust engine and exports the same FHIRSchema',
-  {
-    skip: !existsSync(engine) && 'Build engine/target/debug/niten-engine to run this integration test.',
-  },
   () => {
     const src = fixture()
     setRule(src.workspace.profiles[1], 'Patient.birthDate', { min: 1 })
@@ -117,11 +107,8 @@ test(
   }
 )
 
-test('engine payload forwards local terminology and ignores browser server settings', () => {
+test('the CLI rejects browser server settings', () => {
   const { workspace, url } = fixture()
-  const terminology = [{ resourceType: 'ValueSet', url: 'https://example.org/vs', status: 'draft' }]
-  const payload = engineRequest({ ...workspace, terminology, txServer: 'https://example.invalid' }, url, [])
-  assert.deepEqual(payload, { profiles: workspace.profiles, url, examples: [], terminology })
   assert.throws(() => run('validate', { workspace, url, txServer: 'https://example.invalid' }), /arguments/)
 })
 
@@ -144,7 +131,7 @@ test(
   'MCP negotiates over live stdio, recovers from errors and guards edits',
   { timeout: 10000 },
   async (t) => {
-    const server = spawn(process.execPath, [cli, 'mcp'])
+    const server = spawn(cli, ['mcp'])
     t.after(() => {
       server.kill()
     })

@@ -3,14 +3,14 @@
 import json
 import subprocess
 
-from browser_server import BrowserServer
+from browser_server import BINARY, BrowserServer
 from playwright.sync_api import sync_playwright
 
 
 def edit(request):
     return json.loads(
         subprocess.check_output(
-            ["node", "cli/niten.mjs", "edit"], input=json.dumps(request), text=True
+            [BINARY, "edit"], input=json.dumps(request), text=True
         )
     )
 

@@ -1,13 +1,8 @@
 import assert from 'node:assert/strict'
-import { existsSync } from 'node:fs'
 import { test } from 'node:test'
-import { run } from '../cli/tools.mjs'
+import { run } from './native.ts'
 import { profile, setRule } from '../src/model.ts'
 
-const engine = new URL(
-  '../engine/target/debug/niten-engine' + (process.platform === 'win32' ? '.exe' : ''),
-  import.meta.url
-)
 const binding = {
   strength: 'required',
   valueSet: 'https://example.org/ValueSet/demo',
@@ -150,9 +145,6 @@ test('semantic conflicts appear in preview and block apply', () => {
 
 test(
   'applied rules reach offline terminology and FHIRPath in the Rust worker',
-  {
-    skip: !existsSync(engine) && 'Build the Rust worker first.',
-  },
   () => {
     const src = fixture()
     const target = {

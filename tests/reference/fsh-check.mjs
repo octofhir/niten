@@ -1,7 +1,7 @@
 import { isDeepStrictEqual as equal } from 'node:util'
-import { entries, lineage, pathOf, sliceName } from '../src/model.ts'
-import { ruleChanges } from '../src/packageDiff.ts'
-import { releaseOf } from '../src/releases.ts'
+import { entries, lineage, pathOf, sliceName } from '../../src/model.ts'
+import { ruleChanges } from '../../src/packageDiff.ts'
+import { releaseOf } from '../../src/releases.ts'
 import { snapshot } from './snapshot.mjs'
 
 const canBind = [

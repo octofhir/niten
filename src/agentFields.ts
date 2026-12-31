@@ -1,44 +1,5 @@
-const text = { type: 'string', pattern: '\\S' }
-const invariant = {
-  type: 'object',
-  required: ['key', 'severity', 'human', 'expression'],
-  additionalProperties: false,
-  properties: {
-    key: { type: 'string', pattern: '^[A-Za-z0-9.-]{1,64}$' },
-    severity: { type: 'string', enum: ['error', 'warning'] },
-    human: text,
-    expression: { ...text, description: 'FHIRPath expression evaluated in the element context.' },
-    source: { ...text, description: 'If supplied, must be the edited profile URL.' },
-  },
-}
-export const fields = {
-  min: { type: ['integer', 'null'], minimum: 0, maximum: 2147483647 },
-  max: { type: ['string', 'null'], pattern: '^(0|[1-9][0-9]*|[*])$' },
-  mustSupport: { type: ['boolean', 'null'] },
-  short: { type: ['string', 'null'], minLength: 1 },
-  definition: { type: ['string', 'null'], minLength: 1 },
-  binding: {
-    type: ['object', 'null'],
-    description: 'Replace the local value set binding. Use null to inherit.',
-    required: ['strength', 'valueSet'],
-    additionalProperties: false,
-    properties: {
-      strength: { type: 'string', enum: ['required', 'extensible', 'preferred', 'example'] },
-      valueSet: {
-        type: 'string',
-        pattern: '^(?:https?://[^\\s|#/?]+(?:[/?][^\\s|#]*)?|urn:[A-Za-z0-9-]+:[^\\s|#]+)(?:\\|[^\\s|#]+)?$',
-        description: 'HTTP(S) canonical or URN with an optional |version.',
-      },
-      description: text,
-    },
-  },
-  constraint: {
-    type: ['array', 'null'],
-    description: 'Replace all local invariants on this element. Use unique keys or null to clear.',
-    minItems: 1,
-    items: invariant,
-  },
-}
+import fields from './agentFields.json'
+export { fields }
 
 function check(ok: unknown, message: string): asserts ok {
   if (!ok) throw Object.assign(new Error(message), { code: 'invalid_input' })
@@ -84,7 +45,7 @@ export function checkChanges(changes: unknown, url: string): asserts changes is 
       check(Array.isArray(v) && v.length > 0, 'Use a nonempty constraint array or null to clear.')
       const keys = new Set()
       for (const [i, item] of v.entries()) {
-        checkRule(item, invariant, 'constraint[' + i + ']')
+        checkRule(item, fields.constraint.items, 'constraint[' + i + ']')
         check(item.source === undefined || item.source === url, 'Only local invariants can be edited.')
         check(!keys.has(item.key), 'Duplicate invariant key in constraint.')
         keys.add(item.key)
