@@ -6,12 +6,13 @@ import { createSignal, createMemo, createEffect } from 'solid-js'
 import { fhirVersion, release } from './activeRelease'
 import { validDependencies } from './dependencies.mjs'
 import { releaseOf } from './releases'
-import { visibleSelection } from './explorer'
+import { visibleSelection, diagnosticTarget, ancestors, type Findings, type Filter } from './explorer'
 import {
   model,
   problems,
   defaults,
   ordered,
+  orderByTree,
   entries,
   expireSnapshots,
   profile,
@@ -59,7 +60,26 @@ export const [view, setView] = createSignal(key() === start.profiles[0].type ? '
   [format, setFormat] = createSignal('FSH')
 export const [dialog, show] = createSignal(startup ? 'Open IG folder' : ''),
   [query, setQuery] = createSignal(''),
-  [only, setOnly] = createSignal(false)
+  [filters, setFilters] = createSignal<Filter[]>([])
+export function clearSearch() {
+  setQuery('')
+  setFilters([])
+}
+const [trail, setTrail] = createSignal<string[]>([]), [ahead, setAhead] = createSignal<string[]>([])
+export const previousElement = () => trail().at(-1)
+export const nextElement = () => ahead().at(-1)
+export function retrace(forward = false) {
+  const history = (forward ? ahead : trail)().slice()
+  let target = history.pop()
+  while (target && !tree().elements.has(target) &&
+    !model(sd(), all(), core, ancestors(target)).elements.has(target)) target = history.pop()
+  if (forward) setAhead(history)
+  else setTrail(history)
+  if (!target) return toast('This element is no longer in the profile.')
+  if (forward) setTrail(paths => [...paths, key()])
+  else setAhead(paths => [...paths, key()])
+  choose(target, sd(), 'history')
+}
 export const [left, setLeft] = createSignal(true),
   [right, setRight] = createSignal(true),
   [dock, setDock] = createSignal(true)
@@ -141,26 +161,24 @@ export function focusProfile(p: SD, id = p.type) {
   if (current.dependencies?.[p.url]) return
   setUrl(p.url)
   setTabs((t) => (t.includes(p.url) ? t : [...t, p.url]))
-  setOnly(false)
-  setQuery('')
+  setTrail([])
+  setAhead([])
   setOpen([p.type])
-  choose(id, p)
+  choose(id, p, 'history')
 }
-export function choose(id: string, p = sd()) {
-  let path = id,
-    parents: string[] = []
-  while (path && path !== p.type) {
-    path = parent(path)
-    if (path) parents.push(path)
+export function choose(id: string, p = sd(), source: 'link' | 'tree' | 'history' | 'enter' = 'link') {
+  if (!id) return
+  const parents = ancestors(id)
+  if (source !== 'history' && id !== key() && sd().url === p.url) {
+    setTrail(paths => [...paths.slice(-39), key()])
+    setAhead([])
   }
-  setOpen((list) => parents.every((id) => list.includes(id)) ? list : [...new Set([...list, ...parents])])
-  setQuery('')
+  setOpen(list => parents.every(id => list.includes(id)) ? list : [...new Set([...list, ...parents])])
+  if (source === 'enter') setQuery('')
+  else if (source !== 'tree') clearSearch()
   setKey(id)
   setView(id === p.type ? 'Profile' : 'Rules')
   setMobile('Design')
-  requestAnimationFrame(() =>
-    document.getElementById('selected-element')?.scrollIntoView({ block: 'nearest' })
-  )
 }
 // Closing a branch can remove lazy datatype children from the model. Keep
 // the inspector's ID and effective definition on the same visible element.
@@ -177,11 +195,18 @@ export function toggle(id: string) {
   if (open().includes(id)) collapse(id)
   else setOpen((xs) => [...xs, id])
 }
-export const tree = createMemo(() => model(sd(), all(), core, open()))
+// Reuse the unexpanded model for sorting, checks and navigation through
+// branches that are already materialized by the differential.
+const definition = createMemo(() => model(sd(), all(), core, []))
+export const tree = createMemo(() => {
+  const known = definition()
+  if (open().every(id => id === sd().type || known.expanded.has(id))) return known
+  return model(sd(), all(), core, open())
+})
 export const element = () => tree().elements.get(key()) || tree().elements.get(sd().type)!
 export const base = () => tree().base(key()) || element()
 export const own = () => tree().local.get(key()) || {}
-export const active = createMemo(() => ordered(sd(), all(), core))
+export const active = createMemo(() => orderByTree(sd(), definition()))
 export const issues = createMemo(() => problems(sd(), tree()))
 export const samples = () => work().samples[sd().url] || defaults(sd().type)
 export function edit(delta: SD, id = key()) {
@@ -207,6 +232,20 @@ export const [request, setRequest] = createSignal(0)
 export const [txServer, setTxServer] = createSignal('')
 const input = createMemo(() => ({ txServer: txServer(), work: work(), url: sd().url, request: request() }))
 export const results = createMemo(() => (response()?.token === input() ? response().value : null))
+export const findings = createMemo(() => {
+  const map: Findings = new Map()
+  function add(id: string, text: string) {
+    if (!id) return
+    if (!map.has(id)) map.set(id, new Set())
+    map.get(id)!.add(text)
+  }
+  for (const issue of issues()) add(issue.id, issue.message)
+  for (const [i, row] of (results()?.results || []).entries()) {
+    for (const issue of [...(row.errors || []), ...(row.warnings || [])])
+      add(diagnosticTarget(tree(), issue).id, 'Example ' + (i + 1) + ' · ' + (issue.message || issue.type))
+  }
+  return map
+})
 export const editImpact = createMemo(() => {
   const prior = priorCheck()
   const rows: Verdict[] | undefined = results()?.results
@@ -243,7 +282,7 @@ export function validation() {
             fhirVersion,
             profiles: work.profiles
               .filter((p) => !work.dependencies?.[p.url]?.core)
-              .map((p) => ordered(p, work.profiles, core)),
+              .map((p) => p === sd() ? active() : ordered(p, work.profiles, core)),
             url,
             terminology: work.terminology.filter((r) => r.resourceType !== 'ConceptMap'),
             txServer,

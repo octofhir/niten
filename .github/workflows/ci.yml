@@ -60,6 +60,8 @@ jobs:
           python tests/folder.py
           python tests/persistence.py
           python tests/explorer.py
+          python tests/explorer_filters.py
+          python tests/large_output.py
           python tests/impact.py
           python tests/comparison.py
           python tests/import_race.py

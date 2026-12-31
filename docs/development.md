@@ -74,6 +74,8 @@ python3 tests/editor.py
 python3 tests/fsh_review.py
 python3 tests/folder.py
 python3 tests/explorer.py
+python3 tests/explorer_filters.py
+python3 tests/large_output.py
 python3 tests/impact.py
 python3 tests/comparison.py
 python3 tests/import_race.py
@@ -91,3 +93,11 @@ python3 tests/terminology.py
 ```
 
 The [standalone smoke test](../tests/standalone.py) copies the executable to a temporary directory and checks startup and recovery. Other browser suites use [BrowserServer](../tests/browser_server.py), which starts `NITEN_BINARY` or `engine/target/debug/niten` with a disposable database under `.evidence`. For an optional online registry check, run `NITEN_REGISTRY=1 python3 tests/install.py`. With `hl7.fhir.us.core#7.0.0` installed in your usual home directory, run `NITEN_US_CORE=1 python3 tests/packages.py`.
+
+## Measure large profiles
+
+Run `python3 tests/large_profiles.py` with `NITEN_BINARY` pointing to an optimized standalone build. The script uses isolated SQLite databases and R4 Questionnaire and ExplanationOfBenefit profiles with 96 slices and 385 differential elements each. Set `NITEN_US_CORE=1` to include a Patient derived from a locally installed `hl7.fhir.us.core#7.0.0`.
+
+Compare builds on the same machine and browser. Each JSON record reports the initial load and medians for five trials after a warm-up. Search, selection, Must Support edits and broad search include the frame after the DOM change. The checked time includes debounce and requests. Clone, serialization and browser storage timings cover the synchronous edit. The rows field counts mounted elements, including context. Timing varies with load and refresh rate. CI checks reachability and bounded rendering instead of imposing a millisecond limit.
+
+The tree and Changes render a moving window above 120 rows. Previews over 350 lines or 50,000 UTF-16 code units use one selectable text node plus visible line numbers. The [output test](../tests/large_output.py) compares the full JSON preview with the download.

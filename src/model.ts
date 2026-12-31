@@ -160,13 +160,28 @@ export function expireSnapshots(before: SD, edited: SD, profiles: SD[], pins: SD
   return true
 }
 export const last = (id: string) => id.split('.').pop()!
-export const sliceName = (id: string) => last(id).split(':')[1]
+export const sliceName = (id: string) => {
+  const start = id.indexOf(':', id.lastIndexOf('.') + 1)
+  if (start === -1) return undefined
+  const end = id.indexOf(':', start + 1)
+  return id.slice(start + 1, end === -1 ? undefined : end)
+}
 export const sliceId = (id: string, name: string) => id + (sliceName(id) ? '/' : ':') + name
 export const parent = (id: string) =>
   id.slice(0, Math.max(0, id.lastIndexOf('.'), id.lastIndexOf(':'), id.lastIndexOf('/')))
 export const label = (id: string) => last(id).split(/[:/]/).pop()!
 const fixedKey = /^(fixed|pattern)[A-Z]/
-const depth = (id: string) => id.split(/[.:/]/).length
+// A stable depth pass puts every shared rule before its slices. Compute
+// depth once per path, including for unsorted imported differentials.
+function byDepth(ids: Iterable<string>) {
+  const levels: string[][] = []
+  for (const id of ids) {
+    const depth = id.split(/[.:/]/).length
+    if (!levels[depth]) levels[depth] = []
+    levels[depth].push(id)
+  }
+  return levels
+}
 const typeName = (type: Element) => {
   if (!type.code?.startsWith('http://hl7.org/fhirpath/System.')) return type.code
   return type.extension?.find((e) => e.url === HL7 + 'structuredefinition-fhir-type')?.valueUrl ?? type.code
@@ -198,6 +213,7 @@ export function model(sd: SD, profiles: SD[], core: any, open: string[], fullSna
   const inherited = new Map<string, Element>()
   const local = new Map(entries(sd).map((e) => [e.id as string, e]))
   const children = new Map<string, string[]>()
+  const slices = new Map<string, string[]>()
   const unavailable = new Set<string>()
   const layers = new Map<string, Element[]>()
   const origins = new Map<string, string>()
@@ -222,9 +238,13 @@ export function model(sd: SD, profiles: SD[], core: any, open: string[], fullSna
     if (elements.has(id)) return
     if (source) origins.set(id, source)
     const pid = parent(id)
+    const name = sliceName(id)
     if (id !== sd.type) {
-      if (!children.has(pid)) children.set(pid, [])
-      children.get(pid)!.push(id)
+      // Only fields project onto a slice. Keep sibling slices separate
+      // during expansion so a large ordered group is never scanned per slice.
+      const group = name ? slices : children
+      if (!group.has(pid)) group.set(pid, [])
+      group.get(pid)!.push(id)
     }
     let effective: Element = { ...base, id, path: pathOf(id) }
     if (!fullSnapshot && base.type?.some((t) => typeName(t) !== t.code)) {
@@ -234,7 +254,7 @@ export function model(sd: SD, profiles: SD[], core: any, open: string[], fullSna
       if (local.get(id) === delta) inherited.set(id, effective)
       effective = overlay(effective, delta)
     }
-    if (sliceName(id) && !effective.sliceName) effective.sliceName = sliceName(id)
+    if (name && !effective.sliceName) effective.sliceName = name
     elements.set(id, effective)
   }
   for (const e of core[sd.type].elements) add(e.id, e)
@@ -308,7 +328,7 @@ export function model(sd: SD, profiles: SD[], core: any, open: string[], fullSna
 
   // A child can depend on an unsliced sibling's restrictions. Materialise
   // general paths first and expand recursive contentReference only on demand.
-  for (const id of [...layers.keys()].sort((a, b) => depth(a) - depth(b))) ensure(id)
+  for (const level of byDepth(layers.keys())) level?.forEach(ensure)
   if (fullSnapshot) {
     // Copy all inline backbone descendants into a slice, even when the
     // differential constrains none of them. Never unfold recursive references.
@@ -317,18 +337,20 @@ export function model(sd: SD, profiles: SD[], core: any, open: string[], fullSna
       if (!e?.contentReference && e?.type?.[0]?.code === 'BackboneElement') expand(id)
     }
   }
-  for (const id of [...open].sort((a, b) => depth(a) - depth(b))) {
-    if (elements.has(id)) expand(id)
+  for (const level of byDepth(open)) {
+    if (level) for (const id of level) if (elements.has(id)) expand(id)
   }
 
+  // Fields precede all slices. Preserve declaration order within each group.
+  for (const [id, group] of slices) {
+    const fields = children.get(id)
+    children.set(id, fields ? fields.concat(group) : group)
+  }
   const ids: string[] = []
   function walk(id: string) {
     ids.push(id)
     const fields = children.get(id)
     if (!fields) return
-    // Apply constraints shared by every repetition before declaring its
-    // slices. Stable ordering preserves the order of an ordered slice group.
-    fields.sort((a, b) => Number(!!sliceName(a)) - Number(!!sliceName(b)))
     for (const k of fields) walk(k)
   }
   walk(sd.type)
@@ -343,11 +365,14 @@ export function model(sd: SD, profiles: SD[], core: any, open: string[], fullSna
       (origins.has(id) && children.get(origins.get(id)!)?.length)
     )
   }
-  return { ids, elements, base, children, local, canExpand, chain, unavailable, profiles }
+  return { ids, elements, base, children, local, canExpand, chain, unavailable, profiles, expanded }
 }
 export function ordered(sd: SD, profiles: SD[], core: any) {
-  const m = model(sd, profiles, core, [])
-  const rank = new Map(m.ids.map((id, i) => [id, i]))
+  return orderByTree(sd, model(sd, profiles, core, []))
+}
+export function orderByTree(sd: SD, m: ReturnType<typeof model>) {
+  const rank = new Map<string, number>()
+  for (const id of m.ids) if (m.local.has(id)) rank.set(id, rank.size)
   const sorted = [...entries(sd)]
     .sort((a, b) => (rank.get(a.id) ?? 1e6) - (rank.get(b.id) ?? 1e6))
     .map((e) => (sliceName(e.id) && !e.sliceName ? { ...e, sliceName: sliceName(e.id) } : e))
@@ -383,6 +408,7 @@ export function problems(sd: SD, m: ReturnType<typeof model>) {
     report(sd.type, 'Parent profile has a different resource type.')
   const checked = new Set<string>()
   const groups = new Set<string>()
+  const inheritedClosed = new Map<string, boolean>()
   for (const e of entries(sd)) {
     const id = e.id,
       b = m.base(id),
@@ -476,8 +502,9 @@ export function problems(sd: SD, m: ReturnType<typeof model>) {
       const pid = parent(id)
       groups.add(pid)
       if (!m.elements.get(pid)?.slicing) issue('Missing slicing definition.')
-      const inheritedGroup = m.chain.slice(0, -1).some((p) => rule(p, pid)?.slicing?.rules === 'closed')
-      if (!b.sliceName && inheritedGroup) issue('Cannot add a slice to a closed inherited group.')
+      if (!inheritedClosed.has(pid))
+        inheritedClosed.set(pid, m.chain.slice(0, -1).some((p) => rule(p, pid)?.slicing?.rules === 'closed'))
+      if (!b.sliceName && inheritedClosed.get(pid)) issue('Cannot add a slice to a closed inherited group.')
     }
     for (let k = parent(id); k; k = parent(k)) if (m.elements.get(k)?.slicing) groups.add(k)
   }

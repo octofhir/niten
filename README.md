@@ -40,6 +40,10 @@ Keep the terminal open and press **Ctrl+C** to stop. [Startup options](docs/star
 
 This comparison uses the previous completed local check. After two saves, open **Saved in SQLite → Compare revisions** to [review effective rules, parent edits and example results](docs/comparison.md) with FHIR Diff. [Scope and navigation shortcuts](docs/authoring.md#review-a-rule-change)
 
+### Find a rule in a large profile
+
+Press **/** and paste an element ID, an FSH path such as `identifier[mrn].system` or an example path such as `Patient.identifier[0].use`. In **Filters**, combine **Inherited** with **Must Support** to review what the parent requires you to support. Use the arrows beside the match count to move through results. **Clear all** reveals the selected element in the full tree. [Search, filters and navigation](docs/authoring.md#find-an-element)
+
 ## Open an existing guide
 
 Choose **Open IG folder** in the workspace menu or the folder icon in Explorer. Select the folder containing `sushi-config.yaml`. You can also start with `./niten --project "/path/to/guide"`.

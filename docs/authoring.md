@@ -1,8 +1,27 @@
 # Authoring rules in Niten
 
-## Review a rule change
+## Find an element
 
-Press **/** to search names, paths and short descriptions. Search includes one level of fields beyond the current tree, even under collapsed datatypes. Expand a branch to search deeper. **Enter** opens the best match and **Escape** clears the query. In the tree, use **Up** and **Down** to move focus, **Right** to expand or enter a branch and **Left** to collapse or move to its parent. **Home** and **End** jump to the first and last visible rows.
+Press **/** or click **Find element**. Search by name, short description or path. With several words, every word must appear in the path or description. A general search looks one layer beyond the loaded tree. Expand a branch to look deeper, or paste the full path to open that branch directly.
+
+| If you have | Try |
+| --- | --- |
+| A slice from the differential | `Patient.identifier:mrn.system` |
+| A rule in FSH | `identifier[mrn].system` or `telecom[work][desk].value` |
+| A location in an example | `Patient.identifier[0].use` opens the common rule. A repetition number alone cannot identify a slice. |
+| A recursive questionnaire | `Questionnaire.item.item.item.linkId` |
+
+Select **Slices** to review only named slices. **Filters** combines all selected conditions. For example, select **Overrides** and **Inherited** together to find rules specified in both the current profile and a parent. Open **Rules → Rule sources** to see which profile supplied each restriction. **Required** means a minimum of at least one. **Must Support** is a separate flag. **Bindings** finds elements with a terminology binding.
+
+After validation, select **Issues** to find rule problems and example errors or warnings that Niten can link to an element. Click the warning icon to see the finding in **Checks**. Check that panel for messages without a known location too.
+
+Dimmed parents show where a result belongs. Only matches count. Use the arrows beside the count to review matches without leaving the filtered list. **Enter** in the search box opens the best match and clears the text. **Escape** clears the text first, then the filters. **Clear all** shows the selected element in the full tree.
+
+Select any parent in the path above the rule. Use the back and forward arrows there to revisit elements in this profile. **Copy element ID** includes all slice names. In the tree, use **Up** and **Down** to move focus, **Right** to expand or enter a branch and **Left** to collapse or move to its parent. **Page Up**, **Page Down**, **Home** and **End** work in both the tree and **Changes**.
+
+Long previews show plain text with line numbers. You can still search the preview with the browser, select the entire file or download it.
+
+## Review a rule change
 
 Open **Checks** and wait for a local result before editing a rule. After the edit, **New failure**, **Already failing** and **Now passes** compare pass/fail status for the same example. An already failing example can have additional errors. The separate base result always refers to the immediate parent.
 

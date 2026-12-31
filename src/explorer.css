@@ -1,0 +1,244 @@
+.element-tools {
+  height: 39px;
+  padding-right: 9px;
+}
+.element-tools .filter-toggle {
+  gap: 5px;
+  padding: 4px 6px;
+  font-size: 12px;
+}
+.filter-toggle.enabled,
+.filter-toggle[aria-expanded='true'] {
+  background: #332e49;
+  color: #c7b8ff;
+}
+.filter-toggle b {
+  font-weight: 600;
+  font-size: 11px;
+}
+.filter-options {
+  position: absolute;
+  z-index: 5;
+  width: min(270px, calc(100vw - 24px));
+  left: 11px;
+  margin-top: 4px;
+  padding: 6px;
+  border: 1px solid #424450;
+  background: #20212b;
+  border-radius: 10px;
+  box-shadow: 0 14px 40px #0b0b129c;
+  max-height: min(440px, calc(76% - 90px));
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.filter-options > div,
+.filter-options > button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  justify-content: space-between;
+  padding: 6px 9px;
+  gap: 9px;
+  font-size: 12px;
+}
+.filter-options > div {
+  padding-top: 0;
+  color: var(--sub);
+}
+.filter-options span {
+  flex: 1;
+  text-align: left;
+  color: var(--text);
+  font-size: 13px;
+}
+.filter-options small {
+  display: block;
+  color: var(--sub);
+  font-size: 11px;
+  font-weight: normal;
+}
+.filter-options button[aria-pressed='true'] {
+  color: #c9bcff;
+  background: #302b45;
+}
+.filter-options > .border {
+  justify-content: center;
+  margin-top: 6px;
+}
+aside .finder {
+  margin-bottom: 7px;
+}
+.quick-filters,
+.result-nav {
+  display: flex;
+  align-items: center;
+  margin: 0 12px 8px;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.quick-filters {
+  flex-wrap: wrap;
+  column-gap: 4px;
+  max-height: 80px;
+  overflow: auto;
+}
+.quick-filters button {
+  padding: 3px 5px;
+  font-size: 11px;
+  border: 1px solid #363847;
+  border-radius: 6px;
+  gap: 4px;
+  color: #c7c9da;
+}
+.quick-filters button b {
+  font-weight: 500;
+  color: var(--violet);
+  font-variant-numeric: tabular-nums;
+}
+.quick-filters .quick-support b {
+  color: #f4bc73;
+}
+.quick-filters button[aria-pressed='true'] {
+  background: #302b49;
+  border-color: #594c84;
+  color: #d4c6ff;
+}
+.result-nav {
+  font-size: 11px;
+  margin-bottom: 4px;
+  color: #b8bbcb;
+  font-variant-numeric: tabular-nums;
+}
+.result-count {
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+.result-nav button {
+  flex-shrink: 0;
+  padding: 3px;
+}
+.result-nav .link {
+  font-size: 11px;
+}
+aside .tree {
+  padding-top: 0;
+  overflow-anchor: none;
+  scrollbar-gutter: stable;
+}
+.tree .context-row:not(.selected) .treeitem {
+  color: #9196ad;
+}
+.tree .context-row:not(.selected) .treeitem > :not(.ellipsis) {
+  opacity: 0.65;
+}
+.tree .ellipsis {
+  display: block;
+  text-align: left;
+  white-space: nowrap;
+}
+.tree .treeitem .inherited-dot {
+  border: 1px solid #83beed;
+  width: 6px;
+  height: 6px;
+}
+.tree .row:focus-within:not(.selected) {
+  background: #242632;
+}
+.tree .finding {
+  color: #f4bc73;
+  padding: 3px 0 3px 4px;
+}
+.tree .finding svg {
+  stroke-width: 2px;
+}
+.tree .no-elements {
+  text-align: center;
+  color: var(--sub);
+  padding: 22px 12px;
+  font-size: 12px;
+}
+.tree .no-elements p {
+  margin: 4px 0 14px;
+  font-size: 12px;
+}
+.inspector .breadcrumb {
+  gap: 3px;
+  overflow: hidden;
+  padding: 0 15px;
+}
+.element-trail {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0 4px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.element-trail > * {
+  flex-shrink: 0;
+}
+.element-trail .crumb-slice {
+  color: #f4bc73;
+}
+.element-trail [aria-current] {
+  user-select: all;
+}
+.inspector .heading h1 {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.inspector .heading .range,
+.inspector .heading .override {
+  flex-shrink: 0;
+}
+@media (max-width: 945px) {
+  .inspector .breadcrumb {
+    padding: 0 8px;
+  }
+  .quick-filters {
+    margin: 0 8px 7px;
+  }
+  .element-tools {
+    padding-right: 5px;
+  }
+}
+@media (max-height: 670px) {
+  .filter-options {
+    top: 6px;
+    max-height: calc(100% - 12px);
+    margin: 0;
+  }
+  aside .files {
+    max-height: 16%;
+  }
+}
+aside .file .file-name,
+aside .file small {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+aside .file small {
+  flex-shrink: 2;
+  max-width: 40%;
+}
+.element-trail .crumb-profile span {
+  white-space: nowrap;
+  max-width: 17ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: inherit;
+}
+.element-trail {
+  mask-image: linear-gradient(to right, transparent, black 6px);
+  padding-left: 5px;
+}
+@media (max-width: 500px) {
+  .element-trail .crumb-profile span {
+    display: none;
+  }
+}

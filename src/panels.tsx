@@ -1,3 +1,5 @@
+import { ElementTrail } from './elementTrail'
+import { diagnosticTarget } from './explorer'
 import { release } from './activeRelease'
 import { createMemo, createEffect, createSignal, For, Show } from 'solid-js'
 import { I } from './icons'
@@ -36,6 +38,7 @@ import {
 } from './state'
 import { label, last, parent, entries, HL7 } from './model'
 import { editInvariant } from './author'
+import { Changes, LargeOutput, outputSize } from './largeOutput'
 const card = (e: any) => (e?.min ?? 0) + '..' + (e?.max ?? '*')
 const typeNames = (e: any) => (e?.type || []).map((t) => t.code)
 const textFor = (f: string) =>
@@ -128,7 +131,9 @@ export function Preview() {
       }
     }
   )
-  const output = () => (format() === 'FSH' ? preview() || '// Preparing FSH…' : textFor(format()))
+  const output = createMemo(() => (format() === 'FSH' ? preview() || '// Preparing FSH…' : textFor(format())))
+  const size = createMemo(() => outputSize(output()))
+  const position = { identity: '', top: 0, left: 0 }
   return (
     <section class="previewInside">
       <div class="panelhead">
@@ -147,7 +152,7 @@ export function Preview() {
           onClick={async () => {
             try {
               if (format() === 'FSH') return show('Copy FSH')
-              await navigator.clipboard.writeText(textFor(format()))
+              await navigator.clipboard.writeText(output())
               toast('Copied ' + format())
             } catch {
               toast('Clipboard unavailable')
@@ -184,11 +189,23 @@ export function Preview() {
           </button>
         </Show>
       </div>
-      <div class="scroll listing">
-        <Code text={output()} />
-      </div>
+      <Show
+        when={size().large}
+        fallback={
+          <div class="scroll listing">
+            <Code text={output()} />
+          </div>
+        }
+      >
+        <LargeOutput
+          text={output()}
+          count={size().count}
+          identity={format() + ' ' + sd().url}
+          position={position}
+        />
+      </Show>
       <div class="codefoot">
-        <span>{output().trim().split('\n').length} lines</span>
+        <span>{size().count} lines</span>
         <span>UTF-8</span>
         <span class="spacer" />
         {format() === 'FSH'
@@ -580,18 +597,7 @@ export function Inspector() {
       : ['Rules', 'Binding', 'Slicing', 'Extensions', 'Invariants']
   return (
     <section class="inspector">
-      <div class="breadcrumb">
-        <button onClick={() => choose(sd().type)}>
-          <I n="Box" s={14} />
-          {sd().name}
-        </button>
-        <I n="ChevronRight" s={13} />
-        <button onClick={() => choose(sd().type)}>{sd().type}</button>
-        <Show when={!root()}>
-          <I n="ChevronRight" s={13} />
-          <span>{key().slice(sd().type.length + 1)}</span>
-        </Show>
-      </div>
+      <ElementTrail />
       <div class="intro">
         <div class="heading">
           <span class="bigicon">
@@ -645,32 +651,9 @@ function desc(e: any) {
     .join('  ·  ')
 }
 function Diagnostic(props: { issue: any; warning?: boolean }) {
-  const path = () => props.issue.path?.join('.') || ''
-  // FS1011 points at the containing object because the field doesn't exist.
-  // Prefer the missing field only if the current model confirms the rule.
-  const missingPath = () => {
-    if (props.issue.type !== 'FS1011') return ''
-    const name = /^Required element '([a-zA-Z0-9]+(?:\[x\])?)' is missing$/.exec(props.issue.message)?.[1]
-    if (!name) return ''
-    const full = path() + '.' + name
-    return tree().elements.get(full.replace(/\[\d+\]/g, ''))?.min > 0 ? full : ''
-  }
-  const target = () => {
-    const constraint = props.issue['constraint-key']
-    const normalized = (missingPath() || path()).replace(/\[\d+\]/g, '')
-    const matches =
-      constraint && entries(active()).filter((e) => e.constraint?.some((c) => c.key === constraint))
-    if (matches?.length === 1) return matches[0].id
-    if (tree().elements.has(normalized)) return normalized
-    for (const [id, el] of tree().elements) {
-      if (
-        id.endsWith('[x]') &&
-        el.type?.some((t) => id.slice(0, -3) + t.code[0]?.toUpperCase() + t.code.slice(1) === normalized)
-      )
-        return id
-    }
-    return ''
-  }
+  const location = createMemo(() => diagnosticTarget(tree(), props.issue))
+  const path = () => location().path
+  const target = () => location().id
   function reveal() {
     const id = target()
     choose(id)
@@ -681,8 +664,8 @@ function Diagnostic(props: { issue: any; warning?: boolean }) {
   return (
     <div class={props.warning ? 'gold' : 'errorline'}>
       <Show when={target()} fallback={path()}>
-        <button class="diagnostic-path" title={'Go to ' + target()} onClick={reveal}>
-          {missingPath() || path() || target()}
+        <button class="diagnostic-path" data-issue={target()} title={'Go to ' + target()} onClick={reveal}>
+          {path() || target()}
         </button>
       </Show>{' '}
       {props.issue.message || props.issue.type}
@@ -715,94 +698,81 @@ export function Bottom() {
           <I n="X" s={14} />
         </button>
       </nav>
-      <div class="scroll">
-        <Show when={bottom() === 'Changes'}>
-          <For
-            each={entries(active())}
-            keyed={(e) => e.id}
-            fallback={<p class="empty">This profile inherits all rules.</p>}
-          >
-            {(e) => (
-              <button class="diff" onClick={() => choose(e().id)}>
-                <I n="SquarePen" s={13} />
-                <code>{e().id}</code>
-                <span>{desc(e())}</span>
-              </button>
-            )}
-          </For>
-        </Show>
-        <Show when={bottom() === 'Checks'}>
-          <For each={issues()}>
-            {(x) => (
-              <button class="lineitem pink" onClick={() => choose(x.id)}>
-                {x.id} · {x.message}
-              </button>
-            )}
-          </For>
-          <Show when={sd().type === 'Extension'}>
-            <div class="note">Check attached extensions using examples on the containing profile.</div>
-          </Show>
-          <div class="note">
-            {results()?.error ||
-              (!results()
-                ? 'Running Rust validator…'
-                : release + ' structure · FHIRPath · Required bindings')}
-          </div>
-          <button class="link" onClick={() => show('Terminology')}>
-            {txServer() ? 'Local + ' + txServer() : 'Local terminology'}
-          </button>
-          <For each={results()?.results || []}>
-            {(r, i) => (
-              <div class="test">
-                <span class={!r.valid ? 'pink' : r.incomplete || r.warnings?.length ? 'gold' : 'green'}>
-                  {!r.valid
-                    ? '× Failed'
-                    : r.incomplete
-                    ? 'Incomplete'
-                    : r.warnings?.length
-                    ? 'With warnings'
-                    : '✓ Passed'}
-                </span>{' '}
-                Example {i() + 1}{' '}
-                <Show when={editImpact()[i()]}>
-                  <small
-                    title="Compared with the same example before the last rule edit"
-                    class={r.valid ? 'green' : editImpact()[i()] === 'New failure' ? 'pink' : 'muted'}
-                  >
-                    · {editImpact()[i()]}{' '}
+      <Show when={bottom() !== 'Changes'} fallback={<Changes describe={desc} />}>
+        <div class="scroll">
+          <Show when={bottom() === 'Checks'}>
+            <For each={issues()}>
+              {(x) => (
+                <button class="lineitem pink" data-issue={x.id} onClick={() => choose(x.id)}>
+                  {x.id} · {x.message}
+                </button>
+              )}
+            </For>
+            <Show when={sd().type === 'Extension'}>
+              <div class="note">Check attached extensions using examples on the containing profile.</div>
+            </Show>
+            <div class="note">
+              {results()?.error ||
+                (!results()
+                  ? 'Running Rust validator…'
+                  : release + ' structure · FHIRPath · Required bindings')}
+            </div>
+            <button class="link" onClick={() => show('Terminology')}>
+              {txServer() ? 'Local + ' + txServer() : 'Local terminology'}
+            </button>
+            <For each={results()?.results || []}>
+              {(r, i) => (
+                <div class="test">
+                  <span class={!r.valid ? 'pink' : r.incomplete || r.warnings?.length ? 'gold' : 'green'}>
+                    {!r.valid
+                      ? '× Failed'
+                      : r.incomplete
+                      ? 'Incomplete'
+                      : r.warnings?.length
+                      ? 'With warnings'
+                      : '✓ Passed'}
+                  </span>{' '}
+                  Example {i() + 1}{' '}
+                  <Show when={editImpact()[i()]}>
+                    <small
+                      title="Compared with the same example before the last rule edit"
+                      class={r.valid ? 'green' : editImpact()[i()] === 'New failure' ? 'pink' : 'muted'}
+                    >
+                      · {editImpact()[i()]}{' '}
+                    </small>
+                  </Show>
+                  <small>
+                    {results()?.baseValidity?.[i()] == null
+                      ? ''
+                      : results().baseValidity[i()]
+                      ? r.incomplete
+                        ? '· base passed'
+                        : r.valid
+                        ? '· also passes base'
+                        : '· passes base, fails profile'
+                      : '· fails base'}
                   </small>
-                </Show>
-                <small>
-                  {results()?.baseValidity?.[i()] == null
-                    ? ''
-                    : results().baseValidity[i()]
-                    ? r.incomplete
-                      ? '· base passed'
-                      : r.valid
-                      ? '· also passes base'
-                      : '· passes base, fails profile'
-                    : '· fails base'}
-                </small>
-                <For each={r.warnings || []}>{(w) => <Diagnostic issue={w} warning />}</For>
-                <For each={r.errors}>{(err) => <Diagnostic issue={err} />}</For>
-              </div>
-            )}
-          </For>
-        </Show>
-        <Show when={bottom() === 'Examples'}>
-          <button class="link" onClick={() => show('Edit examples')}>
-            <I n="SquarePen" s={15} />
-            Edit JSON examples
-          </button>
-          <For each={samples()}>
-            {(s, i) => (
-              <div class="test">
-                <small>Example {i() + 1}</small> <code>{JSON.stringify(s)}</code>
-              </div>
-            )}
-          </For>
-        </Show>
-      </div>
+                  <For each={r.warnings || []}>{(w) => <Diagnostic issue={w} warning />}</For>
+                  <For each={r.errors}>{(err) => <Diagnostic issue={err} />}</For>
+                </div>
+              )}
+            </For>
+          </Show>
+          <Show when={bottom() === 'Examples'}>
+            <button class="link" onClick={() => show('Edit examples')}>
+              <I n="SquarePen" s={15} />
+              Edit JSON examples
+            </button>
+            <For each={samples()}>
+              {(s, i) => (
+                <div class="test">
+                  <small>Example {i() + 1}</small> <code>{JSON.stringify(s)}</code>
+                </div>
+              )}
+            </For>
+          </Show>
+        </div>
+      </Show>
     </section>
   )
 }
