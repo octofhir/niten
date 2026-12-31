@@ -41,7 +41,7 @@ Keep a local profile first in `profiles`. Include the parent StructureDefinition
 
 `list` and `inspect` mark imported definitions with `readOnly: true` and include their package metadata. Both preview and apply reject direct changes with `read_only`. Edit a local child to narrow inherited rules. Only package definitions may use names outside the editor's local naming convention.
 
-Set `core` to true only for a constraint already supplied by the selected release's built-in package. Those definitions participate in editor inheritance and the worker resolves them from its own catalogue. Set `core` to false for implementation guide profiles so the validation worker receives their definitions. The CLI uses the supplied data and never fetches packages. FSH exports reference external definitions by canonical URL.
+Set `core` to true only for a constraint already supplied by the selected release's built-in package. Those definitions participate in editor inheritance and the worker resolves them from its own catalogue. Set `core` to false for implementation guide profiles so the validation worker receives their definitions. The CLI never downloads packages. Snapshot generation and guide verification can read locally installed packages. FSH exports reference external definitions by canonical URL.
 
 ## Preview an edit
 
@@ -284,9 +284,13 @@ jq '{workspace: ., guide: {packageId: "org.example.readings", version: "0.1.0", 
   ./niten package | jq -e '.ok == true'
 ```
 
-Inspect `ok`, `artifacts` and `checks` for a dry run. A check reports the selected verdicts and counts without returning example bodies. Malformed input and snapshot errors fail the call. Change the format to `tgz` or `html` to build. Niten validates the selection again and rejects failures, incomplete checks and duplicate resource identities. Up to 250 examples across profiles can be selected, subject to workspace and worker limits.
+Inspect `ok`, `artifacts` and `checks` for a dry run. The example above deliberately leaves the ValueSet out, so the draft can be built while `verification.complete` is false. A check reports the selected verdicts and counts without returning example bodies. Malformed input and snapshot errors fail the call. Change the format to `tgz` or `html` to build. Niten validates the selection again and rejects failures, incomplete checks and duplicate resource identities. Up to 250 examples across profiles can be selected, subject to workspace and worker limits.
 
-`terminologyWarnings` reports local references omitted from the export or pinned to a different version. Each warning identifies the source, resource type, canonical URL and reason (`omitted` or `version-mismatch`). A warning alone leaves `ok` true. Check the declared dependencies before distributing the guide.
+`terminologyWarnings` reports local references omitted from the export or pinned to a different version. Each warning identifies the source, resource type, canonical URL and reason (`omitted` or `version-mismatch`). A warning alone leaves `ok` true. For `check` and `tgz`, inspect the independent `verification` object. Niten reopens the archive and loads only resources from the embedded release or exact manifest dependencies available locally. It reads the matching IG resource to fill in `dependsOn` when possible. Package names and versions alone cannot establish a guide URL.
+
+- `verification.issues` gives source paths for unresolved references, missing guide URLs and version mismatches. Up to 200 unresolved resource references are reported. External lookups stop at 1,024 keys or 32 MiB of definitions, with a finding on overflow.
+- `verification.checks` contains archive verdicts for the same selections, keyed by profile URL and original index. An invalid replay blocks the archive. A missing dependency or incomplete replay can leave `ok` true for a draft. Require both `ok` and `verification.complete` for a complete offline check and review warnings separately.
+- Compare `verification.sha256` from the check with `sha256` from the download. Changes to installed packages can affect guide references and validation. The [Publisher integration](publisher.md) is a separate test.
 
 ## Look up a code
 

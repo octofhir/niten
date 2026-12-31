@@ -43,6 +43,7 @@ jobs:
           HOME: ${{ runner.temp }}/niten-home
           NITEN_SUSHI_TEST: '1'
         run: |
+          python tests/test_publisher.py
           python scripts/cache-fhir-core.py "$RUNNER_TEMP/fhir-archives"
           npm test
       - name: Test authoring and recovery in an isolated browser

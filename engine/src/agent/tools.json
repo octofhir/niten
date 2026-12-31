@@ -39,7 +39,7 @@
     ]
   },
   "package": {
-    "description": "Build an offline IG archive with snapshots and explicitly selected terminology. Use workspace.guide or pass guide. Use check for a dry run with resource counts and example verdicts. Use [[page:slug]] or [[resource:canonical]] in page bodies. site (static ZIP), tgz and html return contentBase64 and sha256.",
+    "description": "Build an offline IG archive with snapshots and explicitly selected terminology. Use workspace.guide or pass guide. Use check to reopen the archive with declared local packages. Inspect ok for export and verification.complete for unresolved references or incomplete example replay. Use [[page:slug]] or [[resource:canonical]] in page bodies. site (static ZIP), tgz and html return contentBase64 and sha256.",
     "properties": {
       "guide": null,
       "examples": {

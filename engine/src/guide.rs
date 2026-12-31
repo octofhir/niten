@@ -13,10 +13,13 @@ macro_rules! matches_re {
         RE.is_match($text)
     }};
 }
+mod archive;
 mod pages;
+mod references;
 mod render;
 mod terminology;
 mod validate;
+mod verify;
 
 pub(crate) use validate::workspace as validate_workspace;
 
@@ -73,7 +76,7 @@ fn examples(w: &Value, selection: Option<&Value>, fhir: &str) -> Result<Vec<Exam
     }
     let mut examples = Vec::new();
     let mut ids = HashSet::new();
-    let mut groups: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+
     for item in list(selection) {
         let (Some(url), Some(index), Some(2)) = (
             item["url"].as_str(),
@@ -105,7 +108,7 @@ fn examples(w: &Value, selection: Option<&Value>, fhir: &str) -> Result<Vec<Exam
         if !ids.insert(format!("{}/{id}", text(&profile["type"])).to_ascii_lowercase()) {
             return Err("Duplicate example resource ID. Give each example a unique ID.".into());
         }
-        groups.entry(url).or_default().push(examples.len());
+
         examples.push(Example {
             resource,
             check: json!({"url":url,"index":index,"name":profile["name"]}),
@@ -129,6 +132,23 @@ fn examples(w: &Value, selection: Option<&Value>, fhir: &str) -> Result<Vec<Exam
         .iter()
         .filter(|t| t["resourceType"] != "ConceptMap")
         .collect();
+    let refs: Vec<_> = profiles.iter().collect();
+    validate_examples(&mut examples, &refs, &terms)?;
+    Ok(examples)
+}
+
+fn validate_examples(
+    examples: &mut [Example],
+    profiles: &[&Value],
+    terms: &[&Value],
+) -> Result<(), String> {
+    let mut groups: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+    for (i, example) in examples.iter().enumerate() {
+        groups
+            .entry(text(&example.check["url"]).to_owned())
+            .or_default()
+            .push(i);
+    }
     let deadline = std::time::Instant::now() + crate::desktop::PROJECT_TIMEOUT;
     for (url, group) in groups {
         let samples: Vec<_> = group.iter().map(|&i| &examples[i].resource).collect();
@@ -163,9 +183,45 @@ fn examples(w: &Value, selection: Option<&Value>, fhir: &str) -> Result<Vec<Exam
             check["status"] = json!(status);
             check["errors"] = json!(errors.len());
             check["warnings"] = json!(warnings);
+            // Never copy diagnostics containing example values into a guide report.
+            if let Some(issue) = errors.first().or_else(|| list(&row["warnings"]).first()) {
+                let path = list(&issue["path"])
+                    .iter()
+                    .map(text)
+                    .collect::<Vec<_>>()
+                    .join(".");
+                let key = text(&issue["constraint-key"]);
+                for profile in profiles {
+                    if profile["url"] != url {
+                        continue;
+                    }
+                    for element in list(&profile["differential"]["element"]) {
+                        if element["path"] != path && element["id"] != path {
+                            continue;
+                        }
+                        check["path"] = element["id"].clone();
+                        if let Some(rule) = list(&element["constraint"])
+                            .iter()
+                            .find(|rule| !key.is_empty() && rule["key"] == key)
+                        {
+                            if let Some(human) = rule["human"].as_str() {
+                                check["reason"] = json!(human);
+                            }
+                            check["section"] = json!("Invariants");
+                        } else if issue["type"] == "FS1012"
+                            && element["binding"]["strength"] == "required"
+                        {
+                            check["section"] = json!("Binding");
+                            check["reason"] =
+                                json!("The code must belong to the required ValueSet.");
+                        }
+                        break;
+                    }
+                }
+            }
         }
     }
-    Ok(examples)
+    Ok(())
 }
 
 #[derive(Default)]
@@ -308,6 +364,13 @@ pub fn export(input: &Value) -> Result<Value, String> {
         ig["publisher"] = g["publisher"].clone();
         manifest["author"] = g["publisher"].clone();
     }
+    let packages = crate::packages::GuidePackages::open(fhir, &dependencies)?;
+    verify::attach(
+        &mut ig,
+        &packages,
+        &dependencies,
+        &format!("hl7.fhir.r{}.core", &fhir[..1]),
+    );
     pkg.add(ig, &g["version"])?;
     let blocked = samples
         .iter()
@@ -318,7 +381,7 @@ pub fn export(input: &Value) -> Result<Value, String> {
         "resources":pkg.index.len()+samples.len(),"pageCount":chapters.len(),"exampleCount":samples.len(),
         "checks":checks,"revision":revision(w)
     });
-    if format == "check" {
+    if matches!(format, "check" | "tgz") {
         summary["ok"] = json!(blocked.is_none());
         summary["artifacts"] = json!(
             pkg.index
@@ -326,9 +389,10 @@ pub fn export(input: &Value) -> Result<Value, String> {
                 .map(|i| format!("{}/{}", text(&i["resourceType"]), text(&i["id"])))
                 .collect::<Vec<_>>()
         );
-        return Ok(summary);
     }
-    if let Some(block) = blocked {
+    if format != "check"
+        && let Some(block) = blocked
+    {
         let check = &block.check;
         let reason = if check["status"] == "incomplete" {
             "has incomplete validation."
@@ -350,7 +414,24 @@ pub fn export(input: &Value) -> Result<Value, String> {
                 ".index.json".into(),
                 json!({"index-version":1,"files":pkg.index}),
             );
-            crate::packages::pack_files(pkg.files)?
+            let bytes = crate::packages::pack_files(pkg.files)?;
+            summary["verification"] = verify::check(&bytes, &packages, &dependencies, &samples)?;
+            if let Some(failed) = list(&summary["verification"]["checks"])
+                .iter()
+                .find(|r| r["status"] == "failed")
+            {
+                if format != "check" {
+                    return Err(format!(
+                        "Example {} failed validation in the archive. Check its profile and terminology.",
+                        failed["index"].as_u64().unwrap() + 1
+                    ));
+                }
+                summary["ok"] = json!(false);
+            }
+            if format == "check" {
+                return Ok(summary);
+            }
+            bytes
         }
     };
     if bytes.len() > 64 * MIB {

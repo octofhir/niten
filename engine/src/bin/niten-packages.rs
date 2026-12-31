@@ -81,7 +81,7 @@ struct Package {
     manifest: PackageManifest,
     dir: PathBuf,
     index: OnceCell<Option<PackageIndex>>,
-    fallback: [OnceCell<PackageIndex>; 3],
+    fallback: [OnceCell<PackageIndex>; 4],
 }
 
 impl Package {
@@ -119,6 +119,7 @@ impl Package {
         let slot = match kind {
             SD => 0,
             "ValueSet" => 1,
+            "ImplementationGuide" => 3,
             _ => 2,
         };
         self.fallback[slot].get_or_init(|| {
@@ -255,7 +256,9 @@ impl<'a> Catalog<'a> {
         let roots = [
             default_fhir_cache_root(),
             Some(StorageConfig::default().packages_dir),
-            std::env::var_os("NITEN_PACKAGE_CACHE").map(PathBuf::from),
+            std::env::var_os("NITEN_PACKAGE_CACHE")
+                .map(PathBuf::from)
+                .or_else(|| std::env::home_dir().map(|h| h.join(".niten/packages"))),
         ];
         for root in roots.into_iter().flatten() {
             let Ok(entries) = fs::read_dir(root) else {
@@ -717,4 +720,70 @@ pub(crate) fn pack_files(files: BTreeMap<String, Value>) -> Result<Vec<u8>, Stri
         return Err("Compressed package exceeds 32 MiB".into());
     }
     Ok(bytes)
+}
+
+// Limit offline guide verification to exact manifest pins. Never let an
+// unrelated installed package satisfy a missing reference.
+#[cfg(feature = "standalone")]
+pub struct GuidePackages {
+    pinned: BTreeMap<String, Package>,
+}
+
+#[cfg(feature = "standalone")]
+impl GuidePackages {
+    pub fn open(fhir: &str, pins: &Value) -> Result<Self, String> {
+        let catalog = Catalog::open(fhir)?;
+        let pinned = catalog
+            .packages
+            .into_iter()
+            .filter(|((name, version), _)| pins[name] == *version)
+            .map(|((name, _), pkg)| (name, pkg))
+            .collect();
+        Ok(Self { pinned })
+    }
+
+    pub fn installed(&self, name: &str) -> bool {
+        self.pinned.contains_key(name)
+    }
+
+    // The package's canonical base and the ImplementationGuide.url are
+    // different identifiers. Only a unique, matching guide can supply the URL.
+    pub fn guide_url(&self, name: &str) -> Option<String> {
+        let p = self.pinned.get(name)?;
+        let mut guides = p
+            .index("ImplementationGuide")
+            .files
+            .iter()
+            .filter(|(_, e)| e.resource_type.as_deref() == Some("ImplementationGuide"))
+            .filter_map(|(filename, e)| {
+                let r: Value = serde_json::from_slice(&file(&p.dir, filename)?).ok()?;
+                let url = r["url"].as_str()?;
+                (r["resourceType"] == "ImplementationGuide"
+                    && r["packageId"] == name
+                    && r["version"] == p.manifest.version
+                    && e.url.as_deref() == Some(url)
+                    && (url.starts_with("http://") || url.starts_with("https://"))
+                    && !url.contains(['|', '#'])
+                    && !url.chars().any(char::is_whitespace))
+                .then(|| url.to_owned())
+            });
+        let url = guides.next()?;
+        guides.next().is_none().then_some(url)
+    }
+
+    pub fn resolve(&self, kind: &str, canonical: &str) -> Result<Option<Value>, String> {
+        let target = CanonicalWithVersion::parse(canonical);
+        let mut found = None;
+        for pkg in self.pinned.values() {
+            if let Some(resource) = pkg.find(kind, &target)? {
+                if found.as_ref().is_some_and(|r| *r != resource) {
+                    return Err(format!(
+                        "Multiple dependencies supply different copies of {canonical}."
+                    ));
+                }
+                found = Some(resource);
+            }
+        }
+        Ok(found)
+    }
 }

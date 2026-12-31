@@ -168,7 +168,7 @@ Try the archive via **Browse packages → Install package** in a clean cache. Us
 
 ### Save a guide project
 
-Choose **Build IG package** in the workspace menu. Add a description and any additional package dependencies, one per line in the form `hl7.fhir.us.core#7.0.0`. Existing parent pins and the core release are included automatically. Extra declarations affect the package manifest only. Install a package through **Browse packages** to derive profiles from it.
+Choose **Build IG package** in the workspace menu. Add a description and any additional package dependencies, one per line in the form `hl7.fhir.us.core#7.0.0`. Existing parent pins and the core release are included automatically. Niten checks exact pins against installed packages. When an installed package contains one matching ImplementationGuide, Niten also writes its URL and version to `ImplementationGuide.dependsOn`. If the guide cannot be identified, the manifest keeps its pin and the report explains the gap. Install a package through **Browse packages** to derive profiles from it.
 
 **Save settings** records the metadata, exact dependency versions and selected terminology URLs in the workspace. Check for **Saved in SQLite** before closing. These settings follow undo, version history and workspace backups. The guide title becomes the workspace label. Download actions use the current form without changing saved settings.
 
@@ -178,9 +178,17 @@ Choose **Build IG package** in the workspace menu. Add a description and any add
 
 1. Save synthetic examples on a local resource profile. Open **Build IG package** and expand **Review JSON** to inspect the exact source. Niten does not remove identifying information.
 2. Select only the examples you want in this download. The selection starts empty each time you open the dialog and stays out of saved guide settings.
-3. Click **Check package**. Niten rebuilds snapshots and runs selected examples against their local profiles offline. The report lists artifacts, verdicts and diagnostic counts. Editing the form clears the report. Errors or incomplete checks block export. Warnings appear in the report and allow export.
+3. Click **Check package**. Compare **In project** with **In archive**. Niten builds the actual archive, reopens it in memory and replays the selected examples. The replay uses only the archived resources, the built-in FHIR release and resources found in exact packages listed in the manifest. Editing the form clears the report.
 4. Download HTML, a site ZIP or a .tgz. Each download repeats validation. The HTML includes selected examples as JSON. The archive keeps them under `package/example/` with a separate index. Niten adds stable IDs to copies of resources that have none. The originals remain unchanged.
 
-Try this with [DeviceReading](../examples/device-reading.json) in a test workspace. Select all four examples and run the check. The first passes, the second and third fail, and the fourth has a warning. Deselect the two failures and check again. Package checks use local workspace terminology, including resources not selected for distribution. Verify dependencies separately in the target environment.
+### Resolve a missing binding
 
-**Ready with warnings** can also mean that the guide references workspace terminology missing from the download. The check follows local differential bindings and references from selected ValueSets and CodeSystems. It flags omitted resources and version mismatches without automatically redistributing terminology. For DeviceReading, first select the active metrics ValueSet and run the check again to see its CodeSystem dependency. External package contents are not checked.
+Try [DeviceReading](../examples/device-reading.json) in a test workspace. Select Example 1 and leave terminology unchecked. Click **Check package**. This example passes in the project. The archive cannot check `Observation.code` because its required ValueSet is missing.
+
+1. If you have redistribution rights, choose **Include ValueSet**. The check repeats and identifies the CodeSystem used by both the inclusion and exclusion rules.
+2. Choose **Include CodeSystem**. The example now passes in both columns. Alternatively, use **Review dependencies** to declare an installed package supplying the exact resources.
+3. For a rule that needs correction, choose **Save & open rule**. This saves the guide settings, clears temporary example selections and opens the affected profile element. **Exclude** removes one example from the download and rechecks it without changing the project.
+
+An invalid example in either column blocks the archive. Incomplete project validation also blocks export. If the project passes but a dependency or membership check is unavailable from the archive, review the warning before choosing **Download draft .tgz**. A direct download also shows this warning. **Archive contents and dependencies** lists definitions, versions and the archive fingerprint. If the archive or verification changes between review and download, run the check again.
+
+The offline check covers package structure, declared pins, guide links, differential references, supported terminology relationships and selected examples. It cannot certify publication readiness. See the [separate Publisher checks](publisher.md) for a synthetic R4 comparison.

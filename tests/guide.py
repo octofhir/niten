@@ -1,13 +1,15 @@
 """Author, download, inspect and reinstall a guide in a private cache."""
 
+import hashlib
 import json
-import re
 import os
+import re
 import shutil
 import tarfile
 import zipfile
 from pathlib import Path
 from uuid import uuid4
+
 from browser_server import BrowserServer
 from playwright.sync_api import expect, sync_playwright
 
@@ -19,7 +21,7 @@ with sync_playwright() as pw:
     os.environ["NITEN_PACKAGE_CACHE"] = str(home / ".niten/packages")
     server = BrowserServer()
     page = browser.new_page(viewport={"width": 1440, "height": 900})
-    page.set_default_timeout(8000)
+    page.set_default_timeout(15000)
     page.on("pageerror", lambda e: print(str(e)[:300]))
 
     def click(label):
@@ -132,8 +134,14 @@ with sync_playwright() as pw:
         viewer.close()
         click("Export")
         click("Build IG package")
+        click("Download .tgz")
+        expect(page.locator(".guide-report")).to_contain_text(
+            "Install org.example.terms 1.2.3"
+        )
+        click("Review dependencies")
+        expect(page.get_by_label("Additional dependencies")).to_be_focused()
         with page.expect_download() as event:
-            click("Download .tgz")
+            click("Download draft .tgz")
         archive = home / event.value.suggested_filename
         event.value.save_as(archive)
         with tarfile.open(archive, "r:gz") as tgz:
@@ -170,14 +178,21 @@ with sync_playwright() as pw:
         page.get_by_label("Package ID").fill("org.example.readings")
         bad = page.get_by_label("DeviceReading · Example 2")
         bad.check()
-        click("Check package")
-        expect(page.locator(".guide-report")).to_contain_text("Export blocked")
-        expect(page.locator(".guide-report")).to_contain_text("Example 2 · failed")
         click("Download .tgz")
         expect(page.get_by_role("alert")).to_contain_text("example 2 failed validation")
+        click("Check package")
+        expect(page.locator(".guide-report")).to_contain_text("Export blocked")
+        expect(page.locator(".ig-check-line").last).to_contain_text("Example 2")
+        expect(page.locator(".ig-check-line").last).to_contain_text("failed")
+        expect(page.get_by_role("button", name="Download .tgz")).to_be_disabled()
         expect(page.get_by_label("Guide title")).to_have_value("Readings")
         expect(page.get_by_label("Package ID")).to_have_value("org.example.readings")
-        bad.uncheck()
+        expect(page.locator(".ig-check-line").last).to_contain_text("Observation.code")
+        click("Exclude DeviceReading example 2")
+        expect(bad).not_to_be_checked()
+        expect(page.locator(".guide-report")).to_contain_text("Ready with warnings")
+        expect(page.locator(".ig-check-line")).to_have_count(0)
+        page.get_by_label("Guide title").fill("Readings guide")
         expect(page.locator(".guide-report")).to_have_count(0)
         page.get_by_label("DeviceReading · Example 1").check()
         click("Check package")
@@ -185,14 +200,34 @@ with sync_playwright() as pw:
         expect(page.locator(".guide-warning")).to_contain_text(
             "ValueSet/active-metrics"
         )
-        page.get_by_label("ValueSet ·").check()
-        click("Check package")
+        expect(page.locator(".guide-warning")).to_contain_text("Observation.code")
+        expect(
+            page.locator(".ig-check-line").last.locator("[data-verdict]")
+        ).to_have_text(["passed", "incomplete1 warning"])
+        for width in (390, 810, 1360):
+            page.set_viewport_size({"width": width, "height": 800})
+            assert page.locator(
+                ".guide-modal, .guide-modal .modalbody, .guide-report"
+            ).evaluate_all(
+                "(nodes) => nodes.every(el => el.scrollWidth <= el.clientWidth + 1)"
+            )
+        page.locator(".guide-modal").screenshot(path=".evidence/guide-check.png")
+        click("Include ValueSet")
+        expect(page.get_by_label("ValueSet ·")).to_be_checked()
         expect(page.locator(".guide-warning")).to_contain_text(
             "CodeSystem/device-metrics"
         )
-        page.get_by_label("CodeSystem ·").check()
-        click("Check package")
+        expect(page.locator(".guide-warning")).to_contain_text("compose.exclude")
+        click("Include CodeSystem")
+        expect(page.get_by_label("CodeSystem ·")).to_be_checked()
         expect(page.locator(".guide-report")).to_contain_text("Checks passed")
+        expect(
+            page.locator(".ig-check-line").last.locator("[data-verdict]")
+        ).to_have_text(["passed", "passed"])
+        page.get_by_text("Archive contents and dependencies").click()
+        fingerprint = (
+            page.locator(".guide-report details code").inner_text().split()[-1]
+        )
         with (
             page.expect_request("**/api/guide") as req,
             page.expect_download() as example,
@@ -201,6 +236,9 @@ with sync_playwright() as pw:
         assert (
             "example-2" not in req.value.post_data
             and "example-4" not in req.value.post_data
+        )
+        assert (
+            hashlib.sha256(example.value.path().read_bytes()).hexdigest() == fingerprint
         )
         with tarfile.open(example.value.path(), "r:gz") as package:
             names = [n for n in package.getnames() if n.startswith("package/example/")]
@@ -219,7 +257,17 @@ with sync_playwright() as pw:
         click("Export")
         click("Build IG package")
         expect(page.get_by_label("DeviceReading · Example 1")).not_to_be_checked()
-        print("Explicit examples, rejection, request privacy and reset OK")
+        page.get_by_label("Guide title").fill("Reviewed readings")
+        page.get_by_label("Package ID").fill("org.example.readings")
+        click("Check package")
+        click("Save settings and open Observation.code")
+        expect(page.locator(".guide-modal")).to_have_count(0)
+        expect(page.locator("#selected-element")).to_contain_text("code")
+        expect(page.get_by_role("button", name="Edit binding")).to_be_visible()
+        expect(page.locator("header .workspace")).to_contain_text("Reviewed readings")
+        print(
+            "Explicit examples, rejection, archive replay, corrections and navigation OK"
+        )
     except Exception:
         print(page.locator("body").inner_text()[-600:])
         raise
