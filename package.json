@@ -1,6 +1,6 @@
 {
   "name": "niten",
-  "version": "0.1.0",
+  "version": "0.0.1",
   "description": "",
   "scripts": {
     "dev": "npm run build && cargo run --manifest-path engine/Cargo.toml --locked --features standalone --bin niten --",

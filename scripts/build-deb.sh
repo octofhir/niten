@@ -7,13 +7,17 @@ mkdir -p "$dest"
 stage=$(mktemp -d "$dest/.niten-build.XXXXXXXX")
 trap 'rm -rf "$stage"' EXIT
 version=$("$binary" --version)
+version=${version#niten }
+if [[ ${NITEN_RELEASE_PACKAGE:-false} != true ]]; then
+  version+="~preview.${GITHUB_RUN_NUMBER:-0}"
+fi
 arch=$(dpkg --print-architecture)
 install -Dm755 "$binary" "$stage/usr/bin/niten"
 install -Dm644 public/favicon.svg "$stage/usr/share/icons/hicolor/scalable/apps/org.octofhir.Niten.svg"
 mkdir -p "$stage/DEBIAN" "$stage/usr/share/applications"
 cat > "$stage/DEBIAN/control" <<END
 Package: niten
-Version: ${version#niten }~preview.${GITHUB_RUN_NUMBER:-0}
+Version: $version
 Architecture: $arch
 Maintainer: OctoFHIR <octofhir@users.noreply.github.com>
 Depends: libc6 (>= 2.39), libgcc-s1, libdbus-1-3, xdg-utils, zenity
