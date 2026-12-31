@@ -4,8 +4,8 @@ use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
 
 mod compare;
-mod fsh;
-mod source;
+pub(crate) mod fsh;
+pub(crate) mod source;
 
 pub use compare::{compare, compare_workspaces};
 pub use source::review;

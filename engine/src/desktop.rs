@@ -25,7 +25,7 @@ fn invalid(message: impl ToString) -> ApiError {
     ("invalid".into(), message.to_string())
 }
 
-const HELP: &str = "Usage: niten [--port NUMBER] [--no-open]
+const HELP: &str = "Usage: niten [--project FOLDER] [--port NUMBER] [--no-open]
        niten COMMAND < request.json
        niten mcp
 
@@ -45,6 +45,7 @@ projects untouched. Run niten without a command to open the editor.
 Start your local FHIR editor. Niten opens the editor in your browser.
 Press Ctrl+C to quit. Data stays in ~/.niten unless NITEN_DB is set.
 
+  --project FOLDER   Review an IG folder containing sushi-config.yaml
   --port NUMBER   Use a different local port (default 4638)
   --no-open       Keep the server running without opening a browser
   --version       Print the version
@@ -60,6 +61,7 @@ pub fn run() {
 fn launch() -> Result<(), String> {
     let mut port = env::var("PORT").unwrap_or_else(|_| "4638".into());
     let mut open = env::var("NITEN_NO_OPEN").as_deref() != Ok("1");
+    let mut project = None;
     let mut args = env::args_os().skip(1);
     while let Some(arg) = args.next() {
         match arg.to_str() {
@@ -70,6 +72,11 @@ fn launch() -> Result<(), String> {
             Some("--help" | "-h") => {
                 println!("{HELP}");
                 return Ok(());
+            }
+            Some("--project") if project.is_none() => {
+                let path =
+                    PathBuf::from(args.next().ok_or("Choose an IG folder after --project.")?);
+                project = Some(crate::folder::root(&path)?);
             }
             Some("--no-open") => open = false,
             Some("--port") => {
@@ -96,10 +103,10 @@ fn launch() -> Result<(), String> {
         .enable_all()
         .build()
         .map_err(|e| e.to_string())?;
-    runtime.block_on(start(port, open))
+    runtime.block_on(start(port, open, project))
 }
 
-async fn start(port: u16, open: bool) -> Result<(), String> {
+async fn start(port: u16, open: bool, project: Option<PathBuf>) -> Result<(), String> {
     let host = format!("127.0.0.1:{port}");
     let socket = tokio::net::TcpListener::bind(&host).await.map_err(|e| {
         if e.kind() == std::io::ErrorKind::AddrInUse {
@@ -120,9 +127,13 @@ async fn start(port: u16, open: bool) -> Result<(), String> {
         }
     })
     .map_err(|e| e.to_string())?;
-    let url = format!("http://{host}/");
+    let url = format!(
+        "http://{host}/{}",
+        if project.is_some() { "?open=ig" } else { "" }
+    );
     let app = Router::new().fallback(serve).with_state(Arc::new(Server {
         host,
+        folders: crate::folder::Folders::new(project),
         permits: Arc::new(tokio::sync::Semaphore::new(8)),
     }));
     println!("Niten ready at {url}");
@@ -152,6 +163,7 @@ async fn start(port: u16, open: bool) -> Result<(), String> {
 
 struct Server {
     host: String,
+    folders: crate::folder::Folders,
     permits: Arc<tokio::sync::Semaphore>,
 }
 fn reply(result: Result<Value, ApiError>) -> Response {
@@ -249,6 +261,14 @@ async fn serve(State(server): State<Arc<Server>>, req: Request) -> Response {
                 .map_err(invalid);
         }
         let data: Value = serde_json::from_slice(&body).map_err(invalid)?;
+        if let Some(action) = route.strip_prefix("/api/folder/") {
+            return server.folders.handle(action, &data).map_err(invalid);
+        }
+        if route.starts_with("/api/workspace/") && data.get("project").is_some() {
+            let project = server.folders.project(&data).map_err(invalid)?;
+            let _lock = project.lock().map_err(|_| invalid("Reopen this folder."))?;
+            return api(&route, data);
+        }
         api(&route, data)
     })
     .await
@@ -265,7 +285,7 @@ pub fn cache() -> Result<PathBuf, String> {
         .unwrap_or(home()?.join(".niten/packages")))
 }
 
-fn workspace(action: &str, p: &Value) -> Result<Value, ApiError> {
+pub(crate) fn workspace(action: &str, p: &Value) -> Result<Value, ApiError> {
     let version = p
         .get("fhirVersion")
         .unwrap_or(&Value::Null)
@@ -282,6 +302,13 @@ fn workspace(action: &str, p: &Value) -> Result<Value, ApiError> {
         "5.0.0" => path.push(".r5.sqlite"),
         "6.0.0-ballot5" => path.push(".r6.sqlite"),
         _ => return Err(invalid("Unknown release.")),
+    }
+    if let Some(project) = p.get("project") {
+        let id = project
+            .as_str()
+            .filter(|s| s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit()))
+            .ok_or_else(|| invalid("Invalid project."))?;
+        path.push(format!(".ig-{id}.sqlite"));
     }
     let db = Path::new(&path);
     if action == "compare" {
@@ -465,7 +492,7 @@ pub fn unpack(path: &Path, version: &str, data: &[u8]) -> Result<Value, String> 
     execute(cmd, data, Duration::from_secs(50), 24 * 1024 * 1024)
 }
 
-fn execute(
+pub(crate) fn execute(
     mut cmd: Command,
     input: &[u8],
     timeout: Duration,

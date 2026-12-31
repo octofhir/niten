@@ -1,3 +1,4 @@
+import { project, folder, fromFolder, disconnected } from './folderSession'
 import { release, fhirVersion } from './activeRelease'
 import { createSignal } from 'solid-js'
 import { starter, type SD } from './model'
@@ -15,6 +16,7 @@ export type Guide = {
   packages?: Record<string, string>
 }
 export type Workspace = {
+  folderFingerprint?: string
   fshSources?: import('./fshSource').FshSource[]
   guide?: Guide
   dependencies?: Dependencies
@@ -32,7 +34,7 @@ export type Version = {
   bytes: number
 }
 type Status = 'ready' | 'saving' | 'saved' | 'conflict' | 'offline' | 'unsaved'
-export const storage = 'niten.workspace.v1' + (release === 'R4' ? '' : '.' + release)
+export const storage = 'niten.workspace.v1' + (release === 'R4' ? '' : '.' + release) + (project ? '.ig.' + project : '')
 const prefix = storage + '.draft.'
 const sessionKey = storage + '.pending'
 const [status, setStatus] = createSignal<Status>('ready')
@@ -57,6 +59,7 @@ function parse<T>(key: string): T | undefined {
 function normalize(w: Workspace): Workspace {
   return {
     profiles: w.profiles,
+    ...(project && w.folderFingerprint && { folderFingerprint: w.folderFingerprint }),
     ...(w.fshSources && { fshSources: w.fshSources }),
     ...(w.guide && { guide: w.guide }),
     samples: w.samples ?? {},
@@ -104,7 +107,7 @@ async function call<T>(op: string, data: object = {}): Promise<T> {
   const res = await fetch('/api/workspace/' + op, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ...data, fhirVersion }),
+    body: JSON.stringify({ ...data, fhirVersion, ...(project && { project }) }),
     signal: AbortSignal.timeout(6000),
   })
   const json = await res.json()
@@ -126,7 +129,7 @@ function pause(e: any) {
     )
   }
 }
-export async function openWorkspace(): Promise<Workspace> {
+export async function openWorkspace(check: (profiles: SD[]) => void): Promise<Workspace> {
   const cache = parse<Workspace & { sqliteRevision?: number }>(storage)
   const local = cache?.profiles?.length ? normalize(cache) : undefined
   let draft: Draft | undefined
@@ -168,6 +171,14 @@ export async function openWorkspace(): Promise<Workspace> {
     setRevision(base)
     pause(e)
   }
+  if (project && !draft && !local) {
+    try {
+      const initial = fromFolder(folder()!)
+      check(initial.profiles)
+      queue(initial)
+      return initial
+    } catch (e) { disconnected(e) }
+  }
   return fallback
 }
 export function queue(w: Workspace) {
@@ -204,6 +215,13 @@ async function flush() {
     busy = false
     if (!blocked && pending) void flush()
   }
+}
+export async function draftRevision() {
+  // Allow Review immediately after a rule edit, including during the debounce.
+  if (pending && !busy) await flush()
+  while (busy && !blocked) await new Promise(resolve => setTimeout(resolve, 30))
+  if (pending || blocked || !base) throw Error('Check version history to finish saving your draft first.')
+  return base
 }
 export async function recover(
   op: 'retry' | 'latest' | 'restore' | 'keep',

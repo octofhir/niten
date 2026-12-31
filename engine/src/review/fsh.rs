@@ -179,12 +179,12 @@ fn effective(
 }
 
 #[derive(Default)]
-pub(super) struct Comparison {
+pub(crate) struct Comparison {
     pub changes: Vec<Value>,
     pub notes: Vec<String>,
 }
 
-pub(super) fn check(profiles: &[Value], compiled: &[Value], version: &str) -> Comparison {
+pub(crate) fn check(profiles: &[Value], compiled: &[Value], version: &str) -> Comparison {
     let mut result = Comparison::default();
     let Comparison { changes, notes } = &mut result;
     if profiles.is_empty() && compiled.is_empty() {

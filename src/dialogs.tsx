@@ -1,3 +1,5 @@
+import { FolderDialog } from './folder'
+import { project } from './folderSession'
 import { GuideDialog } from './guide'
 import { fhirVersion, release } from './activeRelease'
 import { releases } from './releases'
@@ -49,6 +51,7 @@ export function Dialogs() {
   )
 }
 function Form(d: string) {
+  if (['Open IG folder', 'Guide folder', 'View source', 'Review changes', 'Undo file save'].includes(d)) return <FolderDialog mode={d} />
   if (d === 'Import') return <ImportDialog />
   if (['Project FSH', 'Export FSH', 'Copy FSH'].includes(d)) return <ExportFsh initial={d} />
   if (d === 'Build IG package' || d === 'Edit guide pages')
@@ -408,6 +411,7 @@ function Form(d: string) {
           <Show when={d === 'Workspace'}>
             <For
               each={[
+                'Open IG folder',
                 'New profile',
                 'Edit guide pages',
                 'Build IG package',
@@ -415,7 +419,7 @@ function Form(d: string) {
                 'New child profile',
                 'New extension',
                 'Terminology',
-                'FHIR release',
+                ...(project ? [] : ['FHIR release']),
                 'Version history',
                 'Import',
                 'Export',
@@ -425,7 +429,7 @@ function Form(d: string) {
                 <button class="lineitem" type="button" onClick={() => show(x)}>
                   <I
                     n={
-                      x === 'Edit guide pages'
+                      x === 'Open IG folder' ? 'FolderOpen' : x === 'Edit guide pages'
                         ? 'BookOpen'
                         : x === 'FHIR release'
                         ? 'Package'

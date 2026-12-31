@@ -5,6 +5,7 @@ mod desktop;
 mod diff;
 #[path = "main.rs"]
 mod engine;
+mod folder;
 #[path = "bin/niten-fsh.rs"]
 mod fsh;
 mod guide;
@@ -26,6 +27,7 @@ fn main() {
         .as_deref()
         .and_then(std::ffi::OsStr::to_str)
     {
+        Some("--choose-ig-folder") => folder::choose(),
         Some("--worker-engine") => engine::main(),
         Some("--worker-diff") => diff::main(),
         Some("--worker-fsh") => fsh::main(),

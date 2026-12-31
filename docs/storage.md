@@ -1,6 +1,6 @@
 # Saving and restoring work in Niten
 
-Niten keeps one workspace per local database. All browsers connected to the same Niten server see that workspace. The Rust editor opens the existing Niten SQLite database and preserves earlier revision numbers. The database can contain profiles, original FSH, guide pages, terminology and saved examples. Use synthetic data. There is no built-in encryption, user authentication or cloud backup.
+Niten keeps one workspace per local database. Browsers using the same project and release share that workspace. The Rust editor opens the existing Niten SQLite database and preserves earlier revision numbers. The database can contain profiles, original FSH, guide pages, terminology and saved examples. Use synthetic data. There is no built-in encryption, user authentication or cloud backup.
 
 ## How to save
 
@@ -24,6 +24,12 @@ Open **Clinical Core → Version history** or click the save indicator. Choose *
 If two tabs edit the same revision, only the first save succeeds. The other tab shows **Resolve conflict**. Export its draft before choosing a version. **Open latest saved version** loads the current database state. **Save this tab as a new version** makes this tab current after confirmation. A change arriving during review blocks that save again. There is no automatic merge.
 
 A pending draft can be recovered after a reload in the same tab. Drafts left by other tabs on this origin are also available for download in version history while browser storage survives. Use **Export → Workspace** to keep a separate backup on a different disk. A backup includes the imported FSH files, current definitions, package pins, guide, examples and terminology. Importing it replaces the whole workspace.
+
+## Folder drafts
+
+**Draft saved** confirms a SQLite revision for the open IG. It does not change any files in the guide. Niten appends `.ig-<hash>.sqlite` to the release database path. The hash identifies the resolved folder location. Moving a folder starts a separate history. Reopen the original path to access its existing draft, or export a workspace backup before moving. Browser recovery keys are also scoped to the release and folder.
+
+After restarting Niten, choose the folder again. **Close folder** returns to the regular workspace. Local revisions and a fingerprint of the original inputs protect against stale saves. After an external edit, or if the app was closed between a file save and a draft checkpoint, [review the current files](roundtrip.md#open-an-ig-folder) before replacing a draft.
 
 ## Separate projects
 

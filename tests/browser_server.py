@@ -14,7 +14,8 @@ BINARY = os.environ.get("NITEN_BINARY", "engine/target/debug/niten" + (".exe" if
 
 
 class BrowserServer:
-    def __init__(self):
+    def __init__(self, project=None):
+        self.project = project
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
             self.port = sock.getsockname()[1]
@@ -27,7 +28,8 @@ class BrowserServer:
     def start(self):
         env = {**os.environ, "PORT": str(self.port), "NITEN_DB": str(self.db)}
         self.process = subprocess.Popen(
-            [BINARY, "--no-open"], env=env, stdout=subprocess.DEVNULL
+            [BINARY, "--no-open"] + (["--project", str(self.project)] if self.project else []),
+            env=env, stdout=subprocess.DEVNULL
         )
         for _ in range(150):
             if self.process.poll() is not None:
@@ -54,3 +56,5 @@ class BrowserServer:
             for sidecar in ("", "-shm", "-wal", "-journal")
         ):
             Path(str(self.db) + suffix).unlink(missing_ok=True)
+        for file in self.db.parent.glob(self.db.name + "*.ig-*.sqlite*"):
+            file.unlink(missing_ok=True)

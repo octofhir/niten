@@ -40,6 +40,12 @@ Keep the terminal open and press **Ctrl+C** to stop. [Startup options](docs/star
 
 This comparison uses the previous completed local check. After two saves, open **Saved in SQLite → Compare revisions** to [review effective rules, parent edits and example results](docs/comparison.md) with FHIR Diff. [Scope and navigation shortcuts](docs/authoring.md#review-a-rule-change)
 
+## Open an existing guide
+
+Choose **Open IG folder** in the workspace menu or the folder icon in Explorer. Select the folder containing `sushi-config.yaml`. You can also start with `./niten --project "/path/to/guide"`.
+
+Check the guide name, release and source files, then choose **Open profiles**. Select an element and click the file and line above the editor to see its original FSH. **Draft saved** means the edits are local to Niten. Choose **Review changes** to see which lines would change. Only **Save to FSH file** writes those edits to disk. [Supported edits and recovery](docs/roundtrip.md#open-an-ig-folder)
+
 ## Start from a published profile
 
 Choose **R4**, **R5** or **R6** in the header. Each release has its own project, revision history and offline terminology. R6 targets the preliminary **6.0.0-ballot5** package. Switching releases leaves existing projects in place.
@@ -48,7 +54,7 @@ Open **Explorer → Browse packages → Install package**. Find an exact release
 
 ## Try the demo
 
-Select R4. Save a copy with **Export → Workspace** first. All tabs connected to this server share the same database. Choose **Clinical Core → Import** and open [device-reading.json](examples/device-reading.json). A workspace import replaces the current project. Choose **Validate**, then click a diagnostic path to open the corresponding rule.
+Select R4. Save a copy with **Export → Workspace** first. Tabs in the same workspace and FHIR release share one database. Choose **Clinical Core → Import** and open [device-reading.json](examples/device-reading.json). A workspace import replaces the current project. Choose **Validate**, then click a diagnostic path to open the corresponding rule.
 
 | Example | Expected result | What to try |
 | --- | --- | --- |

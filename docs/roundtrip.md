@@ -1,6 +1,24 @@
 # Editing an FSH project
 
-Niten compiles FHIR Shorthand (FSH) locally with **OctoFHIR Maki**. You edit the resulting profiles and extensions. Niten keeps the source you approved on import, including comments, aliases and shared rules. It never writes back to your project directory.
+Niten compiles FHIR Shorthand (FSH) locally with **OctoFHIR Maki**. You edit the resulting profiles and extensions. Niten keeps the source you approved on import, including comments, aliases and shared rules. Import and Export leave the source directory untouched. To review changes directly in a working copy, open the guide folder.
+
+## Open an IG folder
+
+1. Choose **Open IG folder** in the workspace menu. Click **Choose folder** and select the directory containing one `sushi-config.yaml` or `sushi-config.yml`. From a terminal, `./niten --project "/path/to/guide"` goes straight to the review.
+2. Check the guide’s name, canonical URL and FHIR release. Select a profile or RuleSet to see the original lines. The **Resources**, **Pages** and **Dependencies** tabs list inputs for reference. Niten does not import JSON examples into this draft, install dependencies, run project scripts or invoke SUSHI. If the matching FHIR core package is missing, choose **Download and check** to get it.
+3. Choose **Open profiles**. Niten opens a [separate local draft](storage.md#folder-drafts) for this guide and release. Select an element. The source button above the editor opens the matching direct rule, a simple shared RuleSet or the profile declaration when a single rule cannot be located.
+4. Change a minimum, maximum or **Must Support** flag. Choose **Review changes**. Check the profile, file, line and before/after text. Only **Save to FSH file** applies the reviewed changes for this profile. Edits to other profiles stay in the draft.
+5. **Undo file save** restores the previous bytes of the last saved file while the same server is running and the inputs are unchanged. The visual edits stay in your draft. Normal editor undo and history restore affect only the draft.
+
+If a colleague changed an input, Niten blocks the save. Choose **View folder** to inspect the current sources. Export a workspace backup before choosing **Reload from folder → Replace draft**. Reload replaces the whole draft, including local examples. Niten does not merge edits or run Git commands.
+
+### What can be saved
+
+The folder must use a single supported FHIR release and a valid canonical URL. Niten checks all UTF-8 files under `input/fsh` together with Maki, up to 100 files and 500,000 UTF-16 code units. The inventory also covers recognized JSON resources and page files under standard input directories. It skips generated output and hidden entries. Keep input trees free of links. The scan allows 4,096 entries, 16 levels, 1 MiB of configuration, 16 MiB per resource or page and 64 MiB total.
+
+Guides that the profile compiler cannot verify stay open for inspection. This can include unsupported FSH declarations, external parent profiles and unavailable definitions. Folder writes cover direct cardinality and Must Support changes or additions in one profile or extension at a time. Shared or nested rules, uncertain ownership, rule deletion, slices and other complex edits require manual review. Use **Export** to keep a separate copy. Folder saves never substitute regenerated FSH.
+
+Maki checks the original group and a temporary candidate, including the effects on inherited rules. Niten verifies the saved draft revision and input fingerprints and repeats the check at save time. It exchanges one owned, writable regular file on supported macOS and Linux filesystems. Windows supports inspection and draft editing with Export. No folder operation is a full guide build or a substitute for your team’s publication checks.
 
 ## Import related files together
 

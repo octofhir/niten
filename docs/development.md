@@ -6,6 +6,8 @@
 
 Without a subcommand, the [Rust entry point](../engine/src/standalone.rs) starts a [loopback HTTP server](../engine/src/desktop.rs). It serves the compiled Solid interface and handles [SQLite history](../engine/src/store.rs), [packages](../engine/src/registry.rs), [snapshot generation](../engine/src/snapshot.rs), [revision review](../engine/src/review.rs) and [IG export](../engine/src/guide.rs). Validation, Maki compilation, FHIR Diff and package operations can run as isolated subprocesses of the same binary. The finished editor runs without Node.js or the source tree.
 
+The [folder session](../engine/src/folder.rs) accepts paths only from the native picker or `--project`. The SUSHI configuration reader and source index use Maki. A review refers to a saved draft revision, profile URL and input fingerprint. The server retains a single-use ticket, recomputes the patch and verifies its digest before replacing one file. The browser supplies neither a write path nor replacement text. [Folder tests](../tests/folder.py) use a disposable guide and isolated SQLite files.
+
 The executable also supports [12 offline JSON commands](agents.md#commands). Run `./engine/target/release/niten describe` to see their schemas. The [CLI dispatcher](../engine/src/agent.rs) and [rmcp adapter](../engine/src/agent/mcp.rs) share the same handlers. With `niten mcp` the server speaks JSON-RPC over stdio. Both modes use only the supplied workspace and leave the editor's SQLite database closed.
 
 Maintainers can run [Build standalone binaries](../.github/workflows/binary.yml) manually in GitHub Actions to prepare macOS ARM64, Linux x64 and Windows x64 test archives. This workflow uploads build artifacts without creating releases or tags.
@@ -70,6 +72,7 @@ NITEN_SUSHI_TEST=1 npm test
 python3 tests/standalone.py "$NITEN_BINARY"
 python3 tests/editor.py
 python3 tests/fsh_review.py
+python3 tests/folder.py
 python3 tests/explorer.py
 python3 tests/impact.py
 python3 tests/comparison.py

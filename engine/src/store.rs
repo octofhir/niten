@@ -399,9 +399,14 @@ fn valid_workspace(w: &Value) -> bool {
             "dependencies",
             "guide",
             "fshSources",
+            "folderFingerprint",
         ],
     ) || w["niten"].as_f64() != Some(1.0)
         || w.get("guide").is_some_and(|g| !valid_guide(g))
+        || w.get("folderFingerprint").is_some_and(|v| {
+            !v.as_str()
+                .is_some_and(|s| s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit()))
+        })
         || w.get("fshSources").is_some_and(|s| !valid_sources(s))
         || !w["samples"]
             .as_object()

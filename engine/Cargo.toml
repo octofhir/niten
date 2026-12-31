@@ -10,7 +10,7 @@ default = ["packages", "maki"]
 packages = ["dep:octofhir-canonical-core", "dep:flate2", "dep:tar"]
 maki = ["dep:maki-core"]
 standalone = [
-    "dep:rmcp", "dep:icu_locale_core", "dep:ryu-js", "serde_json/float_roundtrip",
+    "dep:yaml_serde", "dep:rfd", "dep:getrandom", "dep:rmcp", "dep:icu_locale_core", "dep:ryu-js", "serde_json/float_roundtrip",
     "packages", "maki", "dep:tempfile", "dep:ctrlc", "dep:rusqlite", "dep:rustix",
     "dep:winapi-util", "dep:base64", "dep:sha2", "dep:zip", "dep:regex", "dep:axum",
     "dep:wait-timeout", "tokio/rt-multi-thread", "tokio/sync", "reqwest/blocking",
@@ -42,6 +42,9 @@ winapi-util = { version = "0.1", optional = true }
 rustix = { version = "1.1", features = ["fs", "process"], optional = true }
 
 [dependencies]
+rfd = { version = "0.17.2", default-features = false, features = ["xdg-portal"], optional = true }
+yaml_serde = { version = "0.10.7", optional = true }
+getrandom = {version = "0.4", optional = true}
 rmcp = { version = "3.17.1", default-features = false, features = ["server", "transport-io"], optional = true }
 icu_locale_core = { version = "2.4", features = ["alloc"], optional = true }
 ryu-js = { version = "1", optional = true }

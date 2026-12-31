@@ -57,6 +57,7 @@ jobs:
           python tests/editor.py
           python tests/author.py
           python tests/fsh_review.py
+          python tests/folder.py
           python tests/persistence.py
           python tests/explorer.py
           python tests/impact.py

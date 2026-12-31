@@ -18,6 +18,7 @@ Run `./niten --help` to see the options. For example, `./niten --port 4747 --no-
 
 | Option or environment variable | Effect |
 | --- | --- |
+| `--project FOLDER` | Start with a [read-only review of an IG folder](roundtrip.md#open-an-ig-folder). Open the printed URL including `?open=ig` if using `--no-open`. |
 | `--port NUMBER` or `PORT` | Choose a free loopback port. The default is 4638. |
 | `--no-open` or `NITEN_NO_OPEN=1` | Print the URL without launching a browser. |
 | `--version` | Print the version and exit. |

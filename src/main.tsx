@@ -1,3 +1,5 @@
+import { FolderBar } from './folder'
+import { folder, project } from './folderSession'
 import { fhirVersion, release, packageName } from './activeRelease'
 import { createSignal, createMemo, For, Show } from 'solid-js'
 import { render } from '@solidjs/web'
@@ -84,10 +86,10 @@ function Header() {
       <span class="slash">/</span>
       <button class="workspace" onClick={() => show('Workspace')}>
         <I n="FolderOpen" />
-        <span>{work().guide?.title || 'Clinical Core'}</span>
+        <span>{folder()?.title || work().guide?.title || 'Clinical Core'}</span>
         <I n="ChevronDown" s={13} />
       </button>
-      <button class="version" title="Switch FHIR release" onClick={() => show('FHIR release')}>
+      <button class="version" disabled={!!project} title={project ? "FHIR version from the guide" : "Switch FHIR release"} onClick={() => show('FHIR release')}>
         {release}
         <I n="ChevronDown" s={11} />
       </button>
@@ -220,6 +222,9 @@ function Explorer() {
           Explorer
         </button>
         <div class="spacer" />
+        <button title="Open IG folder" onClick={() => show('Open IG folder')}>
+          <I n="FolderOpen" s={15} />
+        </button>
         <button title="Browse packages" onClick={() => show('Packages')}>
           <I n="Package" s={15} />
         </button>
@@ -413,7 +418,7 @@ function App() {
     if (document.querySelector('.package-dialog[inert]')) return
     if (e.key === 'Escape') {
       const closeEditor = document.querySelector<HTMLButtonElement>(
-        '.guide-modal [aria-label="Close"], .tx-editor [aria-label="Close"]'
+        '.folder-modal [aria-label="Close"], .guide-modal [aria-label="Close"], .tx-editor [aria-label="Close"]'
       )
       if (closeEditor) return closeEditor.click()
       show('')
@@ -435,6 +440,7 @@ function App() {
     <div class="app" data-mobile={mobile()}>
       <Header />
       <Tabs />
+      {project && <FolderBar />}
       <div class="mobile">
         <For each={['Explorer', 'Design', 'Preview']}>
           {(v) => (

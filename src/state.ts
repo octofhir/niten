@@ -1,3 +1,4 @@
+import { project, startup, fromFolder, setFolder, type Folder } from './folderSession'
 import { type FshSource, validateSources } from './fshSource'
 import { validateGuide } from './guideSettings.mjs'
 import { type Guide, openWorkspace, queue, type Workspace, type Dependencies } from './persistence'
@@ -36,7 +37,7 @@ export const kinds = Object.keys(core)
 export const types = Object.keys(core)
   .filter((k) => core[k].kind !== 'resource' && !['Element', 'BackboneElement'].includes(k))
   .sort()
-const start = await openWorkspace()
+const start = await openWorkspace((profiles) => validateLoad(profiles, true))
 export const [work, setWork] = createSignal<Workspace>(start)
 export const all = () => work().profiles
 export const authored = () => all().filter((p) => !work().dependencies?.[p.url])
@@ -56,7 +57,7 @@ export const [open, setOpen] = createSignal<string[]>(
 export const [view, setView] = createSignal(key() === start.profiles[0].type ? 'Profile' : 'Rules'),
   [bottom, setBottom] = createSignal('Changes'),
   [format, setFormat] = createSignal('FSH')
-export const [dialog, show] = createSignal(''),
+export const [dialog, show] = createSignal(startup ? 'Open IG folder' : ''),
   [query, setQuery] = createSignal(''),
   [only, setOnly] = createSignal(false)
 export const [left, setLeft] = createSignal(true),
@@ -222,7 +223,7 @@ export async function api(path: string, data: any) {
   const res = await fetch('/api/' + path, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
+    body: JSON.stringify(project && path.startsWith('workspace/') ? { ...data, project } : data),
   })
   const json = await res.json()
   if (json.error) throw Error(json.error)
@@ -392,6 +393,7 @@ export function load(
     w.profiles = next
     w.terminology = terms
     if (replace) {
+      delete w.folderFingerprint
       w.samples = examples
       if (guide) w.guide = guide
       else delete w.guide
@@ -399,6 +401,29 @@ export function load(
   })
   if (replace) setTabs([])
   if (ps.length) focusProfile(ps[0])
+  show('')
+}
+export function syncFolder(info: Folder, reload = false) {
+  const disk = fromFolder(info)
+  if (reload) {
+    validateLoad(disk.profiles, true)
+    installSnapshot(disk)
+  } else {
+    // Undoing an editor action must never restore obsolete file hashes.
+    const previous = current.folderFingerprint
+    const rebase = (w: Workspace) => {
+      if (w.folderFingerprint !== previous) return w
+      const groups = w.fshSources?.map(group =>
+        group.urls.some(url => disk.fshSources![0].urls.includes(url))
+          ? { ...group, files: disk.fshSources![0].files } : group)
+      return { ...w, fshSources: groups, folderFingerprint: info.fingerprint }
+    }
+    for (const list of [past, future]) list.forEach((w, i) => { list[i] = rebase(w) })
+    current = rebase(current)
+    setWork(current)
+  }
+  setFolder(info)
+  queue(current)
   show('')
 }
 export function download(file: string, body: any) {

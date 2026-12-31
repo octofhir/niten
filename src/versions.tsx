@@ -1,3 +1,4 @@
+import { project } from './folderSession'
 import { createSignal, For, Show } from 'solid-js'
 import { versions, revision, status, recover, drafts, problem, type Version } from './persistence'
 import { download, work, show, installSnapshot, toast } from './state'
@@ -7,7 +8,7 @@ import { I } from './icons'
 const labels = {
   ready: 'Local workspace',
   saving: 'Saving…',
-  saved: 'Saved in SQLite',
+  saved: project ? 'Draft saved' : 'Saved in SQLite',
   conflict: 'Resolve conflict',
   offline: 'Browser only',
   unsaved: 'Save failed',

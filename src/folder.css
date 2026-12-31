@@ -1,0 +1,226 @@
+.folder-bar,
+.folder-modal .folder-title,
+.folder-note,
+.folder-tabs,
+.folder-diff b {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.folder-bar {
+  flex: none;
+  padding: 4px 12px;
+  background: #211f31;
+  border-bottom: 1px solid #373349;
+  color: var(--sub);
+  font-size: 12px;
+}
+.folder-bar button {
+  padding: 4px 8px;
+}
+.folder-bar .folder-path {
+  min-width: 0;
+  color: #d3c9fb;
+}
+.folder-path span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.folder-bar > span {
+  white-space: nowrap;
+}
+.modal.folder-modal {
+  width: min(650px, 95vw);
+  outline: none;
+}
+.folder-modal .modalbody {
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  gap: 16px;
+}
+.folder-modal p {
+  margin: 3px 0 0;
+  line-height: 1.55;
+  color: var(--sub);
+}
+.folder-title > svg {
+  color: var(--violet);
+  margin-right: 2px;
+}
+.folder-title strong {
+  font-size: 17px;
+  letter-spacing: -0.25px;
+}
+.folder-title b {
+  background: #352e50;
+  padding: 4px 9px;
+  border-radius: 6px;
+  white-space: nowrap;
+  color: #c7b9ff;
+  font-size: 12px;
+}
+.folder-modal small,
+.folder-meta {
+  display: block;
+  font-size: 12px;
+  color: var(--sub);
+  font-weight: 400;
+}
+.folder-meta {
+  display: grid;
+  gap: 2px;
+  margin-top: -6px;
+}
+.folder-list,
+.folder-diff {
+  background: #171820;
+  border: 1px solid #373946;
+  border-radius: 9px;
+  overflow: hidden;
+}
+.folder-tabs {
+  gap: 4px;
+  padding: 6px;
+  flex-wrap: wrap;
+  background: #20212c;
+}
+.folder-tabs button {
+  font-size: 12px;
+  padding: 6px 9px;
+}
+.folder-tabs button[aria-pressed='true'] {
+  background: #383250;
+  color: #ded5ff;
+}
+.folder-tabs span {
+  color: var(--sub);
+  font-variant-numeric: tabular-nums;
+}
+.folder-list p,
+.folder-entry {
+  padding: 10px 13px;
+  margin: 0;
+  border-top: 1px solid var(--line);
+}
+.folder-entry > svg {
+  vertical-align: text-bottom;
+  margin-right: 5px;
+  color: var(--violet);
+}
+.folder-entry button {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  white-space: normal;
+  color: var(--text);
+  padding: 4px 6px;
+  overflow-wrap: anywhere;
+}
+.folder-entry button svg {
+  color: var(--violet);
+}
+.folder-entry .folder-definition {
+  padding-left: 29px;
+  font-size: 12px;
+  color: #d9dbed;
+}
+.folder-definition span {
+  color: var(--sub);
+}
+.folder-definition small,
+.folder-diff small {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.folder-source {
+  overflow: auto;
+  max-height: 32vh;
+  margin: 4px 0;
+  font: 12px/1.65 var(--mono);
+  color: #c9cbda;
+}
+.folder-source mark {
+  display: block;
+  background: #3a3453;
+  color: white;
+}
+.folder-note {
+  align-items: flex-start;
+  padding: 12px 14px;
+  background: #171921;
+  border-radius: 8px;
+}
+.folder-note > svg {
+  margin-top: 2px;
+  color: var(--mint);
+}
+.folder-note.gold > svg {
+  color: inherit;
+}
+.folder-diff b {
+  padding: 10px 13px;
+}
+.folder-diff pre {
+  padding: 9px 13px;
+  margin: 0;
+  white-space: pre-wrap;
+  font: 12px/1.6 var(--mono);
+  display: flex;
+  gap: 12px;
+}
+.folder-diff pre span {
+  flex: none;
+  min-width: 48px;
+  font: 12px/1.6 system-ui;
+}
+.folder-diff .old {
+  color: #ffb6be;
+  background: #342128;
+}
+.folder-diff .new {
+  color: #8be7bd;
+  background: #173029;
+}
+.folder-modal .actions {
+  flex-wrap: wrap;
+}
+#app > p {
+  margin: 2rem;
+  max-width: 42em;
+}
+#app > a {
+  margin: 2rem;
+  color: var(--violet);
+}
+@media (max-width: 820px) {
+  .folder-bar > span,
+  .folder-bar button[title='Undo file save'] span {
+    display: none;
+  }
+  .folder-bar {
+    gap: 2px;
+    padding: 4px;
+  }
+  .folder-modal .actions {
+    gap: 4px;
+    padding: 10px;
+  }
+  .folder-modal .modalbody {
+    padding: 14px;
+  }
+  .folder-tabs button {
+    padding: 4px 6px;
+  }
+}
+.folder-bar button[title='Guide folder'] {
+  flex: none;
+}
+.folder-diff small {
+  white-space: normal;
+  text-align: right;
+}
+@media (max-width: 530px) {
+  .folder-bar .source-path {
+    display: none;
+  }
+}

@@ -94,6 +94,18 @@ fn response(request: &Value, mut data: Value, project: bool) -> Result<Value, Er
             "Incomplete response from the local engine.",
         ));
     }
+    // Required fields may arrive in hash-map order from separate workers.
+    // Keep CLI and MCP output reproducible without reordering the examples.
+    if !project {
+        for row in data["results"].as_array_mut().unwrap() {
+            for key in ["errors", "warnings"] {
+                if let Some(issues) = row.get_mut(key).and_then(Value::as_array_mut) {
+                    issues
+                        .sort_by_cached_key(|issue| (issue["path"].to_string(), issue.to_string()));
+                }
+            }
+        }
+    }
     Ok(data)
 }
 
@@ -373,6 +385,23 @@ mod tests {
         ] {
             assert!(counts.record(0, &invalid).is_err())
         }
+    }
+
+    #[test]
+    fn validation_orders_diagnostics_without_reordering_or_deduplicating_examples() {
+        let request = json!({"examples":[{},{}]});
+        let data = json!({"schema":{},"baseValidity":[false,true],"results":[
+            {"errors":[{"message":"name"},{"message":"identifier"},{"message":"name"}]},
+            {"warnings":[{"path":["z"]},{"path":["a"]}]}
+        ]});
+        let validated = response(&request, data, false).unwrap();
+        assert_eq!(
+            validated["results"],
+            json!([
+                {"errors":[{"message":"identifier"},{"message":"name"},{"message":"name"}]},
+                {"warnings":[{"path":["a"]},{"path":["z"]}]}
+            ])
+        );
     }
 
     #[test]

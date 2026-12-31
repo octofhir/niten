@@ -36,7 +36,7 @@ impl Edit<'_> {
     }
 }
 
-pub(super) fn patch(files: &[Value], changes: &[Value], profiles: &[Value]) -> Option<Vec<Value>> {
+pub(crate) fn patch(files: &[Value], changes: &[Value], profiles: &[Value]) -> Option<Vec<Value>> {
     static HEADER: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r"^\s*(?:Profile|Extension):\s*([a-zA-Z0-9_]+)\s*(?://.*)?\s*$").unwrap()
     });
