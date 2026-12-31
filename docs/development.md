@@ -1,5 +1,15 @@
 # Development
 
+## Standalone editor
+
+[Build the executable](start.md#build-from-a-checkout) from the repository root. After `npm ci`, `npm run binary` builds the interface and release executable. For development, `npm run dev` rebuilds the interface and launches the debug executable. Restart that command after changing the UI. Cargo embeds the compiled assets from `dist/` at build time.
+
+The [Rust entry point](../engine/src/standalone.rs) starts a [loopback HTTP server](../engine/src/desktop.rs). It serves the compiled Solid interface and handles [SQLite history](../engine/src/store.rs), [packages](../engine/src/registry.rs), [snapshot generation](../engine/src/snapshot.rs), [revision review](../engine/src/review.rs) and [IG export](../engine/src/guide.rs). Validation, Maki compilation, FHIR Diff and package operations can run as isolated subprocesses of the same binary. The finished editor runs without Node.js or the source tree.
+
+The [Node.js CLI and MCP server](agents.md) remain separate developer tools. Run `cargo build --manifest-path engine/Cargo.toml --locked` for their individual worker binaries. Add `--features standalone` to build those workers and the editor together after building the interface.
+
+Maintainers can run [Build standalone binaries](../.github/workflows/binary.yml) manually in GitHub Actions to prepare macOS ARM64, Linux x64 and Windows x64 test archives. This workflow uploads build artifacts without creating releases or tags.
+
 ## Testing a local FHIRSchema change
 
 The standard build uses octofhir-fhirschema 0.4.5, octofhir-fhirpath 0.5.19, octofhir-fhir-model 0.1.20, octofhir-canonical-core 0.2.20 and fhir-diff 0.2.1 from crates.io. The term-squid-core dependency uses [281db7a](https://github.com/octofhir/term-squid/commit/281db7ab963e415e8ed7302562b9aaccc27eb4e5). Both FHIRPath and Term Squid resolve UCUM 0.9.5. See the [terminology decision](terminology-decision.md).
@@ -10,13 +20,13 @@ To test a matching FHIRSchema checkout, run this command from Niten.
 node scripts/local-engine.mjs "$HOME/work/octofhir/fhirschema"
 ```
 
-This runs the worker protocol tests and builds the executable used by the editor and CLI. The development manifest and lockfile stay in `engine/target/local-engine`. The source lockfile stays pinned. Rebuild with `cargo build --locked --manifest-path engine/Cargo.toml` to restore the registry build. The [DeviceState](../examples/device-state.json) fixture exercises a binding on a restricted choice.
+This runs worker protocol tests and builds the individual workers used by the CLI. The standalone executable keeps its own embedded engine. The development manifest and lockfile stay in `engine/target/local-engine`. The source lockfile stays pinned. Rebuild with `cargo build --locked --manifest-path engine/Cargo.toml` to restore the registry build. The [DeviceState](../examples/device-state.json) fixture exercises a binding on a restricted choice.
 
 ## FSH compilation
 
 The [niten-fsh worker](../engine/src/bin/niten-fsh.rs) calls `compile_profiles` from `maki-core` pinned to [v0.0.9](https://github.com/octofhir/maki/tree/v0.0.9). Cargo builds it with the default features. There is no dependency on a system Maki executable. The worker reads one JSON request with `files` (name and text), `canonical` and `fhirVersion`. Diagnostics identify a zero-based file index and a one-based line when available.
 
-[Import](../cli/fsh-compile.mjs) uses Maki. [Export review](../cli/fsh-review.mjs) tries saved source, a limited edit to that source, then generated text. [Comparison](../cli/fsh-check.mjs) checks authored rules and independently rebuilt snapshots. The optional SUSHI 3.21.1 compatibility check uses the locked npm dependency. It never supplies a replacement import.
+The editor [reviews exports](../engine/src/review/source.rs) by trying the saved source, a limited edit to that source, then generated text. [Comparison](../engine/src/review/fsh.rs) checks authored rules and independently rebuilt snapshots. Users can supply StructureDefinition JSON from a SUSHI build for comparison. Only the test suite runs the pinned `fsh-sushi@3.21.1` dependency.
 
 ### Cases from the SUSHI issue tracker
 
@@ -32,16 +42,16 @@ These [Maki tests](https://github.com/octofhir/maki/blob/v0.0.9/crates/maki-core
 
 ## Checks
 
-Use Node.js 24, npm and Rust 1.98 or newer. See [startup](start.md) for the launcher and local macOS build.
+Use Node.js 24, npm and Rust 1.98 or newer. The commands below build all workers and the editor, then run the Rust and Node suites. The [SQLite compatibility test](../tests/standalone_storage.test.ts) uses `NITEN_BINARY` to verify that existing revisions survive edits in the Rust application.
 
 ```sh
 npm ci
 npm run build
 cargo fmt --manifest-path engine/Cargo.toml --check
-cargo build --manifest-path engine/Cargo.toml --locked -j2
-cargo test --manifest-path engine/Cargo.toml --locked -j2
-cargo clippy --manifest-path engine/Cargo.toml --locked -j2 --all-targets -- -D warnings
-npm test
+cargo build --manifest-path engine/Cargo.toml --locked --features standalone -j2
+cargo test --manifest-path engine/Cargo.toml --locked --features standalone -j2
+cargo clippy --manifest-path engine/Cargo.toml --locked --features standalone -j2 --all-targets -- -D warnings
+NITEN_BINARY="$PWD/engine/target/debug/niten" npm test
 ```
 
 For the compiler and browser suites, use Python 3.12+, curl and Python Playwright with Chromium. This example uses a fresh home for the [three pinned core packages](../scripts/fhir-core.json). The fixture script verifies every archive, including cache hits. It refuses to replace an existing FHIR package directory. Run these commands in a virtual environment with Playwright installed. The subshell keeps your usual home directory active afterward.
@@ -50,12 +60,14 @@ For the compiler and browser suites, use Python 3.12+, curl and Python Playwrigh
 (
 set -e
 mkdir -p .evidence
+export NITEN_BINARY="$PWD/engine/target/debug/niten"
 export PLAYWRIGHT_BROWSERS_PATH="$PWD/.evidence/chromium"
 python3 -m playwright install chromium
 test_home="$(mktemp -d)"
 export HOME="$test_home"
 python3 scripts/cache-fhir-core.py .evidence/fhir-archives
 NITEN_SUSHI_TEST=1 npm test
+python3 tests/standalone.py "$NITEN_BINARY"
 python3 tests/editor.py
 python3 tests/fsh_review.py
 python3 tests/explorer.py
@@ -75,4 +87,4 @@ python3 tests/terminology.py
 )
 ```
 
-Browser suites start isolated loopback servers with disposable SQLite files under `.evidence`. For an optional online registry check, run `NITEN_REGISTRY=1 python3 tests/install.py`. With `hl7.fhir.us.core#7.0.0` installed in your usual home directory, run `NITEN_US_CORE=1 python3 tests/packages.py`.
+The [standalone smoke test](../tests/standalone.py) copies the executable to a temporary directory and checks startup and recovery. Other browser suites use [BrowserServer](../tests/browser_server.py), which starts `NITEN_BINARY` or `engine/target/debug/niten` with a disposable database under `.evidence`. For an optional online registry check, run `NITEN_REGISTRY=1 python3 tests/install.py`. With `hl7.fhir.us.core#7.0.0` installed in your usual home directory, run `NITEN_US_CORE=1 python3 tests/packages.py`.

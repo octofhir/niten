@@ -1,8 +1,9 @@
 # Niten for agents
 
-Run these commands in the Niten directory with Node 24 after `npm ci`. The CLI and MCP server use the same tools. They process JSON in memory over stdin and stdout. They do not access browser state, accept file paths, write files or call a network service. Revision comparison, validation, project checks with examples and FHIRSchema export require the local Rust executable.
+The CLI and MCP server are separate developer tools in the source checkout. The [standalone editor](start.md) runs independently of Node.js. For CLI or MCP work, use Node.js 24 and Rust with Cargo. The tools process JSON in memory over stdin and stdout. They do not access browser state, accept file paths, write files or call a network service. Revision comparison, validation, project checks with examples and FHIRSchema export use the separate Rust workers built below. Run these commands from the repository root.
 
 ```sh
+npm ci
 node cli/niten.mjs describe
 cargo build --locked --manifest-path engine/Cargo.toml -j2
 node --test tests/agent*.test.ts
@@ -151,7 +152,7 @@ jq '. + {format: "fsh"}' niten-input.json | node cli/niten.mjs export
 
 `export` and `niten_export` return generated FSH in `content`, a list of `issues` and `verified: false`. Each issue has the profile `url`, element `id` or root ID, `field` and original `value`. An unsupported field in a comment has no effect when compiled. Even an empty issue list only means the writer reported no unsupported fields.
 
-The CLI and MCP generate one profile from the differential. To preserve original files and compare the result with Maki, open **Check FSH** in the editor. The [FSH guide](roundtrip.md) covers the optional SUSHI compatibility check and how to download the original files.
+The CLI and MCP generate one profile from the differential. To preserve original files and compare the result with Maki, open **Check FSH** in the editor. The [FSH guide](roundtrip.md) covers comparison with JSON supplied from a SUSHI build and how to download the original files.
 
 ## Check a complete workspace
 

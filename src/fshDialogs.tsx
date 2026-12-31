@@ -1,5 +1,4 @@
 import { createMemo, createSignal, createEffect, For, Show, untrack } from 'solid-js'
-import { zipSync, strToU8 } from 'fflate'
 import { fhirVersion, release } from './activeRelease'
 import { I } from './icons'
 import {
@@ -20,7 +19,7 @@ import {
 import { ordered, entries, type SD } from './model'
 import { reviewAgentEdit } from './agentReview'
 import { addTerms, isTerm, resources, terms, validateTerms } from './authorTerms'
-import { reviewFSH } from './fsh'
+import type { FSHIssue } from './fsh'
 import { type SourceFile, defaultCanonical, validateFiles } from './fshSource'
 import './fshDialogs.css'
 
@@ -33,12 +32,94 @@ type Comparison = {
 }
 const mismatch = (r?: Comparison) =>
   !!(r?.warnings?.length || r?.diagnostics?.length || r?.notes?.length || r?.changes?.length)
-function Compatibility(props: { value: boolean; set: (value: boolean) => void }) {
+function Compatibility(props: { value?: SD[]; set: (value?: SD[]) => void; busy: (value: boolean) => void }) {
+  let input!: HTMLInputElement
+  const [problem, fail] = createSignal('')
+  const [loading, read] = createSignal(false)
+  async function choose(files: File[]) {
+    if (!files.length) return
+    props.busy(true)
+    read(true)
+    fail('')
+    try {
+      if (files.length > 100 || files.reduce((sum, f) => sum + f.size, 0) > 16 * 1024 * 1024)
+        throw Error('Choose up to 100 JSON files, at most 16 MB in total.')
+      const definitions: SD[] = []
+      for (const file of files) {
+        let data
+        try {
+          data = JSON.parse(await file.text())
+        } catch {
+          throw Error(file.name + ' could not be read as JSON.')
+        }
+        const items =
+          data?.resourceType === 'Bundle' && Array.isArray(data.entry)
+            ? data.entry
+                .map((e: any) => e?.resource)
+                .filter((r: any) => r?.resourceType === 'StructureDefinition')
+            : [data]
+        if (
+          !items.length ||
+          items.some(
+            (sd: any) => sd?.resourceType !== 'StructureDefinition' || !sd.url || !sd.differential?.element
+          )
+        )
+          throw Error('Choose StructureDefinition JSON with a differential. Check ' + file.name + '.')
+        definitions.push(...items)
+      }
+      if (definitions.length > 100) throw Error('Compare up to 100 definitions at a time.')
+      props.set(definitions)
+    } catch (e: any) {
+      fail(e.message)
+    } finally {
+      props.busy(false)
+      read(false)
+    }
+  }
   return (
-    <label class="fsh-accept fsh-compat">
-      <input type="checkbox" checked={props.value} onChange={(e) => props.set(e.currentTarget.checked)} />
-      Also check compatibility with SUSHI
-    </label>
+    <div class="fsh-compat">
+      <input
+        hidden
+        type="file"
+        ref={input}
+        accept=".json"
+        multiple
+        aria-label="SUSHI output JSON"
+        onChange={(e) => {
+          const picked = Array.from(e.currentTarget.files ?? [])
+          e.currentTarget.value = ''
+          void choose(picked)
+        }}
+      />
+      <button type="button" class="link" disabled={loading()} onClick={() => input.click()}>
+        <I n="FileCheck2" s={15} />{' '}
+        {loading() ? 'Reading…' : props.value ? 'Change comparison' : 'Compare with SUSHI output'}
+      </button>
+      <Show
+        when={props.value}
+        fallback={
+          <small>Optional · Choose the matching StructureDefinition JSON files from your guide.</small>
+        }
+      >
+        <span>{count(props.value?.length ?? 0, 'definition')} · for comparison only</span>
+        <button
+          class="link"
+          type="button"
+          disabled={loading()}
+          onClick={() => {
+            fail('')
+            props.set(undefined)
+          }}
+        >
+          Remove comparison
+        </button>
+      </Show>
+      <Show when={problem()}>
+        <p class="pink" role="alert">
+          {problem()}
+        </p>
+      </Show>
+    </div>
   )
 }
 function Reference(props: { report?: Comparison; files: SourceFile[] }) {
@@ -49,14 +130,12 @@ function Reference(props: { report?: Comparison; files: SourceFile[] }) {
           when={mismatch(r)}
           fallback={
             <div class="green">
-              <I n="Check" s={14} /> SUSHI also reproduced these rules.
+              <I n="Check" s={14} /> The selected SUSHI output matches these rules.
             </div>
           }
         >
-          <strong class="gold">SUSHI compatibility needs review</strong>
-          <p>
-            Maki is used for your profile. Check how these files would work in a project built with SUSHI.
-          </p>
+          <strong class="gold">Differences from SUSHI output</strong>
+          <p>Compare the two versions below. Your project keeps the Niten definitions.</p>
           <Diagnostics items={r.diagnostics} files={props.files} />
           <Diagnostics items={r.warnings} files={props.files} warning />
           <For each={r.notes}>{(note) => <p class="gold">{note}</p>}</For>
@@ -74,7 +153,7 @@ function Reference(props: { report?: Comparison; files: SourceFile[] }) {
                     <pre>{detail(c.before)}</pre>
                   </div>
                   <div>
-                    <small>After SUSHI</small>
+                    <small>In SUSHI output</small>
                     <pre>{detail(c.after)}</pre>
                   </div>
                 </div>
@@ -194,7 +273,8 @@ function Diagnostics(props: {
 }
 
 export function ImportDialog() {
-  const [sushi, setSushi] = createSignal(false)
+  const [reference, setReference] = createSignal<SD[]>()
+  const [comparing, compare] = createSignal(false)
   const [files, setFiles] = createSignal<SourceFile[]>([{ name: 'profiles.fsh', text: '' }])
   const [index, select] = createSignal(0)
   const [base, setBase] = createSignal(untrack(work).guide?.canonical || defaultCanonical)
@@ -265,7 +345,7 @@ export function ImportDialog() {
   }
   async function submit(event?: Event) {
     event?.preventDefault()
-    if (busy() || reading()) return
+    if (busy() || reading() || comparing()) return
     const token = ++sequence
     const active = () => form.isConnected && token === sequence
     fail('')
@@ -323,7 +403,7 @@ export function ImportDialog() {
         files: files(),
         canonical: base().trim(),
         fhirVersion,
-        sushi: sushi(),
+        reference: reference(),
       })
       if (!active()) return
       if (result.profiles) {
@@ -470,10 +550,11 @@ export function ImportDialog() {
                 <small>Use your guide’s canonical URL. Explicit URLs in FSH take precedence.</small>
               </label>
               <Compatibility
-                value={sushi()}
+                busy={compare}
+                value={reference()}
                 set={(v) => {
                   reset()
-                  setSushi(v)
+                  setReference(v)
                 }}
               />
             </Show>
@@ -540,7 +621,11 @@ export function ImportDialog() {
           <button type="button" onClick={close}>
             Cancel
           </button>
-          <button type="submit" class="primary" disabled={reading() || busy() || !!preview()?.needsCore}>
+          <button
+            type="submit"
+            class="primary"
+            disabled={comparing() || reading() || busy() || !!preview()?.needsCore}
+          >
             {reading()
               ? 'Reading…'
               : busy()
@@ -569,6 +654,8 @@ type Difference = {
 }
 type Check = {
   compatibility?: Comparison
+  issues?: FSHIssue[]
+  combined?: boolean
   files: SourceFile[]
   mode: 'updated' | 'original' | 'generated'
   warnings?: Diagnostic[]
@@ -577,10 +664,11 @@ type Check = {
   changes?: Difference[]
   notes?: string[]
 }
-function saveFiles(files: SourceFile[], name: string) {
+async function saveFiles(files: SourceFile[], name: string) {
   if (files.length === 1) return download(files[0].name, files[0].text)
-  const archive = zipSync(Object.fromEntries(files.map((f) => [f.name, strToU8(f.text)])))
-  download(name + '.zip', new Blob([archive.slice().buffer], { type: 'application/zip' }))
+  const result = await api('fsh/archive', { files })
+  const archive = Uint8Array.from(atob(result.contentBase64), (c) => c.charCodeAt(0))
+  download(name + '.zip', new Blob([archive.buffer], { type: 'application/zip' }))
 }
 function detail(value: unknown) {
   if (value === undefined) return 'Not set'
@@ -601,7 +689,8 @@ const fields: Record<string, string> = {
 }
 export function ExportFsh(props: { initial: string }) {
   const workspace = untrack(work)
-  const [sushi, setSushi] = createSignal(false)
+  const [reference, setReference] = createSignal<SD[]>()
+  const [comparing, compare] = createSignal(false)
   const [preparing, setPreparing] = createSignal(false)
   const copy = props.initial === 'Copy FSH'
   const selected = untrack(sd)
@@ -634,33 +723,30 @@ export function ExportFsh(props: { initial: string }) {
     const originalFiles = imported.flatMap((s) => s.files)
     // Preserve whole source groups when other profiles were created locally.
     // A combined candidate must still pass a complete compile and comparison.
-    const combined =
-      imported.length > 0 && !copy && !workspace.dependencies && other.length > 0
-        ? reviewFSH(other)
-        : undefined
-    const candidate =
-      combined && !combined.issues.length
-        ? [...originalFiles, { name: 'niten-profiles.fsh', text: combined.text }]
-        : originalFiles
+    const combined = !copy && !workspace.dependencies && other.length > 0
     const original =
       imported.length &&
-      (!copy || candidate.length === 1) &&
-      (other.length === 0 || candidate !== originalFiles) &&
+      (!copy || originalFiles.length === 1) &&
+      (other.length === 0 || combined) &&
       imported.every((s) => s.canonical === imported[0].canonical)
-        ? { files: candidate, canonical: imported[0].canonical, combined: !!combined }
+        ? { files: originalFiles, canonical: imported[0].canonical, additional: combined ? other : undefined }
         : undefined
-    const filename = (profiles.length === 1 ? profiles[0].id : 'clinical-core') + '.fsh'
     const pins = workspace.dependencies
     const context =
       scope() === 'profile'
         ? workspace.profiles.map((p) => (p.url === selected.url ? profiles[0] : p))
         : [...profiles, ...workspace.profiles.filter((p) => pins?.[p.url])]
-    const { text, issues } = reviewFSH(context, pins, scope() === 'profile' ? selected.url : undefined)
-    return { profiles, original, files: [{ name: filename, text }], issues }
+    return {
+      profiles,
+      original,
+      context,
+      dependencies: pins,
+      url: scope() === 'profile' ? selected.url : undefined,
+    }
   })
   createEffect(
-    () => ({ target: target(), retry: retry(), sushi: sushi() }),
-    ({ target: t, sushi }) => {
+    () => ({ target: target(), retry: retry(), reference: reference() }),
+    ({ target: t, reference }) => {
       let stale = false
       setReport(undefined)
       fail('')
@@ -668,13 +754,11 @@ export function ExportFsh(props: { initial: string }) {
       select(0)
       const timer = setTimeout(async () => {
         try {
-          const result = await api('fsh', {
-            files: t.files,
-            profiles: t.profiles,
-            original: t.original,
+          const result = await api('fsh/export', {
+            ...t,
             canonical: workspace.guide?.canonical || defaultCanonical,
             fhirVersion,
-            sushi,
+            reference,
           })
           if (!stale) setReport(result)
         } catch (e: any) {
@@ -688,9 +772,8 @@ export function ExportFsh(props: { initial: string }) {
     }
   )
 
-  const originalMode = () => ['original', 'updated'].includes(report()?.mode ?? '')
-  const issues = () => (originalMode() ? [] : target().issues)
-  const files = () => report()?.files ?? target().files
+  const issues = () => report()?.issues ?? []
+  const files = () => report()?.files ?? []
   const archive = () => files().length > 1
   const checking = () => !report() && !error()
   const changed = () => report()?.changes ?? []
@@ -710,7 +793,7 @@ export function ExportFsh(props: { initial: string }) {
     close()
   }
   async function save() {
-    if (checking() || preparing() || (draft() && !accepted())) return
+    if (!files().length || comparing() || checking() || preparing() || (draft() && !accepted())) return
     if (work() !== workspace) {
       fail('The profile changed. Close this window and check the new version.')
       return
@@ -723,7 +806,14 @@ export function ExportFsh(props: { initial: string }) {
         toast('Clipboard unavailable. Select the text in Preview instead.')
         return
       }
-    } else saveFiles(files(), 'definitions')
+    } else {
+      try {
+        await saveFiles(files(), 'definitions')
+      } catch (e: any) {
+        toast(e.message)
+        return
+      }
+    }
     close()
   }
   const matching = () => sources.filter((s) => target().profiles.some((p) => s.urls.includes(p.url)))
@@ -764,7 +854,7 @@ export function ExportFsh(props: { initial: string }) {
               <option value="all">All profiles and extensions · {local.length}</option>
             </select>
           </label>
-          <Compatibility value={sushi()} set={setSushi} />
+          <Compatibility busy={compare} value={reference()} set={setReference} />
           <Show when={!report()?.needsCore}>
             <div
               class={'fsh-overview ' + (checking() ? 'pending' : draft() ? 'attention' : 'matched')}
@@ -791,7 +881,7 @@ export function ExportFsh(props: { initial: string }) {
                     : uncertain()
                     ? 'Check the details below. The full result could not be confirmed without warnings.'
                     : report()?.mode === 'original'
-                    ? target().original?.combined
+                    ? report()?.combined
                       ? 'Original files are unchanged. New definitions are in niten-profiles.fsh.'
                       : 'The original files still match. Formatting, comments and shared rules are preserved.'
                     : report()?.mode === 'updated'
@@ -869,13 +959,15 @@ export function ExportFsh(props: { initial: string }) {
           <For each={report()?.notes}>{(note) => <p class="gold">{note}</p>}</For>
           <Reference report={report()?.compatibility} files={files()} />
           <Show when={!checking()}>
-            <Show when={!originalMode() && matching().length && (!regenerated() || problems())}>
+            <Show
+              when={report()?.mode === 'generated' && matching().length && (!regenerated() || problems())}
+            >
               <p class="gold">
                 This is regenerated FSH. Comments, aliases, RuleSets and formatting may differ. Keep the
                 originals below.
               </p>
             </Show>
-            <details class="fsh-preview">
+            <details class="fsh-preview" hidden={!files().length}>
               <summary>
                 Preview · {count(files().length, 'file')} · {count(target().profiles.length, 'definition')}
               </summary>
@@ -903,7 +995,10 @@ export function ExportFsh(props: { initial: string }) {
             </button>
             <For each={matching()}>
               {(s) => (
-                <button class="link" onClick={() => saveFiles(s.files, 'originals')}>
+                <button
+                  class="link"
+                  onClick={() => saveFiles(s.files, 'originals').catch((e) => toast(e.message))}
+                >
                   <I n="Download" s={15} />
                   Original · {s.files[0].name}
                   {s.files.length > 1 ? ' + ' + (s.files.length - 1) : ''} (before edits)
@@ -913,7 +1008,7 @@ export function ExportFsh(props: { initial: string }) {
           </div>
         </div>
         <div class="actions">
-          <Show when={draft() && !checking()}>
+          <Show when={files().length && draft() && !checking() ? true : false}>
             <label class="fsh-accept">
               <input type="checkbox" checked={accepted()} onChange={(e) => accept(e.currentTarget.checked)} />
               Use this draft despite the issues
@@ -923,7 +1018,14 @@ export function ExportFsh(props: { initial: string }) {
           <button onClick={close}>Cancel</button>
           <button
             class="primary"
-            disabled={checking() || preparing() || (draft() && !accepted()) || (copy && archive())}
+            disabled={
+              !files().length ||
+              comparing() ||
+              checking() ||
+              preparing() ||
+              (draft() && !accepted()) ||
+              (copy && archive())
+            }
             onClick={save}
           >
             <I n={copy ? 'Copy' : 'Download'} s={15} />

@@ -52,7 +52,11 @@ Niten reopens the proposed export with Maki. **Changes to your definitions** sho
 
 **All checked rules match** covers the comparisons Niten performed. It does not certify an IG or guarantee identical source formatting. Regenerating saved source, warnings, differences or incomplete checks require **Use this draft despite the issues** before copying or downloading the candidate. Keep SD JSON for a profile with fields that FSH cannot express.
 
-For teams that build with SUSHI, enable **Also check compatibility with SUSHI** on import or export. Niten runs SUSHI 3.21.1 separately and reports differences. Maki remains the compiler for the editable definitions. A failed Maki import stops there.
+## Compare with SUSHI output
+
+If your team uses SUSHI, build the same source and FHIR release in your usual project. On import or export, select **Compare with SUSHI output**. Choose matching StructureDefinition JSON files with canonical URLs and differentials, typically under `fsh-generated/resources/`. You can also select a FHIR Bundle containing those resources. Include the local parents and extensions in the review. The limit is 100 files, 100 definitions and 16 MiB in total.
+
+Niten compares those files locally. It keeps the Maki definitions in the editor and leaves your project directory untouched. The comparison describes the JSON you supplied. Rebuild it after changing the source. The editor never runs SUSHI.
 
 ## Use the matching compiler package
 

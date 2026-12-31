@@ -18,7 +18,7 @@ const lock = readFileSync(join(engine, 'Cargo.lock'))
 writeFileSync(join(local, 'Cargo.lock'), lock)
 writeFileSync(
   manifest,
-  source.replaceAll('path = "src/bin/', 'path = "../../src/bin/') +
+  source.replaceAll('path = "src/', 'path = "../../src/') +
     `
 [workspace]
 

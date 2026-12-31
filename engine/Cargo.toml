@@ -9,6 +9,16 @@ default-run = "niten-engine"
 default = ["packages", "maki"]
 packages = ["dep:octofhir-canonical-core", "dep:flate2", "dep:tar"]
 maki = ["dep:maki-core"]
+standalone = [
+    "packages", "maki", "dep:tempfile", "dep:ctrlc", "dep:rusqlite", "dep:rustix",
+    "dep:winapi-util", "dep:base64", "dep:sha2", "dep:zip", "dep:regex", "dep:axum",
+    "dep:wait-timeout", "tokio/rt-multi-thread", "tokio/sync", "reqwest/blocking",
+]
+
+[[bin]]
+name = "niten"
+path = "src/standalone.rs"
+required-features = ["standalone"]
 
 [[bin]]
 name = "niten-packages"
@@ -24,7 +34,22 @@ name = "niten-fsh"
 path = "src/bin/niten-fsh.rs"
 required-features = ["maki"]
 
+[target.'cfg(windows)'.dependencies]
+winapi-util = { version = "0.1", optional = true }
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1.1", features = ["fs", "process"], optional = true }
+
 [dependencies]
+axum = { version = "0.8", default-features = false, features = ["tokio", "http1"], optional = true }
+wait-timeout = { version = "0.2", optional = true }
+rusqlite = { version = "0.43", features = ["bundled"], optional = true }
+base64 = { version = "0.22", optional = true }
+sha2 = { version = "0.11", optional = true }
+zip = { version = "9", default-features = false, features = ["deflate"], optional = true }
+regex = { version = "1", optional = true }
+ctrlc = { version = "3.5", features = ["termination"], optional = true }
+tempfile = { version = "3.27", optional = true }
 maki-core = { git = "https://github.com/octofhir/maki", tag = "v0.0.9", optional = true }
 fhir-diff = { version = "=0.2.1", default-features = false }
 flate2 = { version = "1", optional = true }
@@ -45,3 +70,7 @@ debug = 0
 
 [dev-dependencies]
 tempfile = "3.27"
+
+[profile.release]
+strip = "symbols"
+opt-level = 2

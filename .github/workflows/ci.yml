@@ -8,7 +8,9 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
+    env:
+      NITEN_BINARY: ${{ github.workspace }}/engine/target/debug/niten
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -26,9 +28,9 @@ jobs:
       - working-directory: engine
         run: |
           cargo fmt --check
-          cargo build --locked
-          cargo test --locked
-          cargo clippy --locked --all-targets -- -D warnings
+          cargo build --locked --features standalone
+          cargo test --locked --features standalone
+          cargo clippy --locked --features standalone --all-targets -- -D warnings
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -50,7 +52,9 @@ jobs:
         run: |
           python -m pip install playwright
           python -m playwright install --with-deps chromium
+          python tests/standalone.py "$NITEN_BINARY"
           python tests/editor.py
+          python tests/author.py
           python tests/fsh_review.py
           python tests/persistence.py
           python tests/explorer.py

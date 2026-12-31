@@ -17,15 +17,18 @@ Edit a rule, see its FHIR Shorthand and check which examples it changes. Niten c
 
 ## Quick start
 
-**On a Mac with a local build**, double-click **Niten.app**. The editor opens in your browser. Use the Niten menu bar icon to reopen the editor or quit. [Build the app on your Mac](docs/start.md#build-a-local-app)
+**Run one executable.** Start `./niten` on macOS or Linux, `.\niten.exe` on Windows, or double-click **Niten.app** on a Mac. The editor opens at [127.0.0.1:4638](http://127.0.0.1:4638/). The Rust executable includes the interface, local API, SQLite support, validation, FSH compilation and IG export. No separate runtime or compiler installation is needed to run it.
 
-**From the source checkout**, install Node.js 24 with npm, Rust 1.98 or newer with Cargo and a native linker. Double-click **Start Niten.command** on macOS or **Start Niten.cmd** on Windows. From any terminal, run this command in the repository root.
+**Building from source?** Use Node.js 24 with npm for the interface, Rust 1.98 or newer with Cargo and a native compiler and linker. In the repository root, run these commands.
 
 ```sh
-npm start
+npm ci
+npm run build
+cargo build --manifest-path engine/Cargo.toml --locked --features standalone --bin niten --release
+./engine/target/release/niten
 ```
 
-The launcher installs locked dependencies, builds the Rust workers and opens [127.0.0.1:4638](http://127.0.0.1:4638/). Allow several minutes on first use. Keep the terminal open and press **Ctrl+C** to stop. [Startup settings and troubleshooting](docs/start.md)
+Keep the terminal open and press **Ctrl+C** to stop. [Startup options](docs/start.md#settings) · [Build Niten.app](docs/start.md#build-a-local-app)
 
 **Use synthetic data.** Niten saves committed edits to a local SQLite database at `~/.niten/workspace.sqlite`. The first launch after an upgrade can import your existing browser workspace. Click **Saved in SQLite** or **Clinical Core → Version history** to restore a revision. [Saving, conflicts and recovery](docs/storage.md)
 
@@ -81,11 +84,11 @@ Preview **FSH**, **StructureDefinition JSON** or **FHIRSchema** as you work. Kee
 2. Review the profiles compiled locally by **OctoFHIR Maki**. **Add to project** keeps the original source alongside the editable definitions.
 3. After an edit, choose **Check FSH**. Review changes to authored and inherited rules, then download the checked files. You can always save the imported originals separately. [What Niten preserves and when it regenerates FSH](docs/roundtrip.md)
 
-Use **Also check compatibility with SUSHI** for a second opinion when your team builds with SUSHI. This optional check leaves the Maki result in place.
+If your team builds with SUSHI, choose [Compare with SUSHI output](docs/roundtrip.md#compare-with-sushi-output) and select that build’s StructureDefinition JSON files. Maki remains the editor’s compiler.
 
 ## Work with an agent
 
-Choose **Export → Agent input · no examples**. The file omits examples and original FSH. Review the included profiles, terminology and guide text before sharing.
+The [CLI and MCP tools](docs/agents.md) run separately from the editor and require Node.js in a source checkout. Choose **Export → Agent input · no examples**. The file omits examples and original FSH. Review the included profiles, terminology and guide text before sharing.
 
 ```sh
 node cli/niten.mjs describe
@@ -104,6 +107,6 @@ Run `node cli/niten.mjs check-project` with a JSON object containing `workspace`
 
 Niten edits resource differentials and simple or nested extensions. The slice wizard supports compound discriminators, ordered groups and reslicing. Keep a workspace backup for unsupported constructs and original FSH. Generated FSH can omit rules or express them only in comments. IG export builds a local resource package, an HTML reference or a standalone static site. Registry publication and external reference resolution are outside its scope.
 
-The Rust workers use published OctoFHIR crates and pinned Maki and Term Squid Git revisions. See [development](docs/development.md) for local overrides and regression checks. Use an independent conformance check before publishing profiles. This development server has no multi-user authentication or clinical data controls.
+The Rust workers use published OctoFHIR crates and pinned Maki and Term Squid Git revisions. See [development](docs/development.md) for local overrides and regression checks. Use an independent conformance check before publishing profiles. The local server has no multi-user authentication or clinical data controls.
 
 See the [roadmap](docs/roadmap.md) and [authoring tool research](docs/market.md) for planned work.

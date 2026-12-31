@@ -1,5 +1,5 @@
 mod complex;
-mod remote;
+pub(crate) mod remote;
 mod terms;
 use octofhir_fhirpath::{FhirPathEngine, evaluator::create_function_registry};
 use std::collections::{HashMap, HashSet};
@@ -424,7 +424,7 @@ async fn run(mut request: Request) -> Result<Value, String> {
     )
 }
 
-fn main() {
+pub(crate) fn main() {
     let reply = serde_json::from_reader(io::stdin().lock())
         .map_err(|err| format!("Invalid request: {err}"))
         .and_then(|request| {

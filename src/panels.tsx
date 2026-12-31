@@ -1,7 +1,8 @@
 import { release } from './activeRelease'
-import { createMemo, For, Show } from 'solid-js'
+import { createMemo, createEffect, createSignal, For, Show } from 'solid-js'
 import { I } from './icons'
 import {
+  api,
   sd,
   all,
   work,
@@ -35,15 +36,12 @@ import {
 } from './state'
 import { label, last, parent, entries, HL7 } from './model'
 import { editInvariant } from './author'
-import { toFSH } from './fsh'
 const card = (e: any) => (e?.min ?? 0) + '..' + (e?.max ?? '*')
 const typeNames = (e: any) => (e?.type || []).map((t) => t.code)
-export const textFor = (f: string) =>
-  f === 'FSH'
-    ? toFSH(active(), all(), work().dependencies)
-    : JSON.stringify(f === 'SD JSON' ? active() : results()?.schema, null, 2) ||
-      results()?.error ||
-      'Compiling schema…'
+const textFor = (f: string) =>
+  JSON.stringify(f === 'SD JSON' ? active() : results()?.schema, null, 2) ||
+  results()?.error ||
+  'Compiling schema…'
 export function saveAs(f: string) {
   if (f === 'FSH') return show('Export FSH')
   if (f === 'FHIRSchema' && !results()?.schema) {
@@ -55,8 +53,8 @@ export function saveAs(f: string) {
     textFor(f)
   )
 }
-function Code() {
-  const lines = createMemo(() => textFor(format()).split('\n'))
+function Code(props: { text: string }) {
+  const lines = createMemo(() => props.text.split('\n'))
   return (
     <pre>
       <For each={lines()}>
@@ -101,6 +99,36 @@ function Code() {
   )
 }
 export function Preview() {
+  const [preview, setPreview] = createSignal('')
+  createEffect(
+    () =>
+      format() === 'FSH'
+        ? { url: sd().url, profile: active(), profiles: all(), dependencies: work().dependencies }
+        : undefined,
+    (request) => {
+      if (!request) return
+      let stale = false
+      setPreview('')
+      const timer = setTimeout(async () => {
+        const { profile, profiles, dependencies, url } = request
+        try {
+          const result = await api('fsh/preview', {
+            profiles: profiles.map((p) => (p.url === url ? profile : p)),
+            dependencies,
+            url,
+          })
+          if (!stale) setPreview(result.text)
+        } catch (e: any) {
+          if (!stale) setPreview('// Preview unavailable. ' + e.message)
+        }
+      }, 90)
+      return () => {
+        stale = true
+        clearTimeout(timer)
+      }
+    }
+  )
+  const output = () => (format() === 'FSH' ? preview() || '// Preparing FSH…' : textFor(format()))
   return (
     <section class="previewInside">
       <div class="panelhead">
@@ -157,10 +185,10 @@ export function Preview() {
         </Show>
       </div>
       <div class="scroll listing">
-        <Code />
+        <Code text={output()} />
       </div>
       <div class="codefoot">
-        <span>{textFor(format()).trim().split('\n').length} lines</span>
+        <span>{output().trim().split('\n').length} lines</span>
         <span>UTF-8</span>
         <span class="spacer" />
         {format() === 'FSH'

@@ -91,7 +91,7 @@ fn compare(request: Request) -> Result<Value, String> {
     }))
 }
 
-fn main() {
+pub(crate) fn main() {
     let reply = serde_json::from_reader(io::stdin().lock())
         .map_err(|e| format!("Invalid comparison request: {e}"))
         .and_then(compare)

@@ -25,7 +25,7 @@ fn run() -> Result<Value, Box<dyn std::error::Error>> {
     })
 }
 
-fn main() {
+pub(crate) fn main() {
     let result = run().unwrap_or_else(|e| json!({"diagnostics":[{"message":e.to_string()}]}));
     println!("{result}");
 }

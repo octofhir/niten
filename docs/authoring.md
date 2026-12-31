@@ -34,7 +34,7 @@ The browser supports resource constraints and extensions with differentials. It 
 
 Use synthetic examples. The local SQLite database stores your [workspace and revision history](storage.md). Back it up with **Export → Workspace**. Importing that JSON replaces the definitions, examples and terminology together. Undo restores the previous workspace.
 
-Choose **Export → Agent input · no examples** to download the active profile URL, all profiles and terminology without the workspace sample collection. Review descriptions, embedded examples, fixed values and local codes for sensitive content before sharing the file. Run the following from the Niten directory.
+Choose **Export → Agent input · no examples** to download the active profile URL, all profiles and terminology without the workspace sample collection. Review descriptions, embedded examples, fixed values and local codes for sensitive content before sharing the file. If you use the separate [Node.js developer tools](agents.md), run the following from the source checkout.
 
 ```sh
 node cli/niten.mjs inspect < niten-input.json
@@ -106,7 +106,7 @@ With Python Playwright and Chromium available, run `python3 tests/author.py`. It
 3. Select identifier → Slicing → Add slice. Use mrn, value, system and https://example.org/mrn as the fixed URI. Set the slice range to 1..1. Expand identifier and the slice to edit descendants.
 4. Use Add extension to attach PatientAlias. For a new definition choose Clinical Core → New extension, then return to the containing profile to attach it.
 5. In Examples paste a JSON array with two synthetic Patient records. Include identifier and name in both. Omit birthDate from one. Validate compares each record to the immediate parent.
-6. Preview FSH, SD JSON and FHIRSchema. Export a project backup to retain examples, or export a StructureDefinition collection bundle or all FSH for related definitions.
+6. Preview FSH, SD JSON and FHIRSchema. A workspace backup retains examples and original FSH. For related definitions, export a StructureDefinition collection bundle or [review all FSH with Maki](roundtrip.md).
 
 The desktop layout has draggable separators. Double-click a separator to reset. Smaller windows switch between Explorer, Design and Preview. Niten saves the project on the computer running the local server. Export a backup before moving to another computer. Undo history only lasts through the current page session.
 

@@ -3,10 +3,10 @@
   "version": "0.1.0",
   "description": "",
   "scripts": {
-    "start": "node scripts/start.mjs",
-    "dev": "node server.mjs",
+    "dev": "npm run build && cargo run --manifest-path engine/Cargo.toml --locked --features standalone --bin niten --",
     "build": "tsc --noEmit && vite build",
-    "test": "node --experimental-strip-types --test tests/*.test.ts"
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "binary": "npm run build && cargo build --manifest-path engine/Cargo.toml --locked --features standalone --bin niten --release"
   },
   "keywords": [],
   "author": "",
@@ -16,12 +16,14 @@
     "@solidjs/vite-plugin": "^3.0.1",
     "@solidjs/web": "^2.0.5",
     "fflate": "0.8.4",
-    "fsh-sushi": "3.21.1",
     "lucide": "^1.91.0",
     "solid-js": "^2.0.5",
     "tar": "7.5.24",
     "typescript": "5.9",
     "vite": "^8.4.2"
   },
-  "private": true
+  "private": true,
+  "devDependencies": {
+    "fsh-sushi": "3.21.1"
+  }
 }

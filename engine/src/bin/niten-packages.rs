@@ -638,17 +638,19 @@ fn unpack(dir: &Path, release: &str) -> Result<Value, String> {
     Ok(json!({"name":m.name,"version":m.version}))
 }
 
-fn main() {
-    let args: Vec<_> = std::env::args_os().collect();
-    if args.len() == 2 && args[1] == "--pack" {
+pub(crate) fn main() {
+    let mut args = std::env::args_os().skip(1).peekable();
+    args.next_if(|arg| arg == "--worker-packages");
+    let args: Vec<_> = args.collect();
+    if args.len() == 1 && args[0] == "--pack" {
         if let Err(e) = pack() {
             eprintln!("{e}");
             std::process::exit(1)
         }
         return;
     }
-    if args.len() == 4 && args[1] == "--unpack" {
-        let response = unpack(Path::new(&args[2]), &args[3].to_string_lossy())
+    if args.len() == 3 && args[0] == "--unpack" {
+        let response = unpack(Path::new(&args[1]), &args[2].to_string_lossy())
             .unwrap_or_else(|error| json!({"error":error}));
         println!("{response}");
         return;
@@ -667,6 +669,14 @@ fn pack() -> Result<(), String> {
     let files: BTreeMap<String, Value> =
         serde_json::from_reader(io::stdin().lock().take(64 * 1024 * 1024))
             .map_err(|_| "Invalid package or package larger than 64 MiB")?;
+    let bytes = pack_files(files)?;
+    io::stdout()
+        .lock()
+        .write_all(&bytes)
+        .map_err(|_| "Cannot write archive".into())
+}
+
+pub(crate) fn pack_files(files: BTreeMap<String, Value>) -> Result<Vec<u8>, String> {
     if !files.contains_key("package.json")
         || !files.contains_key(".index.json")
         || files.len() > 25000
@@ -706,8 +716,5 @@ fn pack() -> Result<(), String> {
     if bytes.len() > 32 * 1024 * 1024 {
         return Err("Compressed package exceeds 32 MiB".into());
     }
-    io::stdout()
-        .lock()
-        .write_all(&bytes)
-        .map_err(|_| "Cannot write archive".into())
+    Ok(bytes)
 }

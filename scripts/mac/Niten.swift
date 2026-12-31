@@ -22,23 +22,14 @@ final class Launcher: NSObject, NSApplicationDelegate {
             item?.button?.toolTip = "Starting Niten…"
             item?.menu = menu()
         }
-        var env = ProcessInfo.processInfo.environment
+        let env = ProcessInfo.processInfo.environment
         guard let port = UInt16(env["PORT"] ?? "4638"), port != 0 else {
             return fail("Choose a port between 1 and 65535.")
         }
         let url = URL(string: "http://127.0.0.1:\(port)/")!
         let helpers = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers")
-        for worker in ["engine", "packages", "diff", "fsh"] {
-            env["NITEN_\(worker.uppercased())"] = helpers.appendingPathComponent("niten-\(worker)").path
-        }
-        env["PORT"] = String(port)
-        env["NITEN_STATIC"] = "1"
-        env.removeValue(forKey: "NODE_OPTIONS")
-        env.removeValue(forKey: "NODE_PATH")
-        server.executableURL = helpers.appendingPathComponent("node")
-        server.currentDirectoryURL = Bundle.main.resourceURL!.appendingPathComponent("app")
-        server.arguments = ["server.mjs"]
-        server.environment = env
+        server.executableURL = helpers.appendingPathComponent("niten")
+        server.arguments = ["--no-open"]
         let pipe = Pipe()
         server.standardOutput = pipe
         server.standardError = pipe

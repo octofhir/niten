@@ -1,0 +1,53 @@
+name: Build standalone binaries
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  binary:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            platform: linux-x64
+          - runner: macos-latest
+            platform: macos-arm64
+          - runner: windows-latest
+            platform: windows-x64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: engine
+          shared-key: standalone
+      - run: npm ci
+      - run: npm run build
+      - run: cargo build --manifest-path engine/Cargo.toml --locked --features standalone --bin niten --release
+      - if: runner.os == 'macOS'
+        run: bash scripts/build-mac.sh engine/target/release/niten engine/target/release
+      - if: runner.os != 'Windows'
+        working-directory: engine/target/release
+        run: |
+          ./niten --version
+          if [ -d Niten.app ]; then
+            tar -czf niten-${{ matrix.platform }}.tar.gz niten Niten.app
+          else
+            tar -czf niten-${{ matrix.platform }}.tar.gz niten
+          fi
+      - if: runner.os == 'Windows'
+        working-directory: engine/target/release
+        run: |
+          .\niten.exe --version
+          Compress-Archive niten.exe niten-${{ matrix.platform }}.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: niten-${{ matrix.platform }}
+          path: engine/target/release/niten-${{ matrix.platform }}.*
+          if-no-files-found: error

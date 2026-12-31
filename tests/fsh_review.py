@@ -19,7 +19,7 @@ with sync_playwright() as pw:
     button = lambda name: page.get_by_role("button", name=name, exact=True)
     dialog = page.get_by_role("dialog")
     content = page.get_by_label("File contents")
-    opt_in = page.get_by_label("Also check compatibility with SUSHI")
+    reference = page.get_by_label("SUSHI output JSON")
 
     def original():
         with page.expect_download() as event:
@@ -50,7 +50,7 @@ with sync_playwright() as pw:
         "shared.fsh": "\ufeff// Shared registration rules\r\nRuleSet: Registered\r\n* name 1..* MS\r\n",
         "clinic.fsh": "Profile: ClinicPatient\r\nParent: Patient\r\nId: clinic-patient\r\n* insert Registered\r\n* birthDate 1..1 // required on admission\r\n\r\n",
     }
-    dialog.locator("input[type=file]").set_input_files(
+    dialog.locator('input[accept=".json,.fsh"]').set_input_files(
         [{"name": k, "mimeType": "text/plain", "buffer": v.encode()} for k, v in files.items()]
     )
     button("clinic.fsh").click()
@@ -112,10 +112,14 @@ with sync_playwright() as pw:
     assert_fit()
     page.get_by_label("Use this draft despite the issues").check()
     expect(button("Download FSH")).to_be_enabled(timeout=15000)
-    opt_in.check()
+    reference.set_input_files({"name":"bad.json","mimeType":"application/json","buffer":b"{}"})
+    expect(dialog).to_contain_text("Choose StructureDefinition JSON")
+    candidate = json.loads(json.dumps(imported))
+    del candidate["differential"]["element"][0]["fixedHumanName"]
+    reference.set_input_files({"name":"example.json","mimeType":"application/json","buffer":json.dumps(candidate).encode()})
     expect(dialog.get_by_text("Checking your rules", exact=False)).to_be_visible()
     expect(button("Download FSH")).to_be_disabled()
-    expect(dialog).to_contain_text("SUSHI compatibility needs review", timeout=30000)
+    expect(dialog).to_contain_text("Differences from SUSHI output", timeout=30000)
     expect(page.get_by_label("Use this draft despite the issues")).not_to_be_checked()
     dialog.get_by_role("button", name="LocalExample · Patient.name",exact=False).first.click()
     expect(dialog).not_to_be_visible()

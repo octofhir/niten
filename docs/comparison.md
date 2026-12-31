@@ -32,7 +32,7 @@ Expand a row for both parent verdicts and diagnostic differences. No examples me
 
 ## Compare two files offline
 
-Build the binaries with the [quick start](../README.md#quick-start). To compare two exported workspaces with the same release, use the following command with synthetic inputs.
+Set up the [Node.js CLI and its Rust workers](agents.md) in a source checkout. The standalone editor compares saved revisions directly. To compare two exported workspaces with the same release, use the following command with synthetic inputs.
 
 ```sh
 node -e '

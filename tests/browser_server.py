@@ -24,7 +24,7 @@ class BrowserServer:
     def start(self):
         env = {**os.environ, "PORT": str(self.port), "NITEN_DB": str(self.db)}
         self.process = subprocess.Popen(
-            ["node", "server.mjs"], env=env, stdout=subprocess.DEVNULL
+            [os.environ.get("NITEN_BINARY", "engine/target/debug/niten"), "--no-open"], env=env, stdout=subprocess.DEVNULL
         )
         for _ in range(150):
             if self.process.poll() is not None:

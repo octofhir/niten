@@ -1,6 +1,6 @@
 # Saving and restoring work in Niten
 
-Niten keeps one workspace per local database. All browsers connected to the same Niten server see that workspace. The database contains profiles, terminology and saved examples. Use synthetic data. There is no built-in encryption, user authentication or cloud backup.
+Niten keeps one workspace per local database. All browsers connected to the same Niten server see that workspace. The Rust editor opens the existing Niten SQLite database and preserves earlier revision numbers. The database can contain profiles, original FSH, guide pages, terminology and saved examples. Use synthetic data. There is no built-in encryption, user authentication or cloud backup.
 
 ## How to save
 
@@ -23,14 +23,14 @@ Open **Clinical Core → Version history** or click the save indicator. Choose *
 
 If two tabs edit the same revision, only the first save succeeds. The other tab shows **Resolve conflict**. Export its draft before choosing a version. **Open latest saved version** loads the current database state. **Save this tab as a new version** makes this tab current after confirmation. A change arriving during review blocks that save again. There is no automatic merge.
 
-A pending draft can be recovered after a reload in the same tab. Drafts left by other tabs on this origin are also available for download in version history while browser storage survives. Use **Export → Workspace** to keep a separate backup on a different disk. A backup includes examples and terminology. Importing it replaces the whole workspace.
+A pending draft can be recovered after a reload in the same tab. Drafts left by other tabs on this origin are also available for download in version history while browser storage survives. Use **Export → Workspace** to keep a separate backup on a different disk. A backup includes the imported FSH files, current definitions, package pins, guide, examples and terminology. Importing it replaces the whole workspace.
 
 ## Separate projects
 
 Set `NITEN_DB` before starting the server to choose another database. Use a different browser origin for each database to keep recovery drafts separate. For example, start a sandbox on its own port.
 
 ```sh
-PORT=4640 NITEN_DB="$HOME/.niten/sandbox.sqlite" npm start
+NITEN_DB="$HOME/.niten/sandbox.sqlite" ./niten --port 4640
 ```
 
 The default R4 file is `~/.niten/workspace.sqlite`. R5 and R6 append `.r5.sqlite` and `.r6.sqlite` to this path or to the configured database path. Each has its own history and browser recovery keys. Keep it outside served directories. Use JSON export to move a live project. Copying just the main file while SQLite is open can miss recent writes still in its WAL. The CLI and MCP operate on the JSON supplied by the caller and never read this database.

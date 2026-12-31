@@ -276,7 +276,14 @@
     align-items: stretch;
   }
 }
+.fsh-dialog .fsh-compat input[hidden] {
+  display: none;
+}
 .fsh-dialog .fsh-compat {
+  display: flex;
+  align-items: center;
+  gap: 4px 12px;
+  flex-wrap: wrap;
   color: var(--sub);
   font-size: 13px;
 }
